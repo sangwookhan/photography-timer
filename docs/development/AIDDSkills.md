@@ -3,7 +3,7 @@
 
 # Skill selection and handoffs
 
-Companion to the [AIDD workflow](AIDDWorkflow.md) · Revision 1
+Companion to the [AIDD workflow](AIDDWorkflow.md) · Revision 2
 
 Use the smallest procedure that answers the open question. Skip settled
 decisions. The **default** is to perform the stated review when its input
@@ -101,22 +101,26 @@ from permission to verify.
       protected exclusions, and an expiry. Dependencies are satisfied.
 - [ ] Each item has a current source and spec baseline, bounded task,
       fixed expected outcomes, runnable checks, and a known recovery point.
-- [ ] Check the checkout for unrelated edits. Confirm isolation, one
+- [ ] Prepare a dedicated worktree and branch for each slice under the
+      [isolation rules](AIDDWorkflow.md#isolate-each-slice). Confirm one
       writer, an approved existing test environment, and evidence storage
       that survives cleanup. Verify the independent check can read it.
 - [ ] Inspect the actual launch command and permissions. Disable permission
-      bypass, parallel worktree creation, automatic commits, cleanup,
-      remote writes, merging, and deployment. If controls cannot be
-      enforced, do not enable unattended writes.
+      bypass, agent-created worktrees, agent commits, cleanup, remote
+      writes, merging, and deployment. Only the outer runner may create
+      the slice worktree and commit locally after checks pass. If controls
+      cannot be enforced, do not enable unattended writes.
 - [ ] Bound iterations, time, retries, and spend. Confirm stop and
       restart behavior. The operator can interrupt without waiting for
       the agent to decide that help is needed.
 
-For the initial trial start with one item, then up to three independent
-Stories or Sub-tasks in sequence. Allow up to 45 minutes per item, 150
-minutes overall, and one repair retry per item. Set an explicit iteration
-cap and cost ceiling in the delegation. An item can take several iterations.
-If changes cannot be isolated, allow writes for at most one item.
+For the initial trial start with one item, then run more independent
+slices in sequence. Limit the batch by time, spend, and the number of
+slices the user can review the next morning. There is no fixed item count.
+Allow up to 45 minutes per item, 150 minutes overall, and one repair retry
+per item. Set an explicit iteration cap and cost ceiling in the delegation.
+Aim for slices that finish in one to three iterations. If a dedicated
+worktree cannot be prepared, keep that slice attended.
 
 Keep the workflow usable with one provider and at most two active at once.
 Use a separate review session when a second provider is unavailable.

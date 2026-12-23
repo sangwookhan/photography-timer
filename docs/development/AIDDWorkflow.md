@@ -3,7 +3,7 @@
 
 # AI-assisted development workflow
 
-Project operating rules · Revision 1 · 2026-12-22 · Recommendation 03-1
+Project operating rules · Revision 2 · 2026-12-23 · Recommendation 03-1
 
 People choose the problem, approve product behavior and important design
 decisions, and accept a working vertical slice. An agent completes one
@@ -71,6 +71,30 @@ no product behavior.
    UI approval, acceptance, merge, and release separately. Approval of a
    mockup cannot substitute for review of the running UI.
 
+### Isolate each slice
+
+Every slice has its own local branch, named
+`aidd/<ticket>-<slice>` (for example, `aidd/ptimer-249-01-create-and-read`).
+Record its base SHA in the private plan.
+
+| Mode | Where to work | Who commits locally |
+|---|---|---|
+| Unattended | A dedicated worktree outside temporary folders, one per slice | The outer runner, after the required checks pass |
+| Attended: the user directs the work by prompt and observes it | The existing checkout is allowed, on the slice branch | The agent, after the required checks pass |
+
+- Start from a clean tree. If unrelated edits exist in the checkout, leave
+  them untouched and use a worktree or ask the user.
+- Branch an independent slice from the approved baseline. Branch a dependent
+  slice from its predecessor's verified commit only when the delegation names
+  that order. If the predecessor is rejected, hold its dependents.
+- Run one writer at a time, even with several worktrees. Reuse the approved
+  Simulator.
+- Commit only the slice's files. Leave a failed attempt uncommitted in its
+  worktree and preserve its diff as evidence. Hold that slice.
+- A local commit records a verified candidate. It grants no acceptance,
+  push, PR, or merge. Remove a worktree only after the user accepts or
+  abandons the slice and its commits and evidence are preserved.
+
 For UI changes, implement and verify on one declared review platform until
 the user approves the actual UI. Honor any stricter sequencing in the
 delegation. Recheck affected implementations when the approved baseline
@@ -91,8 +115,15 @@ regression case. For a refactor, establish the baseline before editing.
 | Jira, at meaningful changes | Decision requested, platform and scope, result, outstanding risks, evidence IDs or accessible attachments, PRs and follow-up issues |
 | GitHub PR, per reviewed revision | Why the change matters, baseline, implementation and verification summary, exclusions, user test steps, actual device observations and approval scope, remaining work |
 
-Keep original logs, screenshots or recordings, and test reports outside
-temporary folders and automated cleanup. Keep private records, machine paths,
+Have a script capture SHAs, commands, exit codes, and test results. Agents
+add interpretation only. Write one record file per run so parallel work does
+not conflict. Record delegation, spec SHA, workflow revision, tool, and model
+once in the plan when they stay the same across runs.
+
+Keep records, failure logs, and slice acceptance evidence in a private
+repository with a remote backup. Full logs of passing runs may stay on the
+local machine with their hash in the record, until 30 days after merge.
+Keep all of them outside temporary folders and automated cleanup. Keep private records, machine paths,
 secrets, and real user data out of public PRs. Use synthetic examples.
 Publish only with authorization. Reconcile Jira scope, actual PR state,
 current SHAs, and prior publication IDs before resuming. Preserve historical

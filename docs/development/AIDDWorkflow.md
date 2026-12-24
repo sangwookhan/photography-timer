@@ -3,7 +3,7 @@
 
 # AI-assisted development workflow
 
-Project operating rules · Revision 2 · 2026-12-23 · Recommendation 03-1
+Project operating rules · Revision 3 · 2026-12-24 · Recommendation 03-1
 
 People choose the problem, approve product behavior and important design
 decisions, and accept a working vertical slice. An agent completes one
@@ -91,6 +91,8 @@ Record its base SHA in the private plan.
   Simulator.
 - Commit only the slice's files. Leave a failed attempt uncommitted in its
   worktree and preserve its diff as evidence. Hold that slice.
+- After committing, rerun the required checks on that commit with a clean
+  tree. Only this run counts as acceptance evidence.
 - A local commit records a verified candidate. It grants no acceptance,
   push, PR, or merge. Remove a worktree only after the user accepts or
   abandons the slice and its commits and evidence are preserved.
@@ -133,6 +135,9 @@ An independent check must examine actual case identities, counts and
 exit codes. Distinguish passed, failed, skipped, excluded, and unexecuted
 checks. Reproduce claimed pre-existing failures on the baseline. Flag
 weakened assertions, changed fixtures, or updated baselines for review.
+Name the tests that must pass in the plan before implementation. Changing
+that list needs user approval. A required test that is skipped or never
+runs leaves verification incomplete.
 Missing required evidence blocks acceptance. A completion message or a
 successful command with no matching tests cannot establish a pass.
 

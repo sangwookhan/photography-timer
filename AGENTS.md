@@ -177,6 +177,14 @@ it (see Escalation Triggers below and
 
 ## Required Working Style
 
+Use the [AIDD workflow](docs/development/AIDDWorkflow.md) for ticket
+planning, implementation, verification, and handoff. Keep user problems
+in Epics and Stories. Review vertical slices with the user and keep
+technical tasks in a private plan. Apply the
+[skill selection and handoff rules](docs/development/AIDDSkills.md)
+when choosing planning or execution procedures. Unattended work requires
+an explicit delegation with limits. A tool's defaults grant no authority.
+
 For each ticket:
 
 1. Read the execution-ready task spec first, alongside the behavior
@@ -428,10 +436,10 @@ Actions, Xcode Cloud, or local hooks only) is resolved.
 
 ## Task Spec Location
 
-This repository is public. Prepared task specs, worklogs, and other
-ticket-scoped working notes are session-local delivery artifacts —
-draft and use them in-session, but do not commit them under
-`docs/tasks/` or anywhere else in the public tree.
+This repository is public. Keep ticket-specific task specs and worklogs
+private. For work spanning sessions, preserve the plan, evidence, and
+recovery point outside temporary or automatically cleaned workspaces.
+Do not commit them under `docs/tasks/` or anywhere else in the public tree.
 
 - Do not commit internal task, worklog, review, or handoff documents
   (including ChatGPT / Claude / Codex conversation or planning logs)

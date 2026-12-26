@@ -26,7 +26,9 @@ platforms. The managed-camera session follows a related but distinct policy
 (see below) because it retains the former camera-slot session's legacy-
 migration path. Filter inventory
 uses the saved-state exception below so empty or failed recovery cannot
-be mistaken for first use.
+be mistaken for first use. Session notes use the simpler failure rule in
+SESSION-NOTE-011 (`timers/shooting-sessions.md`) instead of per-record
+isolation and quarantine.
 
 ## Requirements
 

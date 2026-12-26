@@ -10,6 +10,7 @@
 | SESSION | Session identity, eligibility, and independence from timer execution |
 | SESSION-LINK | Automatic membership and activity boundaries |
 | SESSION-BROWSE | Session identification and navigation from History |
+| SESSION-NOTE | The text note kept with a session, its retention and durability |
 | SESSION-PERSIST | Membership durability and failure behavior |
 | SESSION-DEBUG | Shortened session windows in iPhone debug builds |
 
@@ -17,7 +18,8 @@
 
 A photographer uses timers normally and later reopens the records from the
 same shooting activity together, without a mandatory session setup or end
-procedure. A session represents inferred shooting context, not proof that
+procedure. The photographer can also keep a written note with that activity
+and read it later. A session represents inferred shooting context, not proof that
 all exposures were made at one place or on one physical outing.
 
 ## Requirements
@@ -106,8 +108,9 @@ completion. The debug-only alternative is defined below.
   nonnegative gap.
 - **SESSION-LINK-008** — Removing a timer shall not reassign surviving
   records or merge sessions. Deletion shall not rewind the already-established admission boundary. A session
-  without any surviving records shall not appear as an openable empty
-  result. This does not define later note or photo retention.
+  with neither surviving Timer records nor a note shall not appear as an
+  openable empty result. SESSION-NOTE-006 and SESSION-NOTE-007 govern a
+  session whose note outlives its Timer records.
 
 ### Browsing
 
@@ -126,10 +129,56 @@ completion. The debug-only alternative is defined below.
   Timer records and allow return to History without changing timer state,
   identity, membership, or History order. The destination shall include
   active and terminal members in separate groups. Terminal members shall follow the same ordering as History;
-  active members shall follow the existing active ordering.
+  active members shall follow the existing active ordering. The destination
+  shall also show the session's note under SESSION-NOTE-003.
 - **SESSION-BROWSE-005** — A readable record with no confirmed membership
   shall not offer a misleading confirmed-session link. Absence of
   assignment shall not hide the record or prevent its existing actions.
+
+### Notes
+
+- **SESSION-NOTE-001** — A session may have one text note. A photographer
+  shall be able to write it, and later change its text, from that session's
+  destination. Text that is empty or contains only whitespace shall not be
+  saved.
+- **SESSION-NOTE-002** — A note shall belong to exactly one session and
+  retain its text as entered and its entry time. The entry time is when the
+  photographer first asks to save the input that becomes that session's note.
+  Retrying from that input or later changing the saved text shall not change
+  it.
+- **SESSION-NOTE-003** — A session shall show only its own note, with its
+  entry time.
+- **SESSION-NOTE-004** — Saving a note, including in a past session, shall
+  not count as shooting activity. It shall not change the session that a
+  later Timer start joins, any membership, any Timer, or History order.
+- **SESSION-NOTE-005** — Missing or denied location shall not prevent saving
+  or reading a note. Notes shall not acquire or record location.
+- **SESSION-NOTE-006** — Notes shall not be deleted automatically. Removing
+  some or all of a session's Timer records, including by clearing History,
+  shall retain its note and the note's link to that session. The only
+  exception is an unreadable note file under SESSION-NOTE-011.
+- **SESSION-NOTE-007** — A session shall remain while it has at least one
+  Timer record or a note. A session with a note but no surviving Timer
+  records shall keep its identity and visible session cue, and shall remain
+  openable so that its note can be read.
+- **SESSION-NOTE-008** — A note or a change to it shall be presented as saved
+  only once it can survive relaunch. When a save fails, an error dialog shall
+  say that the note was not saved, and the entered text shall remain in the
+  open input.
+- **SESSION-NOTE-009** — A failed save shall leave any previously saved note
+  unchanged. Retrying from that input shall save its current text.
+- **SESSION-NOTE-010** — Each session's note shall be stored in its own file,
+  separate from other sessions' notes, Timer records, and session
+  memberships. Saving or failing to save or load one note shall not change or
+  hide any of them. When a session has no note file, the session shall have
+  no note and existing records shall remain unchanged.
+- **SESSION-NOTE-011** — When a session's note file cannot be read or
+  decoded, an error dialog shall say that the note could not be loaded. After
+  the photographer acknowledges it, the app shall continue as if that file
+  did not exist. A note saved afterward in that session may replace the
+  unreadable file. The per-record isolation and quarantine rules in
+  `cross-cutting/persistence.md` do not apply to notes. Diagnostics shall not
+  include note text.
 
 ### Persistence and recovery
 
@@ -204,7 +253,10 @@ completion. The debug-only alternative is defined below.
 
 - Changing calculation, timer transitions, the pause deadline, or alerts.
 - Requiring location permission or a separate session setup to use timers.
-- Notes, photos, manual Collection management, session merge or split,
+- Creating a session from a note alone, multiple notes in one session,
+  deleting a note, and recording a note's location.
+- Preserving or recovering an unreadable note file.
+- Photos, manual Collection management, session merge or split,
   export, synchronization, or automatic record expiry.
 - Replacing chronological History with a session-sorted default list.
 - Inferring whether short-gap home tests and a later outing are different

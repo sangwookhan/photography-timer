@@ -166,8 +166,8 @@ completion. The debug-only alternative is defined below.
 - **SESSION-NOTE-008** — A note shall be presented as saved only once it can
   survive relaunch. When a save fails, an error dialog shall say that the note
   was not saved, and the entered text shall remain in the open input.
-- **SESSION-NOTE-009** — A failed save shall not add a note. Saving the same
-  input again shall leave exactly one note.
+- **SESSION-NOTE-009** — A failed save shall not add a note. Retrying from
+  that input, even with changed text, shall leave exactly one note.
 - **SESSION-NOTE-010** — Notes shall be stored in a separate file from Timer
   records and session memberships. Saving or failing to save or load notes
   shall not change or hide those records. When no note file exists, the app

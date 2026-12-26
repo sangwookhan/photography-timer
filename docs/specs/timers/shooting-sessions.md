@@ -143,8 +143,9 @@ completion. The debug-only alternative is defined below.
   saved.
 - **SESSION-NOTE-002** — A note shall belong to exactly one session and
   retain its text as entered and its entry time. The entry time is when the
-  photographer first asks to save that session's note. Retrying a failed save
-  or later changing the text shall not change it.
+  photographer first asks to save the input that becomes that session's note.
+  Retrying from that input or later changing the saved text shall not change
+  it.
 - **SESSION-NOTE-003** — A session shall show only its own note, with its
   entry time.
 - **SESSION-NOTE-004** — Saving a note, including in a past session, shall

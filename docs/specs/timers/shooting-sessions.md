@@ -143,11 +143,13 @@ completion. The debug-only alternative is defined below.
   not be saved as a note.
 - **SESSION-NOTE-002** — Each note shall have a stable identity, belong to
   exactly one session, and retain its text as entered and its entry time.
-  The entry time is when the photographer first asks to save that note; a
-  retry shall not change it.
+  The entry time is when the photographer first asks to save that note. A
+  retry after a failed save shall not change it, even if the text was changed
+  before the retry.
 - **SESSION-NOTE-003** — A session shall show only its own notes, each with
-  its entry time, in the order they were entered. Equal entry times or a
-  device clock that moves backward shall not change that order.
+  its entry time, in the order in which saving each note was first requested.
+  Equal entry times or a device clock that moves backward shall not change
+  that order.
 - **SESSION-NOTE-004** — Adding a note, including to a past session, shall
   not count as shooting activity. It shall not change the session that a
   later Timer start joins, any membership, any Timer, or History order.
@@ -155,29 +157,28 @@ completion. The debug-only alternative is defined below.
   or reading a note. Notes shall not acquire or record location.
 - **SESSION-NOTE-006** — Notes shall not be deleted automatically. Removing
   some or all of a session's Timer records, including by clearing History,
-  shall retain its notes and their link to that session.
+  shall retain its notes and their link to that session. The only exception
+  is an unreadable note file under SESSION-NOTE-011.
 - **SESSION-NOTE-007** — A session shall remain while it has at least one
   Timer record or note. A session with notes but no surviving Timer records
   shall keep its identity and visible session cue, and shall remain openable
   so that its notes can be read.
 - **SESSION-NOTE-008** — A note shall be presented as saved only once it can
-  survive relaunch. When a save fails, the entered text shall remain
-  available for retry, the photographer shall be told that the note was not
-  saved, and previously saved notes shall remain unchanged.
-- **SESSION-NOTE-009** — Retrying a failed or uncertain save shall complete
-  the same logical note and shall not create a duplicate.
-- **SESSION-NOTE-010** — Notes shall be stored independently of Timer records
-  and session memberships. Saving or failing to save or load notes shall not
-  change or hide those records. Existing records without any stored notes
-  shall load unchanged with no notes.
-- **SESSION-NOTE-011** — Version gating, per-record isolation, and quarantine
-  for notes follow `cross-cutting/persistence.md`. A failed read shall not be
-  presented as an absence of notes, and stored notes shall not be overwritten
-  while they cannot be read. When stored content is read but cannot be fully
-  decoded, it shall not be overwritten unless the original has been preserved.
-- **SESSION-NOTE-012** — If session memberships cannot be loaded, stored notes
-  shall remain unchanged and shall appear in their original sessions once
-  those memberships can be loaded again.
+  survive relaunch. When a save fails, an error dialog shall say that the note
+  was not saved, and the entered text shall remain in the open input.
+- **SESSION-NOTE-009** — A failed save shall not add a note. Saving the same
+  input again shall leave exactly one note.
+- **SESSION-NOTE-010** — Notes shall be stored in a separate file from Timer
+  records and session memberships. Saving or failing to save or load notes
+  shall not change or hide those records. When no note file exists, the app
+  shall start with no notes and leave existing records unchanged.
+- **SESSION-NOTE-011** — When the note file cannot be read, or any part of it
+  cannot be decoded, an error dialog shall say that notes could not be loaded.
+  After the photographer acknowledges it, the app shall continue as if the
+  note file did not exist. A note saved afterward may replace the unreadable
+  file. The per-record isolation and quarantine rules in
+  `cross-cutting/persistence.md` do not apply to notes. Diagnostics shall not
+  include note text.
 
 ### Persistence and recovery
 
@@ -254,6 +255,7 @@ completion. The debug-only alternative is defined below.
 - Requiring location permission or a separate session setup to use timers.
 - Creating a session from a note alone, editing or deleting notes, and
   recording a note's location.
+- Preserving, partially restoring, or recovering an unreadable note file.
 - Photos, manual Collection management, session merge or split,
   export, synchronization, or automatic record expiry.
 - Replacing chronological History with a session-sorted default list.

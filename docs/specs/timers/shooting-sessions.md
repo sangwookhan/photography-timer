@@ -221,7 +221,8 @@ the shooting screen under SESSION-NOTE-015. The debug-only alternative is define
   note file, notwithstanding SESSION-NOTE-007. The note file shall not be
   deleted for that reason.
 - **SESSION-NOTE-014** — The shooting screen shall offer a visible action,
-  placed under RESET-005, that opens a note input without choosing a session.
+  placed in the camera name row under RESET-005, that opens a note input
+  without choosing a session.
   It shall be available whether or not any Timer or session exists. When an
   activity at that moment would join a session under SESSION-LINK-003, the
   action shall open that session's note, with its saved text if it has any.

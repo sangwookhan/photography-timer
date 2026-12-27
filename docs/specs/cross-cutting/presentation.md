@@ -116,13 +116,24 @@ compact presence, not folded into the shooting screen itself.
   360dp wide, or exempt a fold region within a supported window. Supported
   phone, foldable, and tablet windows retain SHELL-057 and SHELL-061/062;
   this exclusion does not introduce a new scrolling mode.
+  The iPhone portrait window of 375 × 667 points, measured before system-bar
+  and compact-timer reservations, is inside the supported ordinary-shooting
+  window set.
+- **SHELL-063** — When height is limited, the shooting screen shall first
+  reduce repeated labels, borders, padding, and gaps. It may then reduce the
+  height of the wheel viewports, keeping the selected value fully visible, the
+  adjacent values recognizable, and the wheels comfortably operable. The
+  alignment and summary contracts in `calculator/filter-sets.md`
+  (FILTER-STACK-007, FILTER-AUX-005) continue to apply. A window that already
+  fits its content shall not be given shorter wheels for this reason.
 
 ### Arrangement and reserved-space rules
 
 - **SHELL-059** — Use a bounded single-column shooting arrangement when
   only one readable input/result column fits. When both groups fit side
-  by side, place shooting inputs in the leading column and exposure
-  results with their start actions in the trailing column. Arrangement
+  by side, place the Shooting setup group (RESET-006 in `shooting/reset.md`)
+  in the leading column and exposure results with their start actions in the
+  trailing column. Arrangement
   selection shall account for the actual content and compact timer
   placement, not a device-name lookup or width threshold alone. Content
   shall not stretch without bound on a larger window. Changing result
@@ -145,7 +156,8 @@ compact presence, not folded into the shooting screen itself.
   assumed screen midpoint shall not determine the fold boundary.
 - **SHELL-062** — In tabletop presentation, place camera/film context and
   exposure results with their start actions above the fold, and shooting
-  inputs below it. In book presentation, keep camera/film context and
+  inputs below it, with the Shooting setup group divided under RESET-008 in
+  `shooting/reset.md`. In book presentation, keep camera/film context and
   inputs in the leading region and results in the trailing region.
   Compact timer placement follows `timers/workspace.md` and shall also
   clear the fold. Transitions preserve the same shot and timer state.
@@ -202,10 +214,12 @@ apply on folded outer displays with phone-class space. Existing inner Fold,
 dual-screen, tablet, landscape, and split-window layouts remain unchanged.
 Typography eligibility does not determine compact timer placement.
 
-- **SHELL-024** — Where this presentation applies, the camera and film context,
-  Target Shutter, shutter/filter controls, and exposure results form four consecutive
-  visual regions separated by small, consistent gaps. Thin boundaries and
-  internal spacing distinguish the regions. Film name, applicable model
+- **SHELL-024** — Where this presentation applies, the camera name row, the
+  Shooting setup group (RESET-006 in `shooting/reset.md`), and the exposure
+  results form three consecutive visual regions separated by small, consistent
+  gaps. Inside the group, the film context, Target Shutter, and shutter/filter
+  controls follow in that order, distinguished by thin dividers and internal
+  spacing rather than separate cards. Film name, applicable model
   description and switching, and existing classification badges form one context; no empty
   model row is reserved when switching is unavailable.
 - **SHELL-025** — With a film and an active Target Shutter, the Main shooting

@@ -7,16 +7,20 @@ import SwiftUI
 struct ShootingSessionDetailView: View {
     let title: String
     let sections: [TimerWorkspaceSection]
+    /// Starts typing at once, at the end of any saved text (SESSION-NOTE-016).
+    let startsEditing: Bool
     @StateObject private var noteModel: ShootingSessionNoteModel
     @FocusState private var isEditingNote: Bool
 
     init(
         title: String,
         sections: [TimerWorkspaceSection],
+        startsEditing: Bool = false,
         noteModel: @autoclosure @escaping () -> ShootingSessionNoteModel
     ) {
         self.title = title
         self.sections = sections
+        self.startsEditing = startsEditing
         _noteModel = StateObject(wrappedValue: noteModel())
     }
 
@@ -66,6 +70,14 @@ struct ShootingSessionDetailView: View {
         } message: {
             Text("Your text is still here. Try saving again.")
         }
+        .alert("Note was not saved", isPresented: isPresenting(.sessionUnavailable)) {
+            Button("OK") { noteModel.acknowledgeFailure() }
+        } message: {
+            Text("Session data could not be read. Copy your text, close this note, and open it again.")
+        }
+        .onAppear {
+            if startsEditing, noteModel.failure == nil { isEditingNote = true }
+        }
     }
 
     private func isPresenting(_ failure: ShootingSessionNoteModel.Failure) -> Binding<Bool> {
@@ -92,6 +104,41 @@ struct ShootingSessionDetailView: View {
             }
             .disabled(!noteModel.canSave)
             .accessibilityIdentifier("session-note-save")
+        }
+    }
+}
+
+/// The note opened from the shooting screen without choosing a session.
+struct ShootingNoteSheet: View {
+    @ObservedObject var noteModel: ShootingSessionNoteModel
+    let sessions: ShootingSessionLedger
+    let snapshot: BottomSheetWorkspaceSnapshot
+    let onClose: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            ShootingSessionDetailView(
+                title: title,
+                sections: sessions.sections(for: noteModel.sessionID, from: snapshot),
+                startsEditing: true,
+                noteModel: noteModel
+            )
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Close", systemImage: "xmark", action: onClose)
+                        .accessibilityIdentifier("shooting-note-close-button")
+                }
+            }
+        }
+        // A downward swipe must not discard unsaved text; Close still does.
+        .interactiveDismissDisabled(noteModel.canSave)
+    }
+
+    private var title: String {
+        switch noteModel.sessionState {
+        case .existing: sessions.title(for: noteModel.sessionID)
+        case .new: String(localized: "New session")
+        case .unavailable: String(localized: "Session note")
         }
     }
 }

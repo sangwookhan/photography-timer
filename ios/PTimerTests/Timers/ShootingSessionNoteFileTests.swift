@@ -60,6 +60,35 @@ final class ShootingSessionNoteFileTests: XCTestCase {
         XCTAssertEqual(launch().sessionEntries.map(\.noteText), ["Strong wind"])
     }
 
+    func testAppCompositionJoinsTimerToNoteCreatedSessionFromFiles() throws {
+        let directory = makeDirectory()
+        func launch() -> TimerWorkspaceModel {
+            let dependencies = ViewModelDependencyFactory.production(recordsDirectory: directory)
+            return WorkspaceCoordinator(dependencies: dependencies).viewModel.shootingSessionWorkspace
+        }
+
+        let first = launch()
+        let input = first.makeShootingNoteModel()
+        XCTAssertEqual(input.sessionState, .new)
+        input.text = "Fog"
+        input.save()
+        XCTAssertNil(input.failure)
+        XCTAssertTrue(first.showsHistoryCard)
+
+        let second = launch()
+        XCTAssertEqual(second.sessionEntries, first.sessionEntries)
+        XCTAssertEqual(second.sessionEntries.map(\.sessionID), [input.sessionID])
+        let timerID = try XCTUnwrap(second.startTimer(duration: 600, name: "Timer", basisSummary: ""))
+        XCTAssertEqual(second.sessions.membership(for: timerID)?.sessionID, input.sessionID)
+        XCTAssertTrue(second.sessionEntries.isEmpty)
+
+        let third = launch()
+        XCTAssertEqual(third.sessions.membership(for: timerID)?.sessionID, input.sessionID)
+        let reopened = third.makeShootingNoteModel()
+        XCTAssertEqual(reopened.sessionID, input.sessionID)
+        XCTAssertEqual(reopened.text, "Fog")
+    }
+
     func testUnwritableDirectoryReportsFailure() throws {
         let blocked = makeDirectory()
         try Data().write(to: blocked)

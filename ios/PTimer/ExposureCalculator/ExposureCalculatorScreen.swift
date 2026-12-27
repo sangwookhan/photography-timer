@@ -73,6 +73,9 @@ struct ExposureCalculatorScreen: View {
     /// Filters button, the Plus Shooting filters action, and the
     /// mounted summary all open the same sheet.
     @State private var isShootingFilterSelectionPresented = false
+    /// The note opened from the header (SESSION-NOTE-014); its session is
+    /// chosen when it opens and stays fixed until it closes.
+    @State private var shootingNote: ShootingSessionNoteModel?
 
     private let bottomSheetAdapter: BottomSheetWorkspacePresentationAdapter
 
@@ -255,6 +258,9 @@ struct ExposureCalculatorScreen: View {
                     },
                     onOpenShootingFilters: {
                         isShootingFilterSelectionPresented = true
+                    },
+                    onWriteNote: {
+                        shootingNote = viewModel.shootingSessionWorkspace.makeShootingNoteModel()
                     },
                     onShowAbout: {
                         isAboutPresented = true
@@ -553,6 +559,16 @@ struct ExposureCalculatorScreen: View {
                 )
                 .boundedTaskPresentation()
             }
+            .sheet(item: $shootingNote) { note in
+                ShootingNoteSheet(
+                    noteModel: note,
+                    sessions: viewModel.shootingSessionWorkspace.sessions,
+                    snapshot: bottomSheetSnapshotStore.snapshot
+                ) {
+                    shootingNote = nil
+                }
+                .boundedTaskPresentation()
+            }
             .sheet(isPresented: $isAboutPresented) {
                 PTimerAboutView()
                 .boundedTaskPresentation()
@@ -678,6 +694,7 @@ struct ExposureCalculatorScreen: View {
             || customFilmBeingEdited != nil
             || customFormulaSeed != nil
             || isAboutPresented
+            || shootingNote != nil
             || isFilterManagementPresented
             || isShootingFilterSelectionPresented
             || bottomSheetStateStore.isExpanded
@@ -766,6 +783,7 @@ private struct ExposureWorkspaceMainContent: View {
     let onShowFilmDetails: (FilmModeDetailsDisplayState) -> Void
     let onRequestRename: (CameraSlotID) -> Void
     let onOpenShootingFilters: () -> Void
+    let onWriteNote: () -> Void
     let onShowAbout: () -> Void
     let onShowFilterManagement: () -> Void
     @Binding var isUtilityPageShowing: Bool
@@ -795,6 +813,7 @@ private struct ExposureWorkspaceMainContent: View {
                             onRequestRename(slotID)
                         },
                         onOpenShootingFilters: onOpenShootingFilters,
+                        onWriteNote: onWriteNote,
                         onShowAbout: onShowAbout,
                         onShowFilterManagement: onShowFilterManagement,
                         onShowCameraManagement: { onShowCameraManagement(.settings) }
@@ -910,6 +929,7 @@ private struct CameraSlotCalculatorPage: View {
     /// so the title renders as plain text.
     let onRequestRename: () -> Void
     let onOpenShootingFilters: () -> Void
+    let onWriteNote: () -> Void
     let onShowAbout: () -> Void
     let onShowFilterManagement: () -> Void
     let onShowCameraManagement: () -> Void
@@ -949,6 +969,7 @@ private struct CameraSlotCalculatorPage: View {
                 showsResetAction: pageState.isActive && viewModel.canResetFilmModeWorkingContext,
                 onResetFilmModeContext: pageState.isActive ? viewModel.resetFilmModeWorkingContext : {},
                 onRequestRename: pageState.isActive ? onRequestRename : nil,
+                onWriteNote: pageState.isActive ? onWriteNote : {},
                 onShowAbout: pageState.isActive ? onShowAbout : {},
                 onShowFilterManagement: pageState.isActive ? onShowFilterManagement : {},
                 onShowCameraManagement: pageState.isActive ? onShowCameraManagement : {},
@@ -1211,6 +1232,7 @@ private struct HeaderView: View {
     /// active page — inactive pages render the title as plain text
     /// so the photographer cannot rename a slot they are not on.
     let onRequestRename: (() -> Void)?
+    let onWriteNote: () -> Void
     let onShowAbout: () -> Void
     let onShowFilterManagement: () -> Void
     let onShowCameraManagement: () -> Void
@@ -1238,84 +1260,89 @@ private struct HeaderView: View {
                     .accessibilityIdentifier("camera-slot-title")
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                // PTIMER-172: Reset moved onto the title row so the Film
-                // card no longer reserves a trailing strip of vertical
-                // space at the bottom solely to hold it. Kept in the tree
-                // (opacity/hit-testing gated) rather than conditionally
-                // removed so its presence is stable for assistive tech.
-                // A visible button surface beside the Settings menu, with
-                // an ordinary gap between their targets (RESET-005).
-                Button("Reset") {
-                    showsResetConfirmation = true
-                }
-                .font(.footnote.weight(.semibold))
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .tint(.secondary)
-                .opacity(showsResetAction ? 1 : 0)
-                .allowsHitTesting(showsResetAction)
-                .accessibilityHidden(!showsResetAction)
-                .accessibilityHint("Clears the restored Film mode setup")
-                .accessibilityIdentifier("film-mode-reset-button")
-                .confirmationDialog(
-                    "Reset shooting setup?",
-                    isPresented: $showsResetConfirmation,
-                    titleVisibility: .visible
-                ) {
-                    Button("Reset settings", role: .destructive) {
-                        onResetFilmModeContext()
+                HStack(spacing: 0) {
+                    // PTIMER-172: Reset sits on the title row so the Film card
+                    // reserves no strip for it. While hidden it stays in the
+                    // tree, which keeps its confirmation anchored, but gives its
+                    // width to the camera name. It leads the group, so the note
+                    // and Settings buttons never move (RESET-005).
+                    Button("Reset") {
+                        showsResetConfirmation = true
                     }
-                    Button("Cancel", role: .cancel) {}
-                }
+                    .font(.footnote.weight(.semibold))
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .tint(.secondary)
+                    .fixedSize()
+                    .frame(width: showsResetAction ? nil : 0)
+                    .padding(.trailing, showsResetAction ? Self.resetSpacing : 0)
+                    .opacity(showsResetAction ? 1 : 0)
+                    .allowsHitTesting(showsResetAction)
+                    .accessibilityHidden(!showsResetAction)
+                    .accessibilityHint("Clears the restored Film mode setup")
+                    .accessibilityIdentifier("film-mode-reset-button")
+                    .confirmationDialog(
+                        "Reset shooting setup?",
+                        isPresented: $showsResetConfirmation,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Reset settings", role: .destructive) {
+                            onResetFilmModeContext()
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    }
 
-                // Global Settings (FILTER-FLOW-006): inventory management
-                // and About. Camera-specific Shooting Filters stays on the
-                // wheel header, Plus, and the summary.
-                Menu {
-                    Section {
-                        Button(
-                            "Show required ND",
-                            systemImage: showRequiredND ? "checkmark.square" : "square",
-                            action: toggleRequiredND
-                        )
-                        .menuActionDismissBehavior(.disabled)
-                        .accessibilityHint("Show total attenuation needed while adjusting Base.")
-                        .accessibilityIdentifier("settings-required-nd")
-                    } header: {
-                        Text("Show total attenuation needed while adjusting Base.")
+                    Button(action: onWriteNote) { headerGlyph("note.text") }
+                    .tint(Color.secondary)
+                    .padding(.vertical, -Self.controlOverhang)
+                    .accessibilityLabel(Text("Write session note"))
+                    .accessibilityIdentifier("shooting-note-button")
+
+                    // Global Settings (FILTER-FLOW-006): inventory management
+                    // and About. Camera-specific Shooting Filters stays on the
+                    // wheel header, Plus, and the summary.
+                    Menu {
+                        Section {
+                            Button(
+                                "Show required ND",
+                                systemImage: showRequiredND ? "checkmark.square" : "square",
+                                action: toggleRequiredND
+                            )
+                            .menuActionDismissBehavior(.disabled)
+                            .accessibilityHint("Show total attenuation needed while adjusting Base.")
+                            .accessibilityIdentifier("settings-required-nd")
+                        } header: {
+                            Text("Show total attenuation needed while adjusting Base.")
+                        }
+                        Button("Cameras", systemImage: "camera", action: onShowCameraManagement)
+                            .accessibilityIdentifier("settings-camera-management")
+                        Button("Filter management", systemImage: "camera.filters", action: onShowFilterManagement)
+                            .accessibilityIdentifier("settings-filter-management")
+                        Button("About", systemImage: "info.circle", action: onShowAbout)
+                            .accessibilityHint("Opens app version, legal, support, and film data information")
+                            .accessibilityIdentifier("about-ptimer-button")
+                        #if DEBUG
+                        Menu("Debug tools", systemImage: "ladybug") {
+                            Button(
+                                "Shorten session intervals",
+                                systemImage: shortenedSessionIntervals ? "checkmark.square" : "square"
+                            ) { onSetShortenedSessionIntervals(!shortenedSessionIntervals) }
+                            .menuActionDismissBehavior(.disabled)
+                            .accessibilityValue(shortenedSessionIntervals ? Text("On") : Text("Off"))
+                            .accessibilityIdentifier("debug-shorten-session-intervals")
+                        }
+                        #endif
+                    } label: {
+                        headerGlyph("gearshape")
                     }
-                    Button("Cameras", systemImage: "camera", action: onShowCameraManagement)
-                        .accessibilityIdentifier("settings-camera-management")
-                    Button("Filter management", systemImage: "camera.filters", action: onShowFilterManagement)
-                        .accessibilityIdentifier("settings-filter-management")
-                    Button("About", systemImage: "info.circle", action: onShowAbout)
-                        .accessibilityHint("Opens app version, legal, support, and film data information")
-                        .accessibilityIdentifier("about-ptimer-button")
-                    #if DEBUG
-                    Menu("Debug tools", systemImage: "ladybug") {
-                        Button(
-                            "Shorten session intervals",
-                            systemImage: shortenedSessionIntervals ? "checkmark.square" : "square"
-                        ) { onSetShortenedSessionIntervals(!shortenedSessionIntervals) }
-                        .menuActionDismissBehavior(.disabled)
-                        .accessibilityValue(shortenedSessionIntervals ? Text("On") : Text("Off"))
-                        .accessibilityIdentifier("debug-shorten-session-intervals")
-                    }
-                    #endif
-                } label: {
-                    // Same glyph size as the About glyph it replaces, so
-                    // the header keeps its height; the menu opens across
-                    // a 44-point width (a hit shape alone does not widen
-                    // a menu's target).
-                    Image(systemName: "gearshape")
-                        .font(.body.weight(.semibold))
-                        .frame(width: 44)
-                        .contentShape(Rectangle())
+                    .padding(.vertical, -Self.controlOverhang)
+                    .tint(Color.secondary)
+                    .accessibilityLabel(Text("Settings"))
+                    .accessibilityValue(Text("Show required ND: \(requiredNDStateText(showRequiredND))"))
+                    .accessibilityIdentifier("settings-button")
                 }
-                .tint(Color.secondary)
-                .accessibilityLabel(Text("Settings"))
-                .accessibilityValue(Text("Show required ND: \(requiredNDStateText(showRequiredND))"))
-                .accessibilityIdentifier("settings-button")
+                // Lines the last glyph up with the Film field's edge.
+                .padding(.trailing, -Self.glyphInset)
             }
 
             FilmSelectionRow(
@@ -1349,6 +1376,28 @@ private struct HeaderView: View {
         }
         .onDisappear { badgeHideTask?.cancel() }
         .sectionCardStyle(style: style)
+    }
+
+    /// With the glyph inset, makes the gap after Reset look the same as the
+    /// gap between the glyphs.
+    private static let resetSpacing: CGFloat = 6
+    /// Side room around a header glyph inside its target. The targets touch
+    /// but do not overlap.
+    private static let glyphInset: CGFloat = 4
+    /// The platform's minimum control width.
+    private static let minimumTargetWidth: CGFloat = 28
+    /// How far the 44-point targets extend past the row, so they add no
+    /// height to the header.
+    private static let controlOverhang: CGFloat = 13
+
+    /// The label carries the whole target: a hit shape alone does not widen
+    /// a menu's target.
+    private func headerGlyph(_ systemName: String) -> some View {
+        Image(systemName: systemName)
+            .font(.body.weight(.semibold))
+            .padding(.horizontal, Self.glyphInset)
+            .frame(minWidth: Self.minimumTargetWidth, minHeight: 44)
+            .contentShape(Rectangle())
     }
 
     private func requiredNDStateText(_ enabled: Bool) -> String {
@@ -1405,8 +1454,9 @@ private struct HeaderView: View {
                 HStack(spacing: 6) {
                     Text(cameraSlotTitle)
                         .foregroundStyle(.primary)
+                    // Smaller than the header controls: it belongs to the name.
                     Image(systemName: "pencil")
-                        .font(.body.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                 }

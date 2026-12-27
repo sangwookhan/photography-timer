@@ -5949,6 +5949,57 @@
         }
       }
     },
+    "Write session note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write session note"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세션 메모 쓰기"
+          }
+        }
+      }
+    },
+    "New session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New session"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 세션"
+          }
+        }
+      }
+    },
+    "Session data could not be read. Copy your text, close this note, and open it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session data could not be read. Copy your text, close this note, and open it again."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세션 정보를 읽지 못했습니다. 글을 복사한 뒤 이 메모를 닫고 다시 열어 주세요."
+          }
+        }
+      }
+    },
     "Write a note": {
       "extractionState": "manual",
       "localizations": {

@@ -75,6 +75,7 @@ final class FilterResetTests: XCTestCase {
         XCTAssertEqual(restored.filterWheels, [.standard(NDStep(stops: 0))], "The reset is saved.")
         XCTAssertTrue(restored.mountedAuxiliaryFilters.isEmpty)
         XCTAssertEqual(restored.candidateFilterSetIDs, [camera.kit.id])
+        XCTAssertEqual(restored.selectedFilterSource, .filterSet(camera.kit.id), "The remembered Plus source is saved.")
     }
 
     /// Stops / OD / ND is an app-wide display setting shown inside the

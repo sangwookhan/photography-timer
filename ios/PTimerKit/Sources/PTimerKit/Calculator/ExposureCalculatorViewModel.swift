@@ -972,12 +972,13 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         syncNDStepMirrorFromModel()
         ndStop = defaultFilmModeNDStop
         objectWillChange.send()
-        persistCalculatorContext()
         // Target Shutter is part of the slot's shooting context, so
         // the workspace reset also drops it. Tap-to-reset returns the
         // entire slot to a clean shooting setup, not just the
-        // calculator inputs.
+        // calculator inputs. Clear it before saving, or the old target
+        // returns on the next launch.
         targetShutterModel.clear()
+        persistCalculatorContext()
         filmSelectionModel.clearPersistedContext()
         // A3: re-examine the arriving (reset) state — a single [0]
         // stack has nothing cleanable, so no timer starts.

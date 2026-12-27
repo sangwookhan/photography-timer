@@ -604,14 +604,116 @@ final class CameraSlotSessionPersistenceTests: XCTestCase {
 
     private func makeViewModel(
         sessionStore: CameraSlotSessionPersistenceStoring = NoOpCameraSlotSessionPersistenceStore(),
-        legacyStore: ExposureCalculatorContextStoring = NoOpCalculatorContextStore()
+        legacyStore: ExposureCalculatorContextStoring = NoOpCalculatorContextStore(),
+        timerManager: TimerManaging? = nil
     ) -> ExposureCalculatorViewModel {
         ExposureCalculatorViewModel(
             calculator: ExposureCalculator(),
-            timerManager: FakeTimerManaging(),
+            timerManager: timerManager ?? FakeTimerManaging(),
             contextPersistenceStore: legacyStore,
             cameraSlotSessionPersistenceStore: sessionStore
         )
+    }
+}
+
+// MARK: - Reset survives relaunch
+
+extension CameraSlotSessionPersistenceTests {
+    /// PTIMER-260: Reset used to save before it cleared the target, so
+    /// quitting right after a reset brought the old target back.
+    func testResetThenRelaunchKeepsTargetShutterCleared() throws {
+        let sessionStore = InMemorySessionStore()
+        let viewModel = makeViewModel(sessionStore: sessionStore)
+        let defaults = viewModel.cameraSlotPageState(for: .camera1)
+        try configureEveryResettableValue(of: viewModel)
+        let configured = makeViewModel(sessionStore: sessionStore).cameraSlotPageState(for: .camera1)
+        XCTAssertEqual(configured.targetShutterSeconds, 60, "The target was saved before the reset.")
+        XCTAssertEqual(configured.selectedProfileOverride?.id, "kodak-tri-x-app-formula")
+        XCTAssertEqual(configured.scaleMode, .fullStop)
+        XCTAssertNotEqual(configured.baseShutter, defaults.baseShutter)
+        XCTAssertNotEqual(configured.ndStep, defaults.ndStep)
+
+        viewModel.resetFilmModeWorkingContext()
+
+        let restored = makeViewModel(sessionStore: sessionStore)
+        XCTAssertNil(restored.targetShutterSeconds, "A cleared target must not return.")
+        XCTAssertFalse(restored.isTargetShutterActive)
+        let page = restored.cameraSlotPageState(for: .camera1)
+        XCTAssertNil(page.selectedFilm)
+        XCTAssertNil(page.selectedProfileOverride)
+        XCTAssertEqual(page.baseShutter, defaults.baseShutter, accuracy: 1e-9)
+        XCTAssertEqual(page.ndStep, defaults.ndStep)
+        XCTAssertEqual(page.scaleMode, .oneThirdStop)
+    }
+
+    func testSettingChangedAfterResetSurvivesRelaunch() throws {
+        let sessionStore = InMemorySessionStore()
+        let viewModel = makeViewModel(sessionStore: sessionStore)
+        try configureEveryResettableValue(of: viewModel)
+
+        viewModel.resetFilmModeWorkingContext()
+        viewModel.ndStop = 3
+
+        let restored = makeViewModel(sessionStore: sessionStore)
+        XCTAssertEqual(restored.ndStop, 3)
+        XCTAssertNil(restored.targetShutterSeconds)
+        XCTAssertNil(restored.selectedPresetFilm)
+    }
+
+    func testResetThenRelaunchLeavesOtherCamerasAndNameUnchanged() throws {
+        let sessionStore = InMemorySessionStore()
+        let viewModel = makeViewModel(sessionStore: sessionStore)
+        viewModel.selectCameraSlot(.camera2)
+        try configureEveryResettableValue(of: viewModel)
+        viewModel.setTargetShutter(300)
+        viewModel.selectCameraSlot(.camera1)
+        try configureEveryResettableValue(of: viewModel)
+        viewModel.renameCamera(.camera1, to: "Field")
+        let otherCamera = viewModel.cameraSlotPageState(for: .camera2)
+        XCTAssertEqual(otherCamera.targetShutterSeconds, 300)
+
+        viewModel.resetFilmModeWorkingContext()
+
+        let restored = makeViewModel(sessionStore: sessionStore)
+        XCTAssertEqual(restored.activeCameraSlotID, .camera1)
+        XCTAssertEqual(restored.activeCameraSlot?.displayName, "Field")
+        let restoredOther = restored.cameraSlotPageState(for: .camera2)
+        XCTAssertEqual(restoredOther.targetShutterSeconds, 300)
+        XCTAssertEqual(restoredOther.selectedFilm?.id, otherCamera.selectedFilm?.id)
+        XCTAssertEqual(restoredOther.selectedProfileOverride?.id, "kodak-tri-x-app-formula")
+        XCTAssertEqual(restoredOther.baseShutter, otherCamera.baseShutter, accuracy: 1e-9)
+        XCTAssertEqual(restoredOther.ndStep, otherCamera.ndStep)
+        XCTAssertEqual(restoredOther.scaleMode, .fullStop)
+        XCTAssertEqual(restoredOther.cameraDisplayName, otherCamera.cameraDisplayName)
+    }
+
+    func testResetLeavesRunningTimerUnchanged() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let timerManager = RuntimeBackedTimerManaging(dateProvider: { now })
+        let viewModel = makeViewModel(sessionStore: InMemorySessionStore(), timerManager: timerManager)
+        try configureEveryResettableValue(of: viewModel)
+        viewModel.startTargetShutterTimer()
+        let before = timerManager.timers
+        XCTAssertEqual(before.count, 1)
+        XCTAssertEqual(before.first?.status, .running)
+
+        viewModel.resetFilmModeWorkingContext()
+
+        XCTAssertNil(viewModel.targetShutterSeconds, "The reset ran.")
+        XCTAssertEqual(timerManager.timers, before)
+    }
+
+    /// Moves every value Reset clears off its default on the active camera.
+    private func configureEveryResettableValue(of viewModel: ExposureCalculatorViewModel) throws {
+        let triX = try XCTUnwrap(
+            viewModel.availablePresetFilms.first { $0.canonicalStockName == "Tri-X 400" }
+        )
+        viewModel.selectPresetFilm(triX)
+        viewModel.selectProfileVariant(profileID: "kodak-tri-x-app-formula")
+        viewModel.scaleMode = .fullStop
+        viewModel.baseShutter = 1.0 / 8.0
+        viewModel.ndStop = 6
+        viewModel.setTargetShutter(60)
     }
 }
 

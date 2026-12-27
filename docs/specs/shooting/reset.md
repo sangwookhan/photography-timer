@@ -10,10 +10,11 @@ destructive, a single accidental tap must never clear it.
 
 ## Current behavior
 
-Reset is reached from the active camera's header row. Activating it
-opens a confirmation surface offering one explicit destructive choice,
-`Reset settings`, plus Cancel; nothing is cleared until the destructive
-choice is chosen.
+Reset is reached from the title row of the bordered **Shooting setup**
+group, which holds the settings it clears. The camera name sits in its own
+row above that group. Activating Reset opens a confirmation surface offering
+one explicit destructive choice, `Reset settings`, plus Cancel; nothing is
+cleared until the destructive choice is chosen.
 
 ## Requirements
 
@@ -36,12 +37,45 @@ choice is chosen.
   selection, Reset shall not be shown.
 
 - **RESET-005** — Reset shall have a visible button surface (background or
-  border), not plain action text alone. Reset, the note action
-  (SESSION-NOTE-014 in `timers/shooting-sessions.md`), and the global Settings
-  menu shall form a compact control group in that order, with distinct
-  non-overlapping targets and ordinary gaps; an extra wide spacer shall not
-  separate them. Showing or hiding Reset shall not move the other two.
-  The existing confirmation and visibility rules remain unchanged.
+  border), not plain action text alone. It shall sit at the trailing end of
+  the Shooting setup group's title row (RESET-006), not in the camera name
+  row. The camera name row shall sit above the group and hold the camera name,
+  the note action (SESSION-NOTE-014 in `timers/shooting-sessions.md`), and the
+  global Settings menu, with the two actions together at the trailing end in
+  that order, with distinct non-overlapping targets and ordinary gaps. A long
+  camera name shall truncate before it displaces either action. Showing or
+  hiding Reset shall not move or resize any other control or row.
+
+### Shooting setup group
+
+- **RESET-006** — The shooting screen shall enclose film selection with its
+  model choice, Target Shutter, Base Shutter, and the filter controls in one
+  visibly bordered group titled **Shooting setup** (Korean **촬영 설정**). The
+  title shall be shown whether or not Reset is shown. The camera name, note
+  action, Settings, exposure results, and timers shall stay outside the group.
+- **RESET-007** — Every shooting value set in the group shall be one that
+  Reset clears under RESET-011. The group may also hold the actions and
+  readings that belong to those values: Select Filters, Plus, the filter
+  status row, and the Target Shutter timer action. The Filter Set selection
+  and remembered Plus source reached through them stay unchanged under
+  RESET-011. The Stops / OD / ND notation selector also stays in the
+  wheel-title row under FILTER-FLOW-002 in `calculator/filter-sets.md`; Reset
+  shall not change the notation, which is an app-wide display setting (ND-003
+  in `calculator/nd-filters.md`).
+- **RESET-008** — Where an arrangement must place film selection and the other
+  inputs in separate regions (the tabletop presentation in SHELL-062,
+  `cross-cutting/presentation.md`), the group shall appear as two bordered
+  parts. The part holding film selection shall carry the title and the single
+  Reset entry point, which still clears the inputs in both parts. The other
+  part shall show no second title or Reset, and shall be identified to
+  assistive technology as part of Shooting setup. Every other arrangement
+  shall keep the group in one piece.
+- **RESET-009** — With a film selected, the camera name, note action, Settings,
+  and Reset shall be on screen, unobscured, and operable without scrolling, at
+  every system text size on every supported window, under SHELL-020 and
+  SHELL-057 in `cross-cutting/presentation.md`. Their targets shall not overlap
+  each other or the film selection target. The camera name may truncate under
+  RESET-005.
 
 ### Reset choice
 

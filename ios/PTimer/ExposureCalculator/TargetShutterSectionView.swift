@@ -28,31 +28,24 @@ struct TargetShutterSectionView: View {
     let onStartTargetTimer: () -> Void
     let style: ExposureWorkspaceMainLayoutStyle
 
-    var cancellationNoticeModel: TimerCancellationNoticeModel?
-
     @State private var inputSheetVisible = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            // A long target beside a long stop difference has no room to grow
-            // on a phone.
-            TextGrowingWhileWhole {
-                TargetShutterCard(
-                    displayState: displayState,
-                    canStartTimer: canStartTimer,
-                    onEdit: { inputSheetVisible = true },
-                    onStartTimer: onStartTargetTimer,
-                    layout: TargetShutterCardLayout(
-                        timerAction: TimerActionMetrics(
-                            diameter: style.timerActionSize - 8,
-                            iconPointSize: style.timerActionIconSize - 1
-                        )
+        // A long target beside a long stop difference has no room to grow
+        // on a phone.
+        TextGrowingWhileWhole {
+            TargetShutterCard(
+                displayState: displayState,
+                canStartTimer: canStartTimer,
+                onEdit: { inputSheetVisible = true },
+                onStartTimer: onStartTargetTimer,
+                layout: TargetShutterCardLayout(
+                    timerAction: TimerActionMetrics(
+                        diameter: style.timerActionSize - 8,
+                        iconPointSize: style.timerActionIconSize - 1
                     )
                 )
-            }
-            if canStartTimer, let cancellationNoticeModel {
-                TimerStartWarningView(model: cancellationNoticeModel)
-            }
+            )
         }
         // The same height with and without a target, whose timer button is
         // the tallest item.

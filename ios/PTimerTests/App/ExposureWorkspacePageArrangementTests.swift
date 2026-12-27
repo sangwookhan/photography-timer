@@ -734,6 +734,64 @@ final class ShootingTextSizeTests: XCTestCase {
         return frames
     }
 
+    // MARK: - Paused timer warning
+
+    /// The warning every Start button needs (WORKSPACE-024) is on the page
+    /// once, whole and clear of the controls, and nothing moves when it
+    /// comes and goes. The page marker keeps its row beside it.
+    func testPausedTimerWarningIsWholeAndMovesNothing() throws {
+        let key = "Starting a new timer cancels paused timers."
+        for size in [smallestPhone, iPhone17] {
+            for textSize in [UIContentSizeCategory.large, Self.largest] {
+                for language in ["en", "ko"] {
+                    let name = "\(size.width) \(textSize.rawValue) \(language)"
+                    let screen = try RenderedShootingPage.screen(size: size, textSize: textSize, language: language)
+                    screen.show()
+                    try screen.applyWorstCase()
+                    screen.viewModel.startTargetShutterTimer()
+                    screen.settle(0.6)
+                    let id = try XCTUnwrap(screen.viewModel.timers.first?.id)
+                    let marker = try screen.pageMarker()
+                    let before = try pageFrames(screen)
+                    XCTAssertEqual(screen.warnings(key), [], name)
+
+                    screen.viewModel.pauseTimer(id: id)
+                    screen.settle(0.6)
+                    let warnings = screen.warnings(key)
+                    XCTAssertEqual(warnings.count, 1, "\(name): the warning shows once.")
+                    XCTAssertEqual(try screen.textsMissing(from: [screen.localized(key)]), [], name)
+                    XCTAssertEqual(try pageFrames(screen), before, name)
+                    let paused = try screen.pageMarker()
+                    XCTAssertEqual(paused.value, marker.value, "\(name): the marker still tells the camera's position.")
+                    XCTAssertEqual(paused.frame.midY, marker.frame.midY, accuracy: 0.5, name)
+                    if let warning = warnings.first {
+                        XCTAssertGreaterThanOrEqual(warning.minX, paused.frame.maxX, name)
+                        XCTAssertLessThanOrEqual(warning.maxX, size.width, name)
+                        XCTAssertEqual(warning.height, marker.frame.height, accuracy: 0.5, "\(name): one line, as tall as the marker's text.")
+                        for (label, frame) in before {
+                            XCTAssertFalse(frame.intersects(warning), "\(name) \(label) \(frame) clears \(warning).")
+                        }
+                    }
+
+                    screen.viewModel.resumeTimer(id: id)
+                    screen.settle(0.6)
+                    XCTAssertEqual(screen.warnings(key), [], name)
+                    XCTAssertEqual(try pageFrames(screen), before, name)
+                    XCTAssertEqual(try screen.pageMarker().frame, marker.frame, name)
+                }
+            }
+        }
+    }
+
+    private func pageFrames(_ page: RenderedShootingPage) throws -> [String: CGRect] {
+        var frames = try textFrames(page)
+        for label in ["Settings", "Start target shutter timer", "Start timer from adjusted shutter"] {
+            frames[label] = try page.frame(label)
+        }
+        frames["wheel"] = try page.frame("Base Shutter", identifier: "base-shutter-picker")
+        return frames.mapValues(\.integral)
+    }
+
     // MARK: - Sheets
 
     /// The cap stays on the page: a sheet opened from inside it follows the
@@ -975,6 +1033,16 @@ private final class RenderedShootingPage {
 
     func frame(_ node: NSObject) -> CGRect {
         content.view.convert(node.accessibilityFrame, from: nil)
+    }
+
+    /// The frames at which `text` is spoken.
+    func warnings(_ text: String) -> [CGRect] {
+        nodes(labeled: text).filter(\.isAccessibilityElement).map(frame)
+    }
+
+    func pageMarker() throws -> (value: String?, frame: CGRect) {
+        let marker = try XCTUnwrap(nodes().first { $0.identifier == "camera-slot-page-indicator" })
+        return (marker.accessibilityValue, frame(marker))
     }
 
     /// The area of the title, Reset, film and model controls. Its bottom is

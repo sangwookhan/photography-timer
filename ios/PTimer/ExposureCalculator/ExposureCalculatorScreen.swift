@@ -291,7 +291,10 @@ struct ExposureCalculatorScreen: View {
                     activeCameraIndex: viewModel.activeCameraSlotIndex,
                     isUtilityPageShowing: isUtilityPageShowing
                 ) {
-                    CameraSlotPagerIndicator(indicator: indicator)
+                    CameraSlotPagerIndicator(
+                        indicator: indicator,
+                        cancellationNoticeModel: viewModel.timerCancellationNoticeModel
+                    )
                     .dynamicTypeSize(...maximumTextSize)
                     .padding(
                         .bottom,
@@ -1035,8 +1038,7 @@ private struct CameraSlotCalculatorPage: View {
                     : { _ in },
                 onClearTarget: pageState.isActive ? viewModel.clearTargetShutter : {},
                 onStartTargetTimer: pageState.isActive ? viewModel.startTargetShutterTimer : {},
-                style: inputsStyle,
-                cancellationNoticeModel: viewModel.timerCancellationNoticeModel
+                style: inputsStyle
             )
 
             SetupGroupDivider(style: inputsStyle)
@@ -1186,8 +1188,7 @@ private struct CameraSlotCalculatorPage: View {
                     }
                     onShowFilmDetails(details)
                 },
-                style: style,
-                cancellationNoticeModel: viewModel.timerCancellationNoticeModel
+                style: style
             )
             // Result card carries the photographer's primary read.
             // The `filmResultCardMinHeight` floor enforced inside

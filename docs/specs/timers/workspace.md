@@ -33,10 +33,12 @@ acting on every timer at once.
   on the shooting screen (a bottom strip or an adaptive side rail;
   calculator remains primary), and a full-screen Timers workspace showing
   the full timer list. The full-screen workspace is a separate destination,
-  not a partial-height overlay of the shooting screen.
+  not a partial-height overlay of the shooting screen. Sessions that remain
+  only because of a note also appear in History under SESSION-BROWSE-006.
 - **WORKSPACE-002** — Both surfaces are projections of the same runtime
   timer collection; neither shall maintain a separate copy of timer state
-  or independently reorder timers.
+  or independently reorder timers. A session entry in History is not a
+  timer and shall not be represented by a substitute timer record.
 - **WORKSPACE-003** — Tapping a compact card opens the full-screen Timers
   workspace with that timer's relevant section already in focus (its
   active or terminal group, as applicable), directly without an
@@ -58,7 +60,8 @@ acting on every timer at once.
   each other) order most-recently-created first.
 - **WORKSPACE-011** — Terminal timers (completed and canceled) order by
   terminal time, most recent first, and are presented behind the active
-  group.
+  group. Session entries take their place among them under
+  SESSION-BROWSE-007 without changing the relative order of timers.
 - **WORKSPACE-012** — Ties resolve deterministically so ordering never
   appears unstable to the user.
 - **WORKSPACE-013** — Focusing a timer (tapping its card to inspect it more
@@ -72,7 +75,7 @@ acting on every timer at once.
 
 ### Full-screen workspace actions
 
-- **WORKSPACE-020** — Each row in the full-screen workspace shows state,
+- **WORKSPACE-020** — Each timer row in the full-screen workspace shows state,
   remaining and total time, and state-appropriate inline actions: running
   exposes pause and start-new; paused exposes resume, start-new, cancel,
   and remove; completed/canceled exposes start-again (repeat) and remove.
@@ -95,7 +98,7 @@ acting on every timer at once.
 
 ### Compact dock
 
-- **WORKSPACE-030** — Compact cards show a primary remaining-time line (the
+- **WORKSPACE-030** — Compact timer cards show a primary remaining-time line (the
   dominant signal), a status icon, total duration, and a multi-layered
   progress indicator; they never show a destructive action.
 - **WORKSPACE-031** — A layered progress indicator conveys footprint at
@@ -128,6 +131,12 @@ acting on every timer at once.
   Cards and overflow entries shall remain fully visible and tappable,
   including when folds or system regions change. Rail tap shall not
   briefly reveal an expanded bottom list before full-screen navigation.
+- **WORKSPACE-036** — When there are no timers and History contains at
+  least one session entry, the compact summary shall show a single History
+  card in place of timer cards, in the bottom strip or side rail as
+  applicable. Tapping it opens the full-screen workspace at History. The
+  card shall have an accessible name and button role. It shall not appear
+  while any timer exists or when History has no session entry.
 
 ## Card content (full-screen workspace)
 

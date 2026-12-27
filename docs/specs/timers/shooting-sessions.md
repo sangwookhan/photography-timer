@@ -114,9 +114,10 @@ completion. The debug-only alternative is defined below.
 
 ### Browsing
 
-- **SESSION-BROWSE-001** — The default History shall retain its terminal
-  time ordering and deterministic tie behavior under `timers/workspace.md`.
-  Session presentation shall not reorder records into contiguous blocks.
+- **SESSION-BROWSE-001** — Timer records in the default History shall retain
+  their terminal time ordering and deterministic tie behavior under
+  `timers/workspace.md`. Session presentation shall not reorder records into
+  contiguous blocks.
 - **SESSION-BROWSE-002** — A photographer shall be able to identify a
   record's session and open that session from History using a visible text
   cue and an accessible action. Color shall be supplementary only.
@@ -134,6 +135,26 @@ completion. The debug-only alternative is defined below.
 - **SESSION-BROWSE-005** — A readable record with no confirmed membership
   shall not offer a misleading confirmed-session link. Absence of
   assignment shall not hide the record or prevent its existing actions.
+- **SESSION-BROWSE-006** — A session with a note and no surviving member Timer
+  records shall appear in History as one session entry. The entry shall show
+  the visible session cue, the beginning of the note, and the session's
+  creation time, which is the start time of the first Timer assigned to it
+  even after that Timer is removed. It shall be clear that this is a
+  creation time and not an end time. The entry shall offer no Timer
+  actions. A session shall have no session entry while a surviving Timer
+  record has confirmed membership in it. A pending assignment alone shall
+  not remove the entry.
+- **SESSION-BROWSE-007** — Timer records and session entries shall share one
+  History list, most recent first, using the terminal time of a Timer record
+  and the creation time of a session entry. When these times are equal,
+  Timer records come before session entries, and session entries resolve by
+  stable session identity.
+- **SESSION-BROWSE-008** — Opening a session entry shall show that session's
+  destination, where its note can be read and changed. Opening the entry or
+  changing the note shall not move the entry within History.
+- **SESSION-BROWSE-009** — Clearing History shall not remove a session entry
+  or a note. The clear action shall not be offered when History contains
+  only session entries.
 
 ### Notes
 
@@ -160,7 +181,8 @@ completion. The debug-only alternative is defined below.
 - **SESSION-NOTE-007** — A session shall remain while it has at least one
   Timer record or a note. A session with a note but no surviving Timer
   records shall keep its identity and visible session cue, and shall remain
-  openable so that its note can be read.
+  openable from History under SESSION-BROWSE-006 so that its note can be read
+  and changed.
 - **SESSION-NOTE-008** — A note or a change to it shall be presented as saved
   only once it can survive relaunch. When a save fails, an error dialog shall
   say that the note was not saved, and the entered text shall remain in the
@@ -179,6 +201,16 @@ completion. The debug-only alternative is defined below.
   unreadable file. The per-record isolation and quarantine rules in
   `cross-cutting/persistence.md` do not apply to notes. Diagnostics shall not
   include note text.
+- **SESSION-NOTE-012** — A session with no surviving Timer records whose note
+  file exists but cannot be read or decoded shall keep its session entry,
+  without note text, before and after the error is acknowledged. Opening the
+  entry follows SESSION-NOTE-011. For SESSION-LINK-008, SESSION-NOTE-007, and
+  SESSION-BROWSE-006 through SESSION-BROWSE-009, such a session counts as
+  having a note. Other History content shall be unaffected.
+- **SESSION-NOTE-013** — If a session's membership data cannot be recovered,
+  its note shall not be shown and no session entry shall be created from the
+  note file, notwithstanding SESSION-NOTE-007. The note file shall not be
+  deleted for that reason.
 
 ### Persistence and recovery
 

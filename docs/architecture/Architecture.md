@@ -522,8 +522,11 @@ metadata means unassigned History, not retrospective grouping.
 `ShootingSessionNoteRepository` (Kit) stores one note file per session,
 separate from the timer archive, through file closures supplied by the app
 factory. `ShootingSessionNoteModel` owns the input of one open session
-destination. `TimerWorkspaceModel.sessionEntries` derives the sessions that
-remain only because of a note from confirmed memberships and note files;
+destination. A note opened from the shooting screen also records each save
+as an activity: the ledger stores it as a membership with its own identity
+and no timer, so the archive format is unchanged.
+`TimerWorkspaceModel.sessionEntries` derives the sessions that have a note
+but no timers from confirmed memberships and note files;
 `TimerWorkspaceListEntry` places them in History. They are never stored and
 never represented as timers.
 

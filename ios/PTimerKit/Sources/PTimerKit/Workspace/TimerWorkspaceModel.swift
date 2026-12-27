@@ -37,7 +37,7 @@ public final class TimerWorkspaceModel: ObservableObject {
     }
     private let timingStore: ShootingSessionTimingStoring
     private let noteStore: ShootingSessionNoteStoring
-    /// Sessions kept in History by a note after all their timers were removed.
+    /// Sessions kept in History by a note while they have no timers.
     @Published public private(set) var sessionEntries: [ShootingSessionHistoryEntry] = []
     private var sessionEntryInputs: (timerIDs: Set<UUID>, memberships: Int)?
     @Published public private(set) var startError: String?
@@ -134,7 +134,7 @@ public final class TimerWorkspaceModel: ObservableObject {
                 filterReferenceText: filterReferenceText,
                 sessionActivity: .init(
                     startedAt: timerManager.currentDate,
-                    policy: shortenedSessionIntervals ? .shortened : .normal
+                    policy: sessionPolicy
                 )
             )
         }
@@ -220,6 +220,34 @@ public final class TimerWorkspaceModel: ObservableObject {
             onSaved: { [weak self] in self?.reloadSessionEntries() }
         )
     }
+
+    /// Opens the note of the session that shooting now would continue, or an
+    /// input for a new session. Its saves count as session activity.
+    public func makeShootingNoteModel() -> ShootingSessionNoteModel {
+        retrySessionAssignments()
+        let timerManager = timerManager
+        let sessions = sessions
+        let sessionID: UUID
+        let state: ShootingSessionNoteModel.SessionState
+        switch sessions.noteDestination(at: timerManager.currentDate, policy: sessionPolicy) {
+        case .existing(let id): (sessionID, state) = (id, .existing)
+        case .new(let id): (sessionID, state) = (id, .new)
+        case .unavailable: (sessionID, state) = (UUID(), .unavailable)
+        }
+        return ShootingSessionNoteModel(
+            sessionID: sessionID,
+            sessionState: state,
+            store: noteStore,
+            now: { timerManager.currentDate },
+            activity: .init(
+                prepare: { sessions.prepareForNote(in: sessionID) },
+                record: { sessions.recordNoteActivity(in: sessionID, at: $0) }
+            ),
+            onSaved: { [weak self] in self?.reloadSessionEntries() }
+        )
+    }
+
+    private var sessionPolicy: ShootingSessionPolicy { shortenedSessionIntervals ? .shortened : .normal }
 
     /// The shooting screen reaches History through timer cards, so it needs
     /// its own entry when only sessions with notes remain.

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import Foundation
+import PTimerCore
 
 @MainActor
 public final class ShootingSessionLedger {
@@ -59,16 +60,74 @@ public final class ShootingSessionLedger {
             snapshot.latest = membership
             assigned.insert(item.id)
         }
+        savePending()
+    }
+
+    /// Returns whether every membership is durable.
+    @discardableResult
+    private func savePending() -> Bool {
         guard snapshot.memberships.contains(where: { confirmed[$0.timerID] == nil }) else {
             hasPendingAssignments = false
-            return
+            return true
         }
         guard store.saveSessions(snapshot) else {
             hasPendingAssignments = true
-            return
+            return false
         }
         confirmed = Dictionary(snapshot.memberships.map { ($0.timerID, $0) }, uniquingKeysWith: { first, _ in first })
         hasPendingAssignments = false
+        return true
+    }
+
+    /// The session an activity at `date` would belong to. A new session gets an
+    /// identity here but is not stored until `recordNoteActivity`.
+    func noteDestination(at date: Date, policy: ShootingSessionPolicy) -> ShootingSessionNoteDestination {
+        reloadIfNeeded()
+        guard loaded else { return .unavailable }
+        guard let latest = snapshot.latest,
+              policy.connects(start: date, firstStart: latest.firstStart, latestStart: latest.startedAt) else {
+            return .new(UUID())
+        }
+        return .existing(latest.sessionID)
+    }
+
+    private func isDurable(_ sessionID: UUID) -> Bool {
+        confirmed.values.contains { $0.sessionID == sessionID }
+    }
+
+    /// Makes an assigned but still pending session durable before its note is
+    /// written, so a note reported as unsaved cannot appear later.
+    func prepareForNote(in sessionID: UUID) -> Bool {
+        guard loaded else { return false }
+        let isPending = !isDurable(sessionID) && snapshot.memberships.contains { $0.sessionID == sessionID }
+        return !isPending || savePending()
+    }
+
+    /// Counts a saved note as activity. Returns false only when the session
+    /// itself could not be stored; an activity that failed to save in a durable
+    /// session stays pending like a Timer assignment.
+    func recordNoteActivity(in sessionID: UUID, at date: Date) -> Bool {
+        guard loaded else { return false }
+        let previous = snapshot
+        let wasDurable = isDurable(sessionID)
+        // The latest activity can outlive its own unreadable membership record.
+        let firstStart = (previous.memberships + [previous.latest].compactMap { $0 })
+            .first { $0.sessionID == sessionID }?.firstStart
+        // Like a first Timer, the first note shares its identity with the
+        // session, so a retry cannot create a second one.
+        let isIdentityUsed = previous.memberships.contains { $0.timerID == sessionID }
+        let activity = ShootingSessionMembership(
+            timerID: isIdentityUsed ? UUID() : sessionID,
+            sessionID: sessionID,
+            firstStart: firstStart ?? date,
+            startedAt: date
+        )
+        snapshot.memberships.append(activity)
+        snapshot.latest = activity
+        if savePending() || wasDurable { return true }
+        snapshot = previous
+        hasPendingAssignments = previous.memberships.contains { confirmed[$0.timerID] == nil }
+        return false
     }
 
     public func title(for sessionID: UUID) -> String {
@@ -88,7 +147,7 @@ public final class ShootingSessionLedger {
         }
     }
 
-    /// Sessions whose confirmed Timers have all been removed, newest first. A
+    /// Sessions with no surviving confirmed Timer, newest first. A
     /// Timer whose assignment is still pending does not count as a member.
     func sessionsWithoutTimers(retained timerIDs: Set<UUID>) -> [(sessionID: UUID, createdAt: Date)] {
         let occupied = Set(confirmed.values.filter { timerIDs.contains($0.timerID) }.map(\.sessionID))

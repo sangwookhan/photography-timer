@@ -3,6 +3,7 @@
 
 import SwiftUI
 import UIKit
+import Vision
 import PTimerCore
 import PTimerKit
 import XCTest
@@ -454,6 +455,316 @@ final class ShootingSetupGroupTests: XCTestCase {
     }
 }
 
+/// The camera page with the system text at its largest (RESET-009,
+/// SHELL-020): it follows the setting up to a size its height allows and
+/// looks the same above it.
+@MainActor
+final class ShootingTextSizeTests: XCTestCase {
+    private static let largest = UIContentSizeCategory.accessibilityExtraExtraExtraLarge
+    /// The safe areas of an iPhone SE (3rd generation) and an iPhone 17.
+    private let smallestPhone = CGSize(width: 375, height: 667 - 20)
+    private let iPhone17 = CGSize(width: 402, height: 874 - 62 - 34)
+
+    /// An iPhone Duo workspace and its fold, as measured in each posture.
+    private struct DuoPosture {
+        let name: String
+        let size: CGSize
+        let fold: CGRect?
+    }
+
+    private let duoPostures = [
+        DuoPosture(name: "tabletop", size: CGSize(width: 669, height: 695), fold: CGRect(x: 0, y: 353.5, width: 669, height: 80)),
+        DuoPosture(name: "book", size: CGSize(width: 867, height: 617), fold: CGRect(x: 435.5, y: 0, width: 80, height: 669)),
+        DuoPosture(name: "unfolded landscape", size: CGSize(width: 867, height: 617), fold: nil),
+        DuoPosture(name: "unfolded portrait", size: CGSize(width: 669, height: 695), fold: nil),
+    ]
+
+    override func setUp() async throws {
+        try AccessibilityAutomation.turnOn()
+    }
+
+    override func tearDown() async throws {
+        AccessibilityAutomation.restore()
+    }
+
+    // MARK: - Fit at the largest text
+
+    func testLargestTextKeepsRequiredControlsInsideSmallestPhone() throws {
+        try assertLargestTextFits(smallestPhone, style: .limitedHeight, maximum: .large)
+    }
+
+    func testLargestTextKeepsRequiredControlsInsideIPhone17() throws {
+        try assertLargestTextFits(iPhone17, style: .compact, maximum: .xLarge)
+    }
+
+    /// Through the real screen, which picks the tier and the text size.
+    private func assertLargestTextFits(_ size: CGSize, style: ExposureWorkspaceMainLayoutStyle, maximum: DynamicTypeSize) throws {
+        let workspace = ExposureWorkspaceLayoutMetrics.availableMainContentHeight(workspaceArea: size.height)
+        let layout = ExposureWorkspaceLayoutMetrics.layout(forAvailableWidth: size.width, height: workspace)
+        XCTAssertEqual(layout.style, style, "Large text does not change the tier.")
+        XCTAssertEqual(ExposureWorkspaceLayoutMetrics.maximumTextSize(for: layout, height: workspace), maximum)
+
+        let screen = try RenderedShootingPage.screen(size: size, textSize: Self.largest)
+        try screen.applyWorstCase()
+        let page = CGRect(x: 0, y: 0, width: size.width, height: workspace - style.bottomPadding)
+        try assertRequiredControls(screen, inside: page, fold: nil)
+        let resultsBottom = try screen.frame("Start timer from corrected exposure").maxY
+            + style.resultBlockVerticalPadding + style.resultCardPadding
+        let height = resultsBottom + style.resultFlowSpacerMinLength + style.bottomPadding
+        print("LARGEST_TEXT_HEIGHT \(style) content=\(height) workspace=\(workspace) maximum=\(maximum)")
+        XCTAssertLessThanOrEqual(height, workspace)
+        XCTAssertEqual(height, style.contentBudget(at: maximum).total, accuracy: 3, "The budget is the rendered height, give or take pixel rounding.")
+        XCTAssertEqual(try screen.frame("Base Shutter", identifier: "base-shutter-picker").height, style.pickerHeight, accuracy: 0.5)
+        let indicator = try XCTUnwrap(screen.nodes().first { $0.identifier == "camera-slot-page-indicator" }.map(screen.frame))
+        XCTAssertLessThanOrEqual(resultsBottom, indicator.minY + 4, "The page marker, less its padding, clears the results.")
+        XCTAssertLessThanOrEqual(
+            indicator.maxY, size.height - ExposureWorkspaceLayoutMetrics.timerStripBottomMargin - ExposureWorkspaceLayoutMetrics.timerStripHeight,
+            "The page marker clears the timer cards."
+        )
+    }
+
+    func testLargestTextKeepsRequiredControlsInsideDuoArrangements() throws {
+        for posture in duoPostures {
+            let (page, layout) = try RenderedShootingPage.page(size: posture.size, fold: posture.fold, textSize: Self.largest)
+            switch posture.name {
+            case "tabletop": XCTAssertTrue(layout.arrangement.dividesSetupGroup)
+            case "book": XCTAssertFalse(layout.arrangement.placesResultsBelowSetup)
+            default: XCTAssertEqual(layout.arrangement, .singleColumn)
+            }
+            try page.applyWorstCase()
+            // The unfolded landscape and book pages start at the screen's
+            // top edge; the others below a top inset.
+            let bounds = CGRect(x: 0, y: 0, width: posture.size.width, height: posture.size.height - layout.style.bottomPadding)
+            try assertRequiredControls(page, inside: bounds, fold: posture.fold, posture.name)
+            let setupBottom = page.frame(try page.inputsPart()).maxY
+            let resultsBottom = try page.frame("Start timer from corrected exposure").maxY
+                + layout.style.resultBlockVerticalPadding + layout.style.resultCardPadding
+            print("LARGEST_TEXT_HEIGHT Duo \(posture.name) \(layout.style)/\(layout.inputsStyle) setup=\(setupBottom) results=\(resultsBottom) of=\(bounds.maxY)")
+            XCTAssertLessThanOrEqual(setupBottom, bounds.maxY, posture.name)
+            XCTAssertLessThanOrEqual(resultsBottom, layout.arrangement.dividesSetupGroup ? 353.5 : bounds.maxY, posture.name)
+        }
+    }
+
+    /// Every button and value is whole inside `bounds`, off the fold and
+    /// clear of the others, the page does not scroll, and the actions work.
+    private func assertRequiredControls(
+        _ page: RenderedShootingPage, inside bounds: CGRect, fold: CGRect?, _ name: String = ""
+    ) throws {
+        let labels = [
+            "Rename camera", "Write session note", "Settings", "Shooting setup", "Reset", "Film row", "Official table",
+            "Start target shutter timer", "Base Shutter", "Select Filters", "Stops", "OD", "Reciprocity",
+            "Start timer from adjusted shutter", "Start timer from corrected exposure",
+        ]
+        let frames = try labels.map { try page.frame($0) }
+        for (label, frame) in zip(labels, frames) {
+            // The 44-point targets of the name row reach above the row.
+            XCTAssertGreaterThanOrEqual(frame.minY, bounds.minY - 5.5, "\(name) \(label)")
+            XCTAssertLessThanOrEqual(frame.maxY, bounds.maxY, "\(name) \(label)")
+            XCTAssertGreaterThanOrEqual(frame.minX, bounds.minX, "\(name) \(label)")
+            XCTAssertLessThanOrEqual(frame.maxX, bounds.maxX, "\(name) \(label)")
+            if let fold { XCTAssertFalse(frame.intersects(fold), "\(name) \(label) \(frame) is off the fold.") }
+        }
+        // The Select Filters target reaches past its button on purpose.
+        for first in labels.indices where labels[first] != "Select Filters" {
+            for second in labels.indices where second > first && labels[second] != "Select Filters" {
+                let shared = frames[first].intersection(frames[second])
+                XCTAssertTrue(
+                    shared.isNull || shared.width < 0.5 || shared.height < 0.5,
+                    "\(name) \(labels[first]) \(frames[first]) overlaps \(labels[second]) \(frames[second])"
+                )
+            }
+        }
+        for scrollView in page.scrollViews() where scrollView.frame.width > bounds.width / 2 {
+            XCTAssertLessThanOrEqual(scrollView.contentSize.height, scrollView.bounds.height + 0.5, "\(name) does not scroll vertically.")
+        }
+        for label in ["Start target shutter timer", "Start timer from adjusted shutter", "Start timer from corrected exposure"] {
+            let count = page.viewModel.timers.count
+            XCTAssertTrue(try page.node(label).accessibilityActivate())
+            page.settle()
+            XCTAssertEqual(page.viewModel.timers.count, count + 1, "\(name) \(label) works.")
+        }
+        XCTAssertTrue(try page.node("Reset").accessibilityActivate())
+        page.settle(0.8)
+        try XCTUnwrap(page.presented, "\(name) Reset asks first.").dismiss(animated: false)
+        page.settle()
+    }
+
+    // MARK: - Values
+
+    /// Reads the drawn page: every value and label is whole, in both
+    /// languages, with long values and a long camera name.
+    func testLargestTextWithLongNameKeepsValuesInBothLanguages() throws {
+        for language in ["en", "ko"] {
+            var pages = try [("SE", smallestPhone), ("17", iPhone17)].map { name, size in
+                (name, try RenderedShootingPage.screen(size: size, textSize: Self.largest, language: language))
+            }
+            pages += try duoPostures.map {
+                ($0.name, try RenderedShootingPage.page(size: $0.size, fold: $0.fold, textSize: Self.largest, language: language).page)
+            }
+            for (name, page) in pages {
+                page.show()
+                XCTAssertTrue(page.viewModel.renameCamera(.camera1, to: "Linhof Master Technika Classic"))
+                try page.applyWorstCase()
+                page.viewModel.baseShutter = 1
+                page.viewModel.setNDFilterStep(NDStep(stops: 10), at: 0)
+                page.viewModel.setTargetShutter(23 * 3600 + 59 * 60 + 59)
+                page.settle(0.8)
+                let adjusted = page.viewModel.resultDurationDisplay(1024)
+                let result = try XCTUnwrap(page.viewModel.filmModeExposureResultState)
+                let labels = ["Shooting setup", "Reset", "Target Shutter", "Base Shutter", "Select Filters", "Reciprocity"].map(page.localized)
+                let values = ["Tri-X 400", "+1⅓ stops", "23h 59m 59s", adjusted.primary, adjusted.secondary, result.correctedExposure.primaryText]
+                    + result.reciprocityState.badgeText.split(separator: " ").map(String.init)
+                XCTAssertEqual(try page.textsMissing(from: labels + values), [], "\(language) \(name)")
+                XCTAssertLessThanOrEqual(try page.frame("Rename camera").maxX, try page.frame("Write session note").minX, "The name gives way.")
+            }
+            try assertResultLabelsAreWhole(in: language)
+        }
+    }
+
+    /// The result labels follow the app's language, not the view's locale,
+    /// so their rows are read on their own at each page's largest text.
+    private func assertResultLabelsAreWhole(in language: String) throws {
+        let strings = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init))
+        let sizes: [(ExposureWorkspaceMainLayoutStyle, DynamicTypeSize)] = [(.limitedHeight, .large), (.compact, .xLarge), (.limitedHeight, .xxLarge), (.compact, .xxLarge), (.dense, .xxLarge)]
+        for (style, textSize) in sizes {
+            for key in ["Adjusted\nShutter", "Corrected\nExposure"] {
+                let title = strings.localizedString(forKey: key, value: nil, table: nil)
+                let row = ResultValueRow(
+                    title: title, value: .duration(primary: "≈09:19:43", seconds: "≈33583s", color: .primary),
+                    valueAccessibilityIdentifier: "", secondaryAccessibilityIdentifier: "", canStartTimer: true, onStartTimer: {},
+                    timerAccessibilityIdentifier: "", timerAccessibilityLabel: "", timerAccessibilityHint: "",
+                    layout: ResultRowLayout(
+                        labelColumnWidth: style.resultLabelColumnWidth, primaryFont: style.unifiedResultPrimaryFont,
+                        secondsColumnWidth: style.resultSecondsColumnWidth, rowMinHeight: style.filmResultRowMinHeight,
+                        timerAction: TimerActionMetrics(diameter: style.timerActionSize, iconPointSize: style.timerActionIconSize)
+                    )
+                )
+                let content = row.frame(width: 321).padding(20).background(Color.white).environment(\.dynamicTypeSize, textSize)
+                let missing = try TextReader.missing(from: title.split(whereSeparator: \.isWhitespace).map(String.init)) { scale in
+                    let renderer = ImageRenderer(content: content)
+                    renderer.scale = scale
+                    return try XCTUnwrap(renderer.cgImage)
+                }
+                XCTAssertEqual(missing, [], "\(language) \(style) \(textSize)")
+            }
+        }
+    }
+
+    // MARK: - Growth and cap
+
+    func testMainTextGrowsUpToCapWhereRoomPermits() throws {
+        let sizes: [UIContentSizeCategory] = [.large, .extraLarge, .extraExtraLarge]
+        // iPhone 17 has room for one step, an iPhone Duo for two.
+        for (posture, steps) in [(DuoPosture(name: "17", size: CGSize(width: 402, height: 638), fold: nil), 1)] + duoPostures.map({ ($0, 2) }) {
+            func frames(_ textSize: UIContentSizeCategory) throws -> [String: CGRect] {
+                let page = try RenderedShootingPage.page(size: posture.size, fold: posture.fold, textSize: textSize).page
+                try page.applyWorstCase()
+                return try textFrames(page)
+            }
+            var previous = try frames(sizes[0])
+            for step in 1...steps {
+                let next = try frames(sizes[step])
+                for label in ["Shooting setup", "Reset", "Select Filters", "OD"] {
+                    XCTAssertGreaterThan(try XCTUnwrap(next[label]).width, try XCTUnwrap(previous[label]).width + 1, "\(posture.name) \(label) grows at step \(step).")
+                }
+                previous = next
+            }
+            for textSize in [UIContentSizeCategory.extraExtraExtraLarge, .accessibilityMedium, Self.largest] {
+                XCTAssertEqual(try frames(textSize), previous, "\(posture.name) looks the same above its cap.")
+            }
+        }
+        // The smallest phone has no room to grow.
+        let regular = try RenderedShootingPage.screen(size: smallestPhone)
+        let largest = try RenderedShootingPage.screen(size: smallestPhone, textSize: Self.largest)
+        XCTAssertEqual(try textFrames(largest), try textFrames(regular))
+    }
+
+    /// The frames Slice 01 rendered, at and below the default size.
+    func testDefaultTextLayoutIsUnchangedByCap() throws {
+        struct Reference {
+            let textSize: UIContentSizeCategory
+            let size: CGSize
+            /// Reset, Film row, wheel, Reciprocity, last start button.
+            let frames: [CGRect]
+        }
+        let expected = [
+            Reference(textSize: .extraSmall, size: smallestPhone, frames: [
+                CGRect(x: 296.3, y: 39, width: 53.7, height: 24.3), CGRect(x: 25, y: 69, width: 325, height: 42.3),
+                CGRect(x: 25, y: 238, width: 158.3, height: 84), CGRect(x: 27, y: 398, width: 321, height: 42.3), CGRect(x: 312, y: 444.7, width: 36, height: 36),
+            ]),
+            Reference(textSize: .large, size: smallestPhone, frames: [
+                CGRect(x: 294, y: 41.7, width: 56, height: 25.7), CGRect(x: 25, y: 72.3, width: 325, height: 46.7),
+                CGRect(x: 25, y: 245.7, width: 158.7, height: 84), CGRect(x: 27, y: 407.7, width: 321, height: 43.7), CGRect(x: 312, y: 456.7, width: 36, height: 36),
+            ]),
+            Reference(textSize: .extraSmall, size: iPhone17, frames: [
+                CGRect(x: 321.3, y: 53, width: 53.7, height: 24.3), CGRect(x: 27, y: 83, width: 348, height: 54.3),
+                CGRect(x: 27, y: 276, width: 170, height: 108), CGRect(x: 35, y: 498, width: 332, height: 42.3), CGRect(x: 325, y: 552.7, width: 42, height: 42),
+            ]),
+            Reference(textSize: .large, size: iPhone17, frames: [
+                CGRect(x: 319, y: 56, width: 56, height: 25.7), CGRect(x: 27, y: 86.7, width: 348, height: 58.7),
+                CGRect(x: 27, y: 284, width: 170, height: 108), CGRect(x: 35, y: 506, width: 332, height: 43.7), CGRect(x: 325, y: 562, width: 42, height: 42),
+            ]),
+        ]
+        for reference in expected {
+            let screen = try RenderedShootingPage.screen(size: reference.size, textSize: reference.textSize)
+            try screen.applyWorstCase()
+            let rendered = [
+                try screen.frame("Reset"), try screen.frame("Film row"), try screen.frame("Base Shutter", identifier: "base-shutter-picker"),
+                try screen.frame("Reciprocity"), try screen.frame("Start timer from corrected exposure"),
+            ]
+            for (frame, wanted) in zip(rendered, reference.frames) {
+                for side in [\CGRect.minX, \.minY, \.width, \.height] {
+                    XCTAssertEqual(
+                        frame[keyPath: side], wanted[keyPath: side], accuracy: 0.7,
+                        "\(reference.textSize.rawValue) \(reference.size): \(frame) was \(wanted)"
+                    )
+                }
+            }
+        }
+    }
+
+    private func textFrames(_ page: RenderedShootingPage) throws -> [String: CGRect] {
+        var frames: [String: CGRect] = [:]
+        for label in ["Rename camera", "Write session note", "Shooting setup", "Film row", "Select Filters", "OD"] {
+            frames[label] = try page.frame(label)
+        }
+        for label in ["Reset", "Official table", "Reciprocity", "Start timer from corrected exposure"] {
+            frames[label] = page.nodes(labeled: label).first.map(page.frame)
+        }
+        return frames
+    }
+
+    // MARK: - Sheets
+
+    /// The cap stays on the page: a sheet opened from inside it follows the
+    /// system setting.
+    func testPresentedSheetKeepsSystemTextSize() throws {
+        struct Heights {
+            let title: CGFloat
+            let confirm: CGFloat
+            let page: CGFloat
+        }
+        func openTargetSheet(_ textSize: UIContentSizeCategory) throws -> Heights {
+            let screen = try RenderedShootingPage.screen(size: iPhone17, textSize: textSize)
+            let page = try screen.frame("Shooting setup").width
+            XCTAssertTrue(try screen.node("Target Shutter is off").accessibilityActivate())
+            screen.settle(1)
+            let sheet = try XCTUnwrap(screen.presented)
+            let quick = try XCTUnwrap(screen.nodes(in: sheet.view).first { $0.accessibilityLabel == screen.localized("Quick") })
+            let confirm = try XCTUnwrap(screen.nodes(in: sheet.view).first { $0.accessibilityLabel == screen.localized("Confirm") })
+            let heights = Heights(title: quick.accessibilityFrame.height, confirm: confirm.accessibilityFrame.height, page: page)
+            sheet.dismiss(animated: false)
+            screen.settle()
+            return heights
+        }
+        let capped = try openTargetSheet(.extraLarge)
+        let largest = try openTargetSheet(Self.largest)
+        XCTAssertEqual(largest.page, capped.page, "The page is at its cap.")
+        XCTAssertGreaterThan(largest.title, 2 * capped.title, "The sheet's text is not.")
+        XCTAssertGreaterThan(largest.confirm, 1.5 * capped.confirm)
+    }
+}
+
 /// Shows the shooting screen, or its pager in a chosen arrangement, on a
 /// window and finds its controls in the accessibility tree. Frames are in
 /// the coordinates of the shown content.
@@ -469,6 +780,7 @@ private final class RenderedShootingPage {
         let viewModel: ExposureCalculatorViewModel
         let style: ExposureWorkspaceMainLayoutStyle
         let inputsStyle: ExposureWorkspaceMainLayoutStyle
+        let maximumTextSize: DynamicTypeSize
         let height: CGFloat
 
         var body: some View {
@@ -476,6 +788,7 @@ private final class RenderedShootingPage {
                 style: style,
                 inputsStyle: inputsStyle,
                 arrangement: model.arrangement,
+                maximumTextSize: maximumTextSize,
                 viewModel: viewModel,
                 availableHeight: height,
                 classificationBadgeRevealEvent: 0,
@@ -496,6 +809,7 @@ private final class RenderedShootingPage {
     private let model: Model
     private let content: UIViewController
     private let window: UIWindow
+    private let strings: Bundle
 
     var arrangement: ExposureWorkspaceArrangement {
         get { model.arrangement }
@@ -504,34 +818,63 @@ private final class RenderedShootingPage {
 
     var presented: UIViewController? { window.rootViewController?.presentedViewController }
 
-    static func screen(size: CGSize) throws -> RenderedShootingPage {
-        try RenderedShootingPage(size: size, arrangement: .singleColumn) { coordinator, _ in
+    static func screen(
+        size: CGSize,
+        textSize: UIContentSizeCategory = .large,
+        language: String? = nil
+    ) throws -> RenderedShootingPage {
+        try RenderedShootingPage(size: size, arrangement: .singleColumn, textSize: textSize, language: language) { coordinator, _ in
             UIHostingController(rootView: ExposureCalculatorScreen(
                 coordinator: coordinator,
                 bottomSheetStateStore: BottomSheetWorkspaceStateStore()
-            ))
+            ).environment(\.locale, Locale(identifier: language ?? Locale.current.identifier)))
         }
+    }
+
+    /// The pager as the screen lays it out in a workspace of `size` around
+    /// `fold`: a hosted test has no fold of its own to report.
+    static func page(
+        size: CGSize,
+        fold: CGRect?,
+        textSize: UIContentSizeCategory,
+        language: String? = nil
+    ) throws -> (page: RenderedShootingPage, layout: ExposureWorkspaceLayout) {
+        let layout = fold.flatMap {
+            ExposureWorkspaceLayoutMetrics.foldLayout(width: size.width, height: size.height, fold: $0)
+        } ?? ExposureWorkspaceLayoutMetrics.layout(forAvailableWidth: size.width, height: size.height)
+        let page = try page(
+            size: size, style: layout.style, inputsStyle: layout.inputsStyle, arrangement: layout.arrangement,
+            maximumTextSize: ExposureWorkspaceLayoutMetrics.maximumTextSize(for: layout, height: size.height, fold: fold),
+            textSize: textSize, language: language
+        )
+        return (page, layout)
     }
 
     static func page(
         size: CGSize,
         style: ExposureWorkspaceMainLayoutStyle,
         inputsStyle: ExposureWorkspaceMainLayoutStyle? = nil,
-        arrangement: ExposureWorkspaceArrangement
+        arrangement: ExposureWorkspaceArrangement,
+        maximumTextSize: DynamicTypeSize = .large,
+        textSize: UIContentSizeCategory = .large,
+        language: String? = nil
     ) throws -> RenderedShootingPage {
-        try RenderedShootingPage(size: size, arrangement: arrangement) { coordinator, model in
+        try RenderedShootingPage(size: size, arrangement: arrangement, textSize: textSize, language: language) { coordinator, model in
             UIHostingController(rootView: Pager(
                 model: model, viewModel: coordinator.viewModel, style: style,
-                inputsStyle: inputsStyle ?? style, height: size.height
-            ))
+                inputsStyle: inputsStyle ?? style, maximumTextSize: maximumTextSize, height: size.height
+            ).environment(\.locale, Locale(identifier: language ?? Locale.current.identifier)))
         }
     }
 
     private init(
         size: CGSize,
         arrangement: ExposureWorkspaceArrangement,
+        textSize: UIContentSizeCategory,
+        language: String?,
         makeContent: (WorkspaceCoordinator, Model) -> UIViewController
     ) throws {
+        strings = try language.map { try XCTUnwrap(Bundle.main.path(forResource: $0, ofType: "lproj").flatMap(Bundle.init)) } ?? .main
         let coordinator = WorkspaceCoordinator(
             dependencies: ViewModelDependencies(
                 calculator: ExposureCalculator(),
@@ -552,6 +895,8 @@ private final class RenderedShootingPage {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
+        // The system setting as the screen and its sheets receive it.
+        window.traitOverrides.preferredContentSizeCategory = textSize
         let root = UIViewController()
         window.rootViewController = root
         window.makeKeyAndVisible()
@@ -594,10 +939,12 @@ private final class RenderedShootingPage {
     }
 
     func localized(_ label: String) -> String {
-        Bundle.main.localizedString(forKey: label, value: label, table: nil)
+        strings.localizedString(forKey: label, value: label, table: nil)
     }
 
-    func nodes() -> [NSObject] {
+    func nodes() -> [NSObject] { nodes(in: content.view) }
+
+    func nodes(in root: UIView) -> [NSObject] {
         var found: [NSObject] = []
         var seen = Set<ObjectIdentifier>()
         func walk(_ node: NSObject) {
@@ -606,7 +953,7 @@ private final class RenderedShootingPage {
             (node.accessibilityElements as? [NSObject])?.forEach(walk)
             (node as? UIView)?.subviews.forEach(walk)
         }
-        walk(content.view)
+        walk(root)
         return found
     }
 
@@ -645,6 +992,25 @@ private final class RenderedShootingPage {
         try XCTUnwrap(nodes().first { candidate in
             (candidate.accessibilityElements as? [NSObject])?.contains { $0 === node } == true
         })
+    }
+
+    /// Brings the page's window in front of the other test windows.
+    func show() {
+        window.isHidden = true
+        window.makeKeyAndVisible()
+        settle()
+    }
+
+    /// The texts that cannot be read whole in the drawn page.
+    func textsMissing(from texts: [String]) throws -> [String] {
+        try TextReader.missing(from: texts) { scale in
+            settle()
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = scale
+            return try XCTUnwrap(UIGraphicsImageRenderer(size: content.view.bounds.size, format: format).image { _ in
+                content.view.drawHierarchy(in: content.view.bounds, afterScreenUpdates: true)
+            }.cgImage)
+        }
     }
 
     struct WheelValueInk {
@@ -737,5 +1103,25 @@ private enum AccessibilityAutomation {
         guard let previous else { return }
         try? symbol("_AXSSetAutomationEnabled", as: (@convention(c) (Int32) -> Void).self)(previous)
         self.previous = nil
+    }
+}
+
+/// Reads text from a drawn image, so a shortened text counts as missing.
+private enum TextReader {
+    /// Recognition sometimes returns nothing or misreads a letter, so a miss
+    /// is read again at other scales.
+    static func missing(from texts: [String], image: (CGFloat) throws -> CGImage) throws -> [String] {
+        // The approximation sign is read as a tilde or not at all.
+        func compact(_ text: String) -> String { text.lowercased().filter { !$0.isWhitespace && $0 != "≈" } }
+        var missing = texts
+        for scale in [CGFloat(3), 4, 2] where !missing.isEmpty {
+            let request = VNRecognizeTextRequest()
+            request.recognitionLanguages = ["ko-KR", "en-US"]
+            request.usesLanguageCorrection = false
+            try VNImageRequestHandler(cgImage: image(scale)).perform([request])
+            let read = request.results?.flatMap { $0.topCandidates(3).map { compact($0.string) } } ?? []
+            missing = missing.filter { text in !read.contains { $0.contains(compact(text)) } }
+        }
+        return missing
     }
 }

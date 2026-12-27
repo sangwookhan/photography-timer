@@ -8,6 +8,7 @@ import UIKit
 
 struct ExposureCalculatorScreen: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var systemTextSize
     @State private var pendingRepeatReveal: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The screen owns `WorkspaceCoordinator` for workspace-lifetime
@@ -232,6 +233,11 @@ struct ExposureCalculatorScreen: View {
             // camera context and the strip takes the larger side.
             let foldSides = fold.flatMap { FoldSides(fold: $0, width: geometry.size.width) }
             let style = layout.style
+            let maximumTextSize = ExposureWorkspaceLayoutMetrics.maximumTextSize(
+                for: layout,
+                height: workspaceHeight,
+                fold: fold
+            )
 
             ZStack(alignment: .bottom) {
                 Color(.systemGroupedBackground)
@@ -245,6 +251,7 @@ struct ExposureCalculatorScreen: View {
                     style: style,
                     inputsStyle: layout.inputsStyle,
                     arrangement: layout.arrangement,
+                    maximumTextSize: maximumTextSize,
                     viewModel: viewModel,
                     availableHeight: workspaceHeight,
                     classificationBadgeRevealEvent: classificationBadgeRevealEvent,
@@ -285,6 +292,7 @@ struct ExposureCalculatorScreen: View {
                     isUtilityPageShowing: isUtilityPageShowing
                 ) {
                     CameraSlotPagerIndicator(indicator: indicator)
+                    .dynamicTypeSize(...maximumTextSize)
                     .padding(
                         .bottom,
                         ExposureWorkspaceLayoutMetrics.pageMarkerBottomOffset(withSideRail: sideRail != nil)
@@ -418,7 +426,10 @@ struct ExposureCalculatorScreen: View {
                         },
                         style: style
                     )
-                    .padding(.top, screenLevelSelectorOverlayTopPadding(style: style))
+                    .padding(.top, screenLevelSelectorOverlayTopPadding(
+                        style: style,
+                        textSize: min(systemTextSize, maximumTextSize)
+                    ))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
                 }
@@ -759,9 +770,10 @@ struct ExposureCalculatorScreen: View {
     /// the camera title row. Measured from the top of the trimmed
     /// ZStack; the top safe area sits above and is owned by SwiftUI.
     private func screenLevelSelectorOverlayTopPadding(
-        style: ExposureWorkspaceMainLayoutStyle
+        style: ExposureWorkspaceMainLayoutStyle,
+        textSize: DynamicTypeSize
     ) -> CGFloat {
-        style.topPadding + style.selectorOverlayTopPadding
+        style.topPadding + style.selectorOverlayTopPadding(at: textSize)
     }
 
     /// Closing camera management returns by entry route (CAMERA-PAGER-007).
@@ -779,6 +791,8 @@ struct ExposureWorkspaceMainContent: View {
     let style: ExposureWorkspaceMainLayoutStyle
     let inputsStyle: ExposureWorkspaceMainLayoutStyle
     let arrangement: ExposureWorkspaceArrangement
+    /// The largest text size the camera pages follow (SHELL-020).
+    let maximumTextSize: DynamicTypeSize
     @ObservedObject var viewModel: ExposureCalculatorViewModel
     let availableHeight: CGFloat
     let classificationBadgeRevealEvent: Int
@@ -824,6 +838,7 @@ struct ExposureWorkspaceMainContent: View {
                         onShowFilterManagement: onShowFilterManagement,
                         onShowCameraManagement: { onShowCameraManagement(.settings) }
                     )
+                    .dynamicTypeSize(...maximumTextSize)
                     // Inside the pager, so the page does not cut off the
                     // name row's targets above the row.
                     .padding(.top, style.topPadding)
@@ -1272,6 +1287,9 @@ private struct CameraNameRow: View {
                     .accessibilityIdentifier("camera-slot-title")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // Already the largest text on the page: the height goes to the
+            // smaller text, and a long name keeps its room (SHELL-020).
+            .dynamicTypeSize(...DynamicTypeSize.large)
 
             HStack(spacing: 0) {
                 Button(action: onWriteNote) { headerGlyph("note.text") }
@@ -1531,6 +1549,7 @@ private struct FilmSetupView: View {
 }
 
 private struct FilmSelectionRow: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     let selectorEntries: [FilmSelectorEntry]
     let selectedFilmID: String?
     let displayState: FilmSelectionDisplayState
@@ -1569,6 +1588,8 @@ private struct FilmSelectionRow: View {
                         .opacity(showsClassificationBadge ? 1 : 0)
                     }
                 }
+                // Both badges fill this space at the default size.
+                .dynamicTypeSize(...DynamicTypeSize.large)
                 .frame(width: 140, height: 28, alignment: .trailing)
                 .accessibilityHidden(true)
 
@@ -1577,7 +1598,7 @@ private struct FilmSelectionRow: View {
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, style.sectionCardPadding)
-            .padding(.vertical, style.filmSelectorVerticalPadding)
+            .padding(.vertical, style.filmSelectorVerticalPadding(at: textSize))
             .background(Color(.secondarySystemBackground))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }

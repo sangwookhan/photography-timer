@@ -185,6 +185,38 @@ struct ExposureWorkspaceLayoutMetrics {
         }
         return nil
     }
+
+    // MARK: - Text size
+
+    /// The largest text size the camera page follows; above it the page
+    /// looks as it does at this size (SHELL-020). It is the largest size
+    /// whose worst-case content fits the height `layout` was chosen for,
+    /// and the default size when none does, so the main content never
+    /// scrolls and the tier never depends on the text size. Past two steps
+    /// above the default the wheel controls' title row no longer fits a
+    /// phone's width.
+    static func maximumTextSize(for layout: ExposureWorkspaceLayout, height: CGFloat, fold: CGRect? = nil) -> DynamicTypeSize {
+        [.xxLarge, .xLarge].first { fits(layout, at: $0, height: height, fold: fold) } ?? .large
+    }
+
+    private static func fits(_ layout: ExposureWorkspaceLayout, at textSize: DynamicTypeSize, height: CGFloat, fold: CGRect?) -> Bool {
+        let style = layout.style
+        let budget = style.contentBudget(at: textSize)
+        let pageHeight = height - style.topPadding - style.bottomPadding
+        switch layout.arrangement {
+        case .singleColumn:
+            return budget.total <= height
+        case .sideBySide:
+            return budget.sideBySideTotal <= height
+        case .book:
+            return max(budget.header + budget.setupGroup, budget.resultCard) <= pageHeight
+        case let .tabletop(lowerStart):
+            guard let fold else { return false }
+            let upper = budget.header + budget.filmSetupPart + budget.resultsGap + budget.resultCard
+            return upper <= fold.minY - style.topPadding
+                && lowerStart + layout.inputsStyle.contentBudget(at: textSize).inputsPart <= pageHeight
+        }
+    }
 }
 
 /// How a camera page places its inputs and results (SHELL-057/059/062).

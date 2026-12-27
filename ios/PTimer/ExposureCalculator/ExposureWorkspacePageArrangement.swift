@@ -189,6 +189,21 @@ struct SetupGroupDivider: View {
     }
 }
 
+/// A one-line row at the largest text size its full width allows, down to
+/// the default size, so its values are not cut or shrunk to make room for
+/// larger text (SHELL-020). At or below the default size it changes nothing.
+struct TextGrowingWhileWhole<Row: View>: View {
+    @ViewBuilder let row: () -> Row
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row().dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            row().dynamicTypeSize(...DynamicTypeSize.xLarge)
+            row().dynamicTypeSize(...DynamicTypeSize.large)
+        }
+    }
+}
+
 extension View {
     /// Frames one part of the Shooting setup group. `joined` is the side
     /// where the group's other part continues, or nil when this part

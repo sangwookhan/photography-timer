@@ -172,6 +172,18 @@ enum ExposureWorkspaceMainLayoutStyle {
         self == .limitedHeight ? 5 : sectionCardPadding
     }
 
+    /// The same padding once larger text has grown into it: the selector
+    /// keeps its height until only a thin margin is left (SHELL-020).
+    func filmSelectorVerticalPadding(at textSize: DynamicTypeSize) -> CGFloat {
+        let growth = Self.filmSelectorTextHeight(at: textSize) - Self.filmSelectorTextHeight(at: .large)
+        return min(filmSelectorVerticalPadding, max(3, filmSelectorVerticalPadding - growth / 2))
+    }
+
+    /// The film's name over its profile line.
+    private static func filmSelectorTextHeight(at textSize: DynamicTypeSize) -> CGFloat {
+        lineHeight(.body, at: textSize) + 2 + lineHeight(.caption1, at: textSize)
+    }
+
     /// Padding between the results card's border and its block.
     var resultCardPadding: CGFloat {
         self == .limitedHeight ? 3 : sectionCardPadding
@@ -432,17 +444,31 @@ enum ExposureWorkspaceMainLayoutStyle {
     /// sibling compression so the inner content never overflows
     /// the section's clipShape.
     var filmResultCardMinHeight: CGFloat {
-        let durationRows = 2 * max(filmResultRowMinHeight, timerActionSize)
-        let reciprocityRow = max(filmResultRowMinHeight, Self.reciprocityRowContentHeight)
+        filmResultCardHeight(at: .large)
+    }
+
+    /// The same block at a text size, whose two-line labels may outgrow
+    /// the timer buttons.
+    func filmResultCardHeight(at textSize: DynamicTypeSize) -> CGFloat {
+        let durationRows = 2 * max(filmResultRowMinHeight, timerActionSize, 2 * Self.lineHeight(.subheadline, at: textSize))
+        let badge = Self.reciprocityBadgeHeight(at: textSize)
+        let reciprocityRow = max(filmResultRowMinHeight, badge + 2 * Self.reciprocityTargetPadding(at: textSize))
         let innerContent = durationRows + reciprocityRow
             + 2 * Self.dividerThickness
             + 4 * bodySpacing
         return innerContent + 2 * resultBlockVerticalPadding
     }
 
-    /// The Reciprocity badge (one footnote line and its padding) inside
-    /// its button's vertical padding.
-    private static let reciprocityRowContentHeight = lineHeight(.footnote) + 2 * 6 + 2 * 8
+    /// The Reciprocity badge: one footnote line and its padding.
+    private static func reciprocityBadgeHeight(at textSize: DynamicTypeSize) -> CGFloat {
+        lineHeight(.footnote, at: textSize) + 2 * 6
+    }
+
+    /// Space above and below the badge inside its button. Larger text grows
+    /// into it, so the button keeps its height (SHELL-020).
+    static func reciprocityTargetPadding(at textSize: DynamicTypeSize) -> CGFloat {
+        min(8, max(0, 8 - (reciprocityBadgeHeight(at: textSize) - reciprocityBadgeHeight(at: .large)) / 2))
+    }
 
     /// A divider's thickness on a 2x display, the coarsest supported.
     private static let dividerThickness: CGFloat = 0.5
@@ -516,10 +542,10 @@ enum ExposureWorkspaceMainLayoutStyle {
     /// Distance from the top of the camera workspace area down to the
     /// film selector overlay's top edge: inside the film selector it opens
     /// from, just below the selected film's name.
-    var selectorOverlayTopPadding: CGFloat {
+    func selectorOverlayTopPadding(at textSize: DynamicTypeSize) -> CGFloat {
         Self.lineHeight(headerTitleTextStyle) + nameRowGap + setupGroupVerticalPadding
             + setupTitleRowHeight + headerContentSpacing
-            + filmSelectorVerticalPadding + Self.lineHeight(.body) + 4
+            + filmSelectorVerticalPadding(at: textSize) + Self.lineHeight(.body, at: textSize) + 4
     }
 
     var pickerSelectionBandContentTrailingInset: CGFloat {
@@ -640,7 +666,7 @@ enum ExposureWorkspaceMainLayoutStyle {
 
     /// Height reserved for the single status region under the wheel
     /// row (FILTER-STACK-008) at the default text size: exactly one
-    /// visual row (the view scales it with Dynamic Type). The row holds
+    /// visual row (`filterStatusRegionHeight(at:)` at other sizes). The row holds
     /// the Total's numerals at the ND numeral size of the current
     /// layout, so it reserves the tallest of them, the one-space size,
     /// for every layout: the numerals' cap height plus the caption
@@ -651,9 +677,15 @@ enum ExposureWorkspaceMainLayoutStyle {
     /// and wheel-count changes stay inside this fixed row, so no picker
     /// or touch center moves.
     var filterStatusRegionHeight: CGFloat {
+        filterStatusRegionHeight(at: .large)
+    }
+
+    /// The reserved height at a text size, never less than at the default
+    /// size. Only the caption text grows; the numerals have a fixed size.
+    func filterStatusRegionHeight(at textSize: DynamicTypeSize) -> CGFloat {
         max(
-            Self.lineHeight(filterStatusRegionTextStyle) + 2 * filterStatusRegionVerticalPadding,
-            filterStatusTotalReservedAscent + filterStatusRegionBaselineDescent
+            Self.lineHeight(filterStatusRegionTextStyle, at: max(textSize, .large)) + 2 * filterStatusRegionVerticalPadding,
+            filterStatusTotalReservedAscent + filterStatusRegionBaselineDescent(at: textSize)
         )
     }
 
@@ -674,7 +706,11 @@ enum ExposureWorkspaceMainLayoutStyle {
     /// baseline: the caption font's descent, so descenders of the
     /// source summary and the unit words stay inside the region.
     var filterStatusRegionBaselineDescent: CGFloat {
-        Self.descent(filterStatusRegionTextStyle)
+        filterStatusRegionBaselineDescent(at: .large)
+    }
+
+    func filterStatusRegionBaselineDescent(at textSize: DynamicTypeSize) -> CGFloat {
+        Self.descent(filterStatusRegionTextStyle, at: max(textSize, .large))
     }
 
     /// Height above the baseline reserved for the Total's numerals: the
@@ -1123,11 +1159,11 @@ struct FilterStatusRegionView: View {
     var actualTotal: String = ""
 
     @StateObject private var controller = FilterStatusRegionViewModel()
-    /// The row grows with Dynamic Type; its reserved height grows
-    /// with it so the persistent summary and total stay
-    /// complete at every supported standard text size. The region is
-    /// below every picker, so growing it never moves a touch center.
-    @ScaledMetric(relativeTo: .caption) private var textScale: CGFloat = 1
+    /// The row's reserved height grows with its caption text so the
+    /// persistent summary and total stay complete at every supported text
+    /// size. The region is below every picker, so growing it never moves a
+    /// touch center.
+    @Environment(\.dynamicTypeSize) private var textSize
 
     /// Held detail (moving, browsing, rejection) renders straight from
     /// the composed content, so it commits in the same render pass as
@@ -1154,7 +1190,7 @@ struct FilterStatusRegionView: View {
         // while it shows nothing, so `onAppear` applies the first
         // content and the reserved height never collapses.
         Color.clear
-            .frame(height: style.filterStatusRegionHeight * max(1, textScale))
+            .frame(height: style.filterStatusRegionHeight(at: textSize))
             .overlay(alignment: .bottomLeading) {
                 RequiredNDStatusTransition(
                     reduceMotion: reduceMotion,
@@ -1170,10 +1206,10 @@ struct FilterStatusRegionView: View {
                 // edge, so the Total's numerals rise into the reserved cap
                 // height and every descender stays inside the region.
                 .alignmentGuide(.bottom) { dimensions in
-                    dimensions[.firstTextBaseline] + style.filterStatusRegionBaselineDescent * max(1, textScale)
+                    dimensions[.firstTextBaseline] + style.filterStatusRegionBaselineDescent(at: textSize)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: style.filterStatusRegionHeight * max(1, textScale), alignment: .bottom)
+                .frame(height: style.filterStatusRegionHeight(at: textSize), alignment: .bottom)
             }
         .clipped()
         .animation(guidancePhase == .ordinary && !isShowingHeldDetail ? .easeInOut(duration: 0.15) : nil, value: displayedContent)
@@ -1917,23 +1953,23 @@ struct WheelColumnGeometry: Equatable {
 }
 
 extension ExposureWorkspaceMainLayoutStyle {
-    /// Line height of a text style at the default (Large) content size.
-    /// Tier selection is a function of available height only
-    /// (SHELL-011), so the budget deliberately ignores the live
-    /// Dynamic Type setting.
-    private static func lineHeight(_ textStyle: UIFont.TextStyle) -> CGFloat {
-        defaultSizeFont(textStyle).lineHeight
+    /// Line height of a text style, by default at the default (Large)
+    /// content size. Tier selection is a function of available height only
+    /// (SHELL-011), so it deliberately ignores the live Dynamic Type
+    /// setting.
+    private static func lineHeight(_ textStyle: UIFont.TextStyle, at textSize: DynamicTypeSize = .large) -> CGFloat {
+        font(textStyle, at: textSize).lineHeight
     }
 
-    /// Descent below the baseline of a text style at the default size.
-    private static func descent(_ textStyle: UIFont.TextStyle) -> CGFloat {
-        -defaultSizeFont(textStyle).descender
+    /// Descent below the baseline of a text style.
+    private static func descent(_ textStyle: UIFont.TextStyle, at textSize: DynamicTypeSize) -> CGFloat {
+        -font(textStyle, at: textSize).descender
     }
 
-    private static func defaultSizeFont(_ textStyle: UIFont.TextStyle) -> UIFont {
+    private static func font(_ textStyle: UIFont.TextStyle, at textSize: DynamicTypeSize) -> UIFont {
         UIFont.preferredFont(
             forTextStyle: textStyle,
-            compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)
+            compatibleWith: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(textSize))
         )
     }
 
@@ -2021,6 +2057,12 @@ extension ExposureWorkspaceMainLayoutStyle {
     }
 
     var worstCaseContentBudget: ExposureWorkspaceContentBudget {
+        contentBudget(at: .large)
+    }
+
+    /// The worst-case content at a text size of at least the default, for
+    /// choosing how large the page's text may get (SHELL-020).
+    func contentBudget(at textSize: DynamicTypeSize) -> ExposureWorkspaceContentBudget {
         ExposureWorkspaceContentBudget(
             topPadding: topPadding,
             bottomPadding: bottomPadding,
@@ -2029,20 +2071,21 @@ extension ExposureWorkspaceMainLayoutStyle {
             nameRowGap: nameRowGap,
             groupPadding: setupGroupVerticalPadding,
             groupDivider: Self.dividerThickness + 2 * setupDividerSpacing,
-            groupTitleRow: setupTitleRowHeight,
+            // A small bordered button pads its line by about five points.
+            groupTitleRow: max(setupTitleRowHeight, Self.lineHeight(.footnote, at: textSize) + 10.5),
             headerContentSpacing: headerContentSpacing,
-            filmSelectorButton: Self.lineHeight(.body) + 2 + Self.lineHeight(.caption1) + 2 * filmSelectorVerticalPadding,
+            filmSelectorButton: Self.filmSelectorTextHeight(at: textSize) + 2 * filmSelectorVerticalPadding(at: textSize),
             modelRow: reciprocityModelSelectorHeight,
-            targetRow: max(Self.lineHeight(.subheadline), timerActionSize - 8),
+            targetRow: max(Self.lineHeight(.subheadline, at: textSize), timerActionSize - 8),
             pickerHeader: pickerHeaderHeight,
             pickerLabelSpacing: pickerLabelSpacing,
             wheelLabelRow: filterWheelLabelRowHeight,
             picker: pickerHeight,
             wheelBodySpacing: filterStatusRegionTopSpacing,
-            statusRegion: filterStatusRegionHeight,
+            statusRegion: filterStatusRegionHeight(at: textSize),
             resultsGap: setupResultsGap,
             resultCardPadding: resultCardPadding,
-            filmResultBlock: filmResultCardMinHeight
+            filmResultBlock: filmResultCardHeight(at: textSize)
         )
     }
 }

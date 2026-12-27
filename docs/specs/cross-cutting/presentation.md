@@ -118,11 +118,13 @@ compact presence, not folded into the shooting screen itself.
   this exclusion does not introduce a new scrolling mode.
   The iPhone portrait window of 375 × 667 points, measured before system-bar
   and compact-timer reservations, is inside the supported ordinary-shooting
-  window set.
+  window set. The 320 × 568 point window that the same display reports when
+  zoomed is outside it.
 - **SHELL-063** — When height is limited, the shooting screen shall first
   reduce repeated labels, borders, padding, and gaps. It may then reduce the
-  height of the wheel viewports, keeping the selected value fully visible, the
-  adjacent values recognizable, and the wheels comfortably operable. The
+  height of the wheel viewports, keeping the selected value fully visible and
+  more than half the height of each adjacent value row visible. On iPhone at
+  device-default font size a viewport shall not be shorter than 76 points. The
   alignment and summary contracts in `calculator/filter-sets.md`
   (FILTER-STACK-007, FILTER-AUX-005) continue to apply. A window that already
   fits its content shall not be given shorter wheels for this reason.
@@ -211,7 +213,9 @@ compact presence, not folded into the shooting screen itself.
 
 The following presentation applies to regular Android phones and may also
 apply on folded outer displays with phone-class space. Existing inner Fold,
-dual-screen, tablet, landscape, and split-window layouts remain unchanged.
+dual-screen, tablet, landscape, and split-window layouts are not changed by
+this presentation. The camera name row and Shooting setup group (RESET-005
+through RESET-009 in `shooting/reset.md`) apply to every layout.
 Typography eligibility does not determine compact timer placement.
 
 - **SHELL-024** — Where this presentation applies, the camera name row, the

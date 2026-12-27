@@ -53,11 +53,15 @@ cleared until the destructive choice is chosen.
   visibly bordered group titled **Shooting setup** (Korean **촬영 설정**). The
   title shall be shown whether or not Reset is shown. The camera name, note
   action, Settings, exposure results, and timers shall stay outside the group.
-- **RESET-007** — The group shall hold only inputs that Reset clears and the
-  controls used to edit them. The Stops / OD / ND notation selector is the one
-  exception: it stays in the wheel-title row under FILTER-FLOW-002 in
-  `calculator/filter-sets.md`, and Reset shall not change the notation, which
-  is an app-wide display setting (ND-003 in `calculator/nd-filters.md`).
+- **RESET-007** — Every shooting value set in the group shall be one that
+  Reset clears under RESET-011. The group may also hold the actions and
+  readings that belong to those values: Select Filters, Plus, the filter
+  status row, and the Target Shutter timer action. The Filter Set selection
+  and remembered Plus source reached through them stay unchanged under
+  RESET-011. The Stops / OD / ND notation selector also stays in the
+  wheel-title row under FILTER-FLOW-002 in `calculator/filter-sets.md`; Reset
+  shall not change the notation, which is an app-wide display setting (ND-003
+  in `calculator/nd-filters.md`).
 - **RESET-008** — Where an arrangement must place film selection and the other
   inputs in separate regions (the tabletop presentation in SHELL-062,
   `cross-cutting/presentation.md`), the group shall appear as two bordered
@@ -66,9 +70,12 @@ cleared until the destructive choice is chosen.
   part shall show no second title or Reset, and shall be identified to
   assistive technology as part of Shooting setup. Every other arrangement
   shall keep the group in one piece.
-- **RESET-009** — With a film selected, the camera name row and Reset shall be
-  fully visible and operable at every system text size on every supported
-  window, under SHELL-020 and SHELL-057 in `cross-cutting/presentation.md`.
+- **RESET-009** — With a film selected, the camera name, note action, Settings,
+  and Reset shall be on screen, unobscured, and operable without scrolling, at
+  every system text size on every supported window, under SHELL-020 and
+  SHELL-057 in `cross-cutting/presentation.md`. Their targets shall not overlap
+  each other or the film selection target. The camera name may truncate under
+  RESET-005.
 
 ### Reset choice
 

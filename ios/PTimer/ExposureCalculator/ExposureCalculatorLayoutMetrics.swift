@@ -155,6 +155,8 @@ struct ExposureWorkspaceLayoutMetrics {
     /// inputs before a vertical fold, results after it; each side needs
     /// its own group's minimum width. Tabletop: name row,
     /// film and results above a horizontal fold, the other inputs below it.
+    /// The limited-height tier there applies only above the fold: shorter
+    /// wheels below it would not make room above it (SHELL-063).
     static func foldLayout(width: CGFloat, height: CGFloat, fold: CGRect) -> ExposureWorkspaceLayout? {
         let tiers: [ExposureWorkspaceMainLayoutStyle] = [.regular, .compact, .dense, .limitedHeight]
         for style in tiers {
@@ -162,10 +164,12 @@ struct ExposureWorkspaceLayoutMetrics {
             let pageWidth = width - 2 * style.horizontalPadding
             let pageHeight = height - style.topPadding - style.bottomPadding
             let local = fold.offsetBy(dx: -style.horizontalPadding, dy: -style.topPadding)
+            // The limited-height tier answers a lack of height only.
+            let roomyStyle = style == .limitedHeight ? .dense : style
             if local.height >= local.width {
                 guard local.minX > 0, local.maxX < pageWidth,
                       local.minX >= minimumColumnWidth,
-                      pageWidth - local.maxX >= style.minimumResultColumnWidth,
+                      pageWidth - local.maxX >= roomyStyle.minimumResultColumnWidth,
                       budget.header + budget.setupGroup <= pageHeight,
                       budget.resultCard <= pageHeight else { continue }
                 return ExposureWorkspaceLayout(
@@ -176,8 +180,8 @@ struct ExposureWorkspaceLayoutMetrics {
             guard local.minY > 0, local.maxY < pageHeight,
                   pageWidth >= minimumColumnWidth,
                   budget.header + budget.filmSetupPart + budget.resultsGap + budget.resultCard <= local.minY,
-                  local.maxY + budget.inputsPart <= pageHeight else { continue }
-            return ExposureWorkspaceLayout(style: style, arrangement: .tabletop(lowerStart: local.maxY))
+                  local.maxY + roomyStyle.worstCaseContentBudget.inputsPart <= pageHeight else { continue }
+            return ExposureWorkspaceLayout(style: style, inputsStyle: roomyStyle, arrangement: .tabletop(lowerStart: local.maxY))
         }
         return nil
     }
@@ -231,7 +235,20 @@ enum ExposureWorkspaceArrangement: Equatable {
 /// The tier and arrangement a camera page renders with.
 struct ExposureWorkspaceLayout: Equatable {
     let style: ExposureWorkspaceMainLayoutStyle
+    /// The tier of the group's inputs part. It differs from `style` only
+    /// below a horizontal fold, where the inputs have their own room.
+    let inputsStyle: ExposureWorkspaceMainLayoutStyle
     let arrangement: ExposureWorkspaceArrangement
+
+    init(
+        style: ExposureWorkspaceMainLayoutStyle,
+        inputsStyle: ExposureWorkspaceMainLayoutStyle? = nil,
+        arrangement: ExposureWorkspaceArrangement
+    ) {
+        self.style = style
+        self.inputsStyle = inputsStyle ?? style
+        self.arrangement = arrangement
+    }
 }
 
 /// The complete worst-case visible content of one density tier

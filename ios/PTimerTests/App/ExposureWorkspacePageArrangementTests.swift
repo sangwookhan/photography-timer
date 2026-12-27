@@ -344,6 +344,74 @@ final class ShootingSetupGroupTests: XCTestCase {
         XCTAssertNil(page.nodes(labeled: "Start target shutter timer").first)
     }
 
+    /// iPhone Duo held half-folded across a horizontal fold, as measured:
+    /// the 669x695pt workspace with the fold and its system margins at
+    /// y = 353.5...433.5pt. Only the part above the fold is short of
+    /// height, so the wheels below it keep the Dense height (SHELL-063).
+    func testDuoTabletopKeepsDenseWheelsBelowTheFold() throws {
+        let size = CGSize(width: 669, height: 695)
+        let fold = CGRect(x: 0, y: 353.5, width: 669, height: 80)
+        let layout = try XCTUnwrap(ExposureWorkspaceLayoutMetrics.foldLayout(width: size.width, height: size.height, fold: fold))
+        XCTAssertTrue(layout.arrangement.dividesSetupGroup, "\(layout)")
+        let page = try RenderedShootingPage.page(
+            size: size, style: layout.style, inputsStyle: layout.inputsStyle, arrangement: layout.arrangement
+        )
+        try page.applyWorstCase()
+
+        XCTAssertEqual(try page.frame("Base Shutter", identifier: "base-shutter-picker").height, 92, accuracy: 0.5)
+        let upper = [
+            "Rename camera", "Write session note", "Settings", "Reset", "Film row", "Official table",
+            "Start timer from adjusted shutter", "Reciprocity", "Start timer from corrected exposure",
+        ]
+        for label in upper {
+            let frame = try page.frame(label)
+            XCTAssertGreaterThanOrEqual(frame.minY, -5, "\(label) stays below the 82pt top inset.")
+            XCTAssertLessThanOrEqual(frame.maxY, fold.minY, "\(label) is above the fold.")
+        }
+        let resultsBottom = try page.frame("Start timer from corrected exposure").maxY
+            + layout.style.resultBlockVerticalPadding + layout.style.resultCardPadding
+        XCTAssertLessThanOrEqual(resultsBottom, fold.minY, "The results card ends above the fold.")
+        let inputs = page.frame(try page.inputsPart())
+        XCTAssertGreaterThanOrEqual(inputs.minY, fold.maxY - 0.5, "The inputs start below the fold.")
+        XCTAssertLessThanOrEqual(
+            fold.maxY + layout.inputsStyle.worstCaseContentBudget.inputsPart, size.height - layout.style.bottomPadding, "The inputs fit below the fold."
+        )
+        XCTAssertLessThanOrEqual(inputs.maxY, size.height - layout.style.bottomPadding)
+    }
+
+    /// iPhone Duo unfolded: the workspace starts at the top edge of the
+    /// screen, so the name row's targets must not reach above it.
+    func testNameRowTargetsStayOnScreenWithoutATopInset() throws {
+        let size = CGSize(width: 867, height: 617)
+        let layout = ExposureWorkspaceLayoutMetrics.layout(forAvailableWidth: size.width, height: size.height)
+        XCTAssertEqual(layout, ExposureWorkspaceLayout(style: .dense, arrangement: .singleColumn))
+        let page = try RenderedShootingPage.page(size: size, style: layout.style, arrangement: layout.arrangement)
+        for label in ["Write session note", "Settings"] {
+            let frame = try page.frame(label)
+            XCTAssertGreaterThanOrEqual(frame.minY, 0, "\(label)")
+            XCTAssertGreaterThanOrEqual(frame.height, 43.9)
+        }
+    }
+
+    /// SHELL-063: in the page as drawn on the smallest phone, more than half
+    /// of the value above and below the selected one shows, measured
+    /// against the selected value, which shows whole.
+    func testLimitedHeightWheelShowsMoreThanHalfOfAdjacentValues() throws {
+        let screen = try RenderedShootingPage.screen(size: smallestPhone)
+        XCTAssertEqual(try screen.frame("Base Shutter", identifier: "base-shutter-picker").height, 84, accuracy: 0.5)
+        let ink = try screen.wheelValueInk()
+        print("WHEEL_INK \(ink)")
+        XCTAssertGreaterThan(ink.selected, 12, "The selected value shows whole.")
+        XCTAssertGreaterThan(ink.above, ink.selected / 2)
+        XCTAssertGreaterThan(ink.below, ink.selected / 2)
+
+        // The cropped ends of the wheel take no touches.
+        let wheel = try screen.frame("Base Shutter", identifier: "base-shutter-picker")
+        XCTAssertTrue(screen.touchReachesWheel(at: CGPoint(x: wheel.midX, y: wheel.minY + 4)))
+        XCTAssertFalse(screen.touchReachesWheel(at: CGPoint(x: wheel.midX, y: wheel.minY - 4)))
+        XCTAssertFalse(screen.touchReachesWheel(at: CGPoint(x: wheel.midX, y: wheel.maxY + 4)))
+    }
+
     func testSetupGroupStaysWholeOutsideTabletop() throws {
         for arrangement in [ExposureWorkspaceArrangement.singleColumn, .sideBySide, book] {
             let page = try RenderedShootingPage.page(size: largePage, style: .dense, arrangement: arrangement)
@@ -400,11 +468,13 @@ private final class RenderedShootingPage {
         @ObservedObject var model: Model
         let viewModel: ExposureCalculatorViewModel
         let style: ExposureWorkspaceMainLayoutStyle
+        let inputsStyle: ExposureWorkspaceMainLayoutStyle
         let height: CGFloat
 
         var body: some View {
             ExposureWorkspaceMainContent(
                 style: style,
+                inputsStyle: inputsStyle,
                 arrangement: model.arrangement,
                 viewModel: viewModel,
                 availableHeight: height,
@@ -446,11 +516,13 @@ private final class RenderedShootingPage {
     static func page(
         size: CGSize,
         style: ExposureWorkspaceMainLayoutStyle,
+        inputsStyle: ExposureWorkspaceMainLayoutStyle? = nil,
         arrangement: ExposureWorkspaceArrangement
     ) throws -> RenderedShootingPage {
         try RenderedShootingPage(size: size, arrangement: arrangement) { coordinator, model in
             UIHostingController(rootView: Pager(
-                model: model, viewModel: coordinator.viewModel, style: style, height: size.height
+                model: model, viewModel: coordinator.viewModel, style: style,
+                inputsStyle: inputsStyle ?? style, height: size.height
             ))
         }
     }
@@ -573,6 +645,61 @@ private final class RenderedShootingPage {
         try XCTUnwrap(nodes().first { candidate in
             (candidate.accessibilityElements as? [NSObject])?.contains { $0 === node } == true
         })
+    }
+
+    struct WheelValueInk {
+        let above: CGFloat
+        let selected: CGFloat
+        let below: CGFloat
+    }
+
+    /// Heights in points of the digits the Base Shutter wheel draws in its
+    /// selection band, above it and below it.
+    func wheelValueInk() throws -> WheelValueInk {
+        let wheel = try frame("Base Shutter", identifier: "base-shutter-picker")
+        let scale: CGFloat = 3
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        let image = UIGraphicsImageRenderer(size: wheel.size, format: format).image { _ in
+            content.view.drawHierarchy(
+                in: CGRect(origin: CGPoint(x: -wheel.minX, y: -wheel.minY), size: content.view.bounds.size),
+                afterScreenUpdates: true
+            )
+        }
+        let source = try XCTUnwrap(image.cgImage)
+        let width = source.width, height = source.height
+        var pixels = [UInt8](repeating: 0, count: width * height)
+        let context = try XCTUnwrap(CGContext(
+            data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ))
+        context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
+        // Between the rounded corners, only digits differ from the fill
+        // around them.
+        let bandReach = Int(18 * scale)
+        func ink(_ rows: Range<Int>, fillRow: Int) -> CGFloat {
+            let fill = Int(pixels[fillRow * width + width / 4])
+            let drawn = rows.filter { y in
+                (width / 4..<width * 3 / 4).contains { abs(Int(pixels[y * width + $0]) - fill) > 20 }
+            }
+            guard let first = drawn.first, let last = drawn.last else { return 0 }
+            return CGFloat(last - first + 1) / scale
+        }
+        let middle = height / 2
+        return WheelValueInk(
+            above: ink(0..<middle - bandReach, fillRow: 2),
+            selected: ink(middle - Int(12 * scale)..<middle + Int(12 * scale), fillRow: middle),
+            below: ink(middle + bandReach..<height, fillRow: 2)
+        )
+    }
+
+    func touchReachesWheel(at point: CGPoint) -> Bool {
+        var view = content.view.hitTest(point, with: nil)
+        while let current = view {
+            if current is UIPickerView { return true }
+            view = current.superview
+        }
+        return false
     }
 
     func scrollViews() -> [UIScrollView] {

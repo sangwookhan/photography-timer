@@ -87,12 +87,10 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
     }
 
     /// SHELL-063: only a window too short for Dense gets shorter wheels,
-    /// and they stay within the approved 76 to 84 points with more than
-    /// half of each adjacent 32 pt row visible.
+    /// and they stay within the approved 76 to 84 points.
     func testLimitedHeightWheelStaysWithinApprovedRange() {
         let limited = ExposureWorkspaceMainLayoutStyle.limitedHeight
         XCTAssertTrue((76...84).contains(limited.pickerHeight))
-        XCTAssertGreaterThan((limited.pickerHeight - 32) / 2, 16)
         XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.regular.pickerHeight, 164)
         XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.compact.pickerHeight, 108)
         XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.dense.pickerHeight, 92)
@@ -108,14 +106,14 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
     }
 
     /// The derived budgets with the Shooting setup group: about 793 /
-    /// 636 / 584 / 501 points for Regular / Compact / Dense / limited
+    /// 636 / 587 / 501 points for Regular / Compact / Dense / limited
     /// height. Merging three cards saves their padding and pays for the
     /// group's title row; the results block counts its timer buttons and
     /// the Reciprocity row at the height they render.
     func testDerivedBudgetsMatchTheApprovedReferenceValues() {
         XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.regular.worstCaseContentBudget.total, 793.1, accuracy: 0.5)
         XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.compact.worstCaseContentBudget.total, 636.2, accuracy: 0.5)
-        XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.dense.worstCaseContentBudget.total, 583.9, accuracy: 0.5)
+        XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.dense.worstCaseContentBudget.total, 586.9, accuracy: 0.5)
         XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.limitedHeight.worstCaseContentBudget.total, 500.9, accuracy: 0.5)
     }
 
@@ -282,6 +280,29 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
             Metrics.foldLayout(width: 700, height: height, fold: fold),
             ExposureWorkspaceLayout(style: .regular, arrangement: .tabletop(lowerStart: foldTop + 80 - style.topPadding))
         )
+    }
+
+    /// Above the fold the page may be short of height while the inputs below
+    /// it are not: only the upper part takes the limited-height tier.
+    func testTabletopNeverShortensTheWheelsForTheUpperPart() {
+        let dense = ExposureWorkspaceMainLayoutStyle.dense
+        for foldTop in stride(from: CGFloat(300), through: 700, by: 1) {
+            let fold = CGRect(x: 0, y: foldTop, width: 669, height: 80)
+            guard let layout = Metrics.foldLayout(width: 669, height: foldTop + 80 + 262, fold: fold) else { continue }
+            XCTAssertGreaterThanOrEqual(layout.inputsStyle.pickerHeight, dense.pickerHeight, "fold at \(foldTop)")
+        }
+        let duo = Metrics.foldLayout(width: 669, height: 695, fold: CGRect(x: 0, y: 353.5, width: 669, height: 80))
+        XCTAssertEqual(duo, ExposureWorkspaceLayout(style: .limitedHeight, inputsStyle: .dense, arrangement: .tabletop(lowerStart: 429.5)))
+    }
+
+    /// A results side too narrow for Dense does not get shorter wheels.
+    func testBookDoesNotShortenTheWheelsForANarrowSide() {
+        let dense = ExposureWorkspaceMainLayoutStyle.dense
+        let limited = ExposureWorkspaceMainLayoutStyle.limitedHeight
+        XCTAssertLessThan(limited.minimumResultColumnWidth, dense.minimumResultColumnWidth)
+        let fold = CGRect(x: 435.5, y: 0, width: 80, height: 700)
+        let width = fold.maxX + dense.horizontalPadding + dense.minimumResultColumnWidth - 1
+        XCTAssertNil(Metrics.foldLayout(width: width, height: 700, fold: fold))
     }
 
     func testNoTabletopWhenTheInputsDoNotFitBelowTheFold() {

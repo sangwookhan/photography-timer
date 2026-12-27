@@ -243,6 +243,7 @@ struct ExposureCalculatorScreen: View {
 
                 ExposureWorkspaceMainContent(
                     style: style,
+                    inputsStyle: layout.inputsStyle,
                     arrangement: layout.arrangement,
                     viewModel: viewModel,
                     availableHeight: workspaceHeight,
@@ -776,6 +777,7 @@ struct ExposureCalculatorScreen: View {
 /// Internal so tests can render the pager in each arrangement.
 struct ExposureWorkspaceMainContent: View {
     let style: ExposureWorkspaceMainLayoutStyle
+    let inputsStyle: ExposureWorkspaceMainLayoutStyle
     let arrangement: ExposureWorkspaceArrangement
     @ObservedObject var viewModel: ExposureCalculatorViewModel
     let availableHeight: CGFloat
@@ -808,6 +810,7 @@ struct ExposureWorkspaceMainContent: View {
                         pageState: viewModel.cameraSlotPageState(for: slotID),
                         viewModel: viewModel,
                         style: style,
+                        inputsStyle: inputsStyle,
                         arrangement: arrangement,
                         classificationBadgeRevealEvent: classificationBadgeRevealEvent,
                         onToggleFilmSelector: onToggleFilmSelector,
@@ -926,6 +929,7 @@ private struct CameraSlotCalculatorPage: View {
     let pageState: CameraSlotPageState
     @ObservedObject var viewModel: ExposureCalculatorViewModel
     let style: ExposureWorkspaceMainLayoutStyle
+    let inputsStyle: ExposureWorkspaceMainLayoutStyle
     let arrangement: ExposureWorkspaceArrangement
     let classificationBadgeRevealEvent: Int
     let onToggleFilmSelector: () -> Void
@@ -999,7 +1003,7 @@ private struct CameraSlotCalculatorPage: View {
         } inputs: {
             VStack(alignment: .leading, spacing: 0) {
             if !arrangement.dividesSetupGroup {
-                SetupGroupDivider(style: style)
+                SetupGroupDivider(style: inputsStyle)
             }
 
             // Target Shutter goal row — sits between the film/profile
@@ -1016,11 +1020,11 @@ private struct CameraSlotCalculatorPage: View {
                     : { _ in },
                 onClearTarget: pageState.isActive ? viewModel.clearTargetShutter : {},
                 onStartTargetTimer: pageState.isActive ? viewModel.startTargetShutterTimer : {},
-                style: style,
+                style: inputsStyle,
                 cancellationNoticeModel: viewModel.timerCancellationNoticeModel
             )
 
-            SetupGroupDivider(style: style)
+            SetupGroupDivider(style: inputsStyle)
 
             VariableSectionView(
                 baseShutter: baseShutterBinding,
@@ -1136,10 +1140,10 @@ private struct CameraSlotCalculatorPage: View {
                     viewModel.completeRequiredNDTransition(phase, token: token)
                 },
                 onFilterStatusInteraction: viewModel.invalidateRequiredNDGuidance,
-                style: style
+                style: inputsStyle
             )
             }
-            .setupGroupPart(joined: arrangement.dividesSetupGroup ? nil : .top, style: style)
+            .setupGroupPart(joined: arrangement.dividesSetupGroup ? nil : .top, style: inputsStyle)
             // Below a fold this part has no visible title, so it names the
             // group it belongs to (RESET-008).
             .accessibilityElement(children: .contain)

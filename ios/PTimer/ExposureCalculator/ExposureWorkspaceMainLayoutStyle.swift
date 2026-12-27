@@ -71,7 +71,9 @@ enum ExposureWorkspaceMainLayoutStyle {
         case .compact:
             return 6
         case .dense:
-            return 6
+            // Keeps the name row's targets, which reach above the row,
+            // on screen when the page starts at the top edge.
+            return 9
         case .limitedHeight:
             return 4
         }
@@ -1780,8 +1782,7 @@ private struct NDWheelView: View {
             onOverscrollReleased: onOverscrollReleased
         )
         .frame(maxWidth: .infinity)
-        .frame(height: pickerHeight)
-        .clipped()
+        .wheelViewport(height: pickerHeight)
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
@@ -2223,8 +2224,7 @@ private struct ShutterSelectionRow: View {
                     }
                 )
                 .frame(maxWidth: .infinity)
-                .frame(height: pickerHeight)
-                .clipped()
+                .wheelViewport(height: pickerHeight)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Base Shutter"))
                 .accessibilityIdentifier("base-shutter-picker")
@@ -2359,6 +2359,20 @@ private struct ShutterPickerValue: View {
                     )
                 )
         }
+    }
+}
+
+private extension View {
+    /// Shows the middle `height` points of a wheel. The system wheel fades
+    /// and tilts the rows near its own ends, so in a short viewport it is
+    /// drawn taller and cropped, which keeps more than half of the values
+    /// next to the selected one visible (SHELL-063).
+    func wheelViewport(height: CGFloat) -> some View {
+        frame(height: height < ExposureWorkspaceMainLayoutStyle.dense.pickerHeight ? 108 : height)
+            .frame(height: height)
+            .clipped()
+            // The cropped ends take no touches from the controls around them.
+            .contentShape(Rectangle())
     }
 }
 

@@ -7,9 +7,22 @@ import SwiftUI
 struct ShootingSessionDetailView: View {
     let title: String
     let sections: [TimerWorkspaceSection]
+    @StateObject private var noteModel: ShootingSessionNoteModel
+    @FocusState private var isEditingNote: Bool
+
+    init(
+        title: String,
+        sections: [TimerWorkspaceSection],
+        noteModel: @autoclosure @escaping () -> ShootingSessionNoteModel
+    ) {
+        self.title = title
+        self.sections = sections
+        _noteModel = StateObject(wrappedValue: noteModel())
+    }
 
     var body: some View {
         List {
+            noteSection
             ForEach(sections) { section in
                 Section(section.title) {
                     ForEach(section.items) { item in
@@ -42,5 +55,43 @@ struct ShootingSessionDetailView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("shooting-session-detail")
+        .scrollDismissesKeyboard(.interactively)
+        .alert("Note could not be loaded", isPresented: isPresenting(.load)) {
+            Button("OK") { noteModel.acknowledgeFailure() }
+        } message: {
+            Text("This session will continue without its saved note. Saving a new note may replace it.")
+        }
+        .alert("Note was not saved", isPresented: isPresenting(.save)) {
+            Button("OK") { noteModel.acknowledgeFailure() }
+        } message: {
+            Text("Your text is still here. Try saving again.")
+        }
+    }
+
+    private func isPresenting(_ failure: ShootingSessionNoteModel.Failure) -> Binding<Bool> {
+        Binding(
+            get: { noteModel.failure == failure },
+            set: { if !$0 { noteModel.acknowledgeFailure() } }
+        )
+    }
+
+    private var noteSection: some View {
+        Section("Session note") {
+            TextField("Write a note", text: $noteModel.text, axis: .vertical)
+                .focused($isEditingNote)
+                .accessibilityIdentifier("session-note-input")
+            if let enteredAt = noteModel.note?.enteredAt {
+                Text("Entered \(enteredAt.formatted(date: .abbreviated, time: .shortened))")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("session-note-entered-at")
+            }
+            Button("Save note") {
+                noteModel.save()
+                isEditingNote = noteModel.failure != nil
+            }
+            .disabled(!noteModel.canSave)
+            .accessibilityIdentifier("session-note-save")
+        }
     }
 }

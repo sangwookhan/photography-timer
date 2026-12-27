@@ -519,6 +519,11 @@ read-only migration sources when the archive is absent, and remain intact
 until the new archive is retained. Missing session activity on legacy
 metadata means unassigned History, not retrospective grouping.
 
+`ShootingSessionNoteRepository` (Kit) stores one note file per session,
+separate from the timer archive, through file closures supplied by the app
+factory. `ShootingSessionNoteModel` owns the input of one open session
+destination.
+
 New starts stage metadata before the runtime persists the proposed complete
 Timer state. The runtime publishes the new countdown and cancels paused
 notifications only after a successful save. Uncertain writes are checked
@@ -645,6 +650,7 @@ selection. Only Apply commits it; Cancel and closing the screen drop it.
 | Lock-screen Live Activity lifetime | `LockScreenTimerCoordinator` |
 | Timer and start-metadata persistence | `TimerRecordRepository`, with atomic file I/O supplied by `ViewModelDependencyFactory` |
 | Shooting-session memberships and admission cursor | `ShootingSessionLedger`, owned by `TimerWorkspaceModel` |
+| Session note text and entry time | `ShootingSessionNoteStoring` (`ShootingSessionNoteRepository`), one file per session |
 | Debug session timing preference | `ShootingSessionTimingStoring` (debug-only app adapter) |
 | Calculator context persistence | `UserDefaultsCalculatorContextStore` |
 | Local notifications for completion | `TimerCompletionNotificationScheduler` |

@@ -196,7 +196,8 @@ final class TimerManagerPauseResumeTests: XCTestCase {
         attachRepeatFrame("Session-History", view: host.view)
         let membership = try XCTUnwrap(model.sessions.membership(for: secondSessionTimer))
         let detail = ShootingSessionDetailView(title: model.sessions.title(for: membership.sessionID),
-                                             sections: model.sessions.sections(for: membership.sessionID, from: snapshot))
+                                             sections: model.sessions.sections(for: membership.sessionID, from: snapshot),
+                                             noteModel: model.makeNoteModel(for: membership.sessionID))
         let detailHost = UIHostingController(rootView: NavigationStack { detail })
         window.rootViewController = detailHost
         detailHost.view.layoutIfNeeded()

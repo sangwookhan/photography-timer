@@ -36,6 +36,7 @@ public final class TimerWorkspaceModel: ObservableObject {
         didSet { timingStore.saveShortenedIntervals(shortenedSessionIntervals) }
     }
     private let timingStore: ShootingSessionTimingStoring
+    private let noteStore: ShootingSessionNoteStoring
     @Published public private(set) var startError: String?
     private var pendingStart: (id: UUID, duration: TimeInterval)?
 
@@ -61,8 +62,10 @@ public final class TimerWorkspaceModel: ObservableObject {
         metadataPersistenceStore: TimerMetadataPersistenceStoring,
         defaultName: @escaping (TimeInterval) -> String,
         sessionStore: ShootingSessionStoring = NoOpShootingSessionStore(),
-        timingStore: ShootingSessionTimingStoring = NoOpShootingSessionTimingStore()
+        timingStore: ShootingSessionTimingStoring = NoOpShootingSessionTimingStore(),
+        noteStore: ShootingSessionNoteStoring = NoOpShootingSessionNoteStore()
     ) {
+        self.noteStore = noteStore
         self.timingStore = timingStore
         self.shortenedSessionIntervals = timingStore.loadShortenedIntervals()
         self.sessions = ShootingSessionLedger(store: sessionStore)
@@ -203,6 +206,11 @@ public final class TimerWorkspaceModel: ObservableObject {
         if let membership = sessions.membership(for: timerID) { return sessions.title(for: membership.sessionID) }
         return timerMetadata[timerID]?.sessionActivity == nil
             ? String(localized: "Unassigned") : String(localized: "Session pending")
+    }
+
+    public func makeNoteModel(for sessionID: UUID) -> ShootingSessionNoteModel {
+        let timerManager = timerManager
+        return ShootingSessionNoteModel(sessionID: sessionID, store: noteStore, now: { timerManager.currentDate })
     }
 
     public func retrySessionAssignments() { syncTimers(with: timerManager.timers) }

@@ -41,7 +41,8 @@ enum ViewModelDependencyFactory {
             filterInventoryStore: UserDefaultsFilterInventoryStore(),
             initialFilterInventory: .samples(),
             shootingSessionStore: records,
-            shootingSessionTimingStore: sessionTiming
+            shootingSessionTimingStore: sessionTiming,
+            shootingSessionNoteStore: makeSessionNotes()
         )
     }
 
@@ -71,6 +72,24 @@ enum ViewModelDependencyFactory {
             },
             legacyTimers: needsMigration ? UserDefaultsTimerPersistenceStore().loadSnapshot() : nil,
             legacyMetadata: needsMigration ? UserDefaultsTimerMetadataStore().loadSnapshot() : nil
+        )
+    }
+
+    /// One file per session, so an unreadable note cannot affect another session.
+    static func makeSessionNotes(
+        directory: URL = .applicationSupportDirectory.appending(path: "PTimer/session-notes", directoryHint: .isDirectory)
+    ) -> ShootingSessionNoteStoring {
+        func url(_ sessionID: UUID) -> URL { directory.appending(path: "\(sessionID.uuidString).json") }
+        return ShootingSessionNoteRepository(
+            read: { sessionID in
+                do {
+                    return try Data(contentsOf: url(sessionID))
+                } catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
+            },
+            write: { sessionID, data in
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                try data.write(to: url(sessionID), options: .atomic)
+            }
         )
     }
 

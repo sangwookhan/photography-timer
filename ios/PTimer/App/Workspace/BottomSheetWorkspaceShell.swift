@@ -1457,7 +1457,8 @@ struct FullScreenTimersWindow: View {
                 if let sessionWorkspace {
                     ShootingSessionDetailView(
                         title: sessionWorkspace.sessions.title(for: sessionID),
-                        sections: sessionWorkspace.sessions.sections(for: sessionID, from: snapshot)
+                        sections: sessionWorkspace.sessions.sections(for: sessionID, from: snapshot),
+                        noteModel: sessionWorkspace.makeNoteModel(for: sessionID)
                     )
                 }
             }

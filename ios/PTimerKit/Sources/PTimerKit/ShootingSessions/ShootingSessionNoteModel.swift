@@ -19,13 +19,20 @@ public final class ShootingSessionNoteModel: ObservableObject {
     private let sessionID: UUID
     private let store: ShootingSessionNoteStoring
     private let now: () -> Date
+    private let onSaved: () -> Void
     /// Kept across retries so a failed first save does not move the entry time.
     private var firstSaveRequest: Date?
 
-    public init(sessionID: UUID, store: ShootingSessionNoteStoring, now: @escaping () -> Date) {
+    public init(
+        sessionID: UUID,
+        store: ShootingSessionNoteStoring,
+        now: @escaping () -> Date,
+        onSaved: @escaping () -> Void = {}
+    ) {
         self.sessionID = sessionID
         self.store = store
         self.now = now
+        self.onSaved = onSaved
         do {
             note = try store.loadNote(for: sessionID)
             text = note?.text ?? ""
@@ -46,6 +53,7 @@ public final class ShootingSessionNoteModel: ObservableObject {
         do {
             try store.saveNote(candidate)
             note = candidate
+            onSaved()
         } catch {
             failure = .save
         }

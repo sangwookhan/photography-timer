@@ -192,6 +192,7 @@ struct ExposureCalculatorScreen: View {
         GeometryReader { geometry in
             let snapshot = bottomSheetSnapshotStore.snapshot
             let hasTimers = Self.hasTimerPresentation(in: snapshot)
+            let showsHistoryCard = !hasTimers && viewModel.shootingSessionWorkspace.showsHistoryCard
             // `geometry.size` is already safe-area-trimmed, so pass
             // it as the workspace area without re-subtracting safe
             // insets. The ZStack below lives in the same trimmed
@@ -287,6 +288,12 @@ struct ExposureCalculatorScreen: View {
                 if let sideRail {
                     if hasTimers {
                         sideRailView(sideRail, snapshot: snapshot, contentFrame: contentFrame)
+                    } else if showsHistoryCard {
+                        placeInSideRail(
+                            CompactHistoryCard(onTap: openHistory, cardWidth: sideRail.cardWidth),
+                            sideRail,
+                            contentFrame: contentFrame
+                        )
                     }
                 } else {
                     // Running timer preview rail boundary. Always
@@ -327,6 +334,18 @@ struct ExposureCalculatorScreen: View {
                         .within(foldSides?.larger)
                         .allowsHitTesting(!isFilmSelectorPresented)
                         .accessibilityIdentifier("main-screen-timer-strip-container")
+                    } else if showsHistoryCard {
+                        CompactHistoryCard(onTap: openHistory)
+                            .padding(.leading, BottomSheetCompactDockMetrics.contentInsets.leading)
+                            .padding(.vertical, BottomSheetCompactDockMetrics.contentInsets.top)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(height: BottomSheetCompactDockMetrics.viewportHeight, alignment: .top)
+                            .padding(
+                                .bottom,
+                                ExposureWorkspaceLayoutMetrics.timerStripBottomOffset()
+                            )
+                            .within(foldSides?.larger)
+                            .allowsHitTesting(!isFilmSelectorPresented)
                     }
                 }
 
@@ -1685,24 +1704,38 @@ private extension ExposureCalculatorScreen {
         snapshot: BottomSheetWorkspaceSnapshot,
         contentFrame: CGRect
     ) -> some View {
-        CompactTimerCardRailView(
-            snapshot: snapshot,
-            availableHeight: rail.height,
-            cardWidth: rail.cardWidth,
-            onItemTap: { id in
-                Self.handleCompactCardTap(id: id, in: snapshot, store: bottomSheetStateStore)
-            },
-            onOverflowTap: {
-                Self.handleOverflowTap(in: snapshot, store: bottomSheetStateStore)
-            },
-            soundingAlarmTimerID: alarmPlayer.soundingTimerID,
-            onStopAlarm: { alarmPlayer.stop() }
+        placeInSideRail(
+            CompactTimerCardRailView(
+                snapshot: snapshot,
+                availableHeight: rail.height,
+                cardWidth: rail.cardWidth,
+                onItemTap: { id in
+                    Self.handleCompactCardTap(id: id, in: snapshot, store: bottomSheetStateStore)
+                },
+                onOverflowTap: {
+                    Self.handleOverflowTap(in: snapshot, store: bottomSheetStateStore)
+                },
+                soundingAlarmTimerID: alarmPlayer.soundingTimerID,
+                onStopAlarm: { alarmPlayer.stop() }
+            ),
+            rail,
+            contentFrame: contentFrame
         )
-        .frame(width: rail.width)
-        .padding(.top, rail.top - contentFrame.minY)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: rail.side == .trailing ? .topTrailing : .topLeading)
-        // Into the side area beside the safe area.
-        .offset(x: rail.side == .trailing ? rail.width : -rail.width)
-        .allowsHitTesting(!isFilmSelectorPresented)
+    }
+
+    func openHistory() { bottomSheetStateStore.expandFocusingCompletedSection() }
+
+    func placeInSideRail(
+        _ content: some View,
+        _ rail: CompactTimerRailPlacement,
+        contentFrame: CGRect
+    ) -> some View {
+        content
+            .frame(width: rail.width)
+            .padding(.top, rail.top - contentFrame.minY)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: rail.side == .trailing ? .topTrailing : .topLeading)
+            // Into the side area beside the safe area.
+            .offset(x: rail.side == .trailing ? rail.width : -rail.width)
+            .allowsHitTesting(!isFilmSelectorPresented)
     }
 }

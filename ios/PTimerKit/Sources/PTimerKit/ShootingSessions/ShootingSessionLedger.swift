@@ -88,5 +88,22 @@ public final class ShootingSessionLedger {
         }
     }
 
+    /// Sessions whose confirmed Timers have all been removed, newest first. A
+    /// Timer whose assignment is still pending does not count as a member.
+    func sessionsWithoutTimers(retained timerIDs: Set<UUID>) -> [(sessionID: UUID, createdAt: Date)] {
+        let occupied = Set(confirmed.values.filter { timerIDs.contains($0.timerID) }.map(\.sessionID))
+        let created = Dictionary(
+            confirmed.values.filter { !occupied.contains($0.sessionID) }.map { ($0.sessionID, $0.firstStart) },
+            uniquingKeysWith: min
+        )
+        return created
+            .map { (sessionID: $0.key, createdAt: $0.value) }
+            .sorted {
+                $0.createdAt != $1.createdAt
+                    ? $0.createdAt > $1.createdAt
+                    : $0.sessionID.uuidString < $1.sessionID.uuidString
+            }
+    }
+
     public func membership(for timerID: UUID) -> ShootingSessionMembership? { confirmed[timerID] }
 }

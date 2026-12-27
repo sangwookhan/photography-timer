@@ -30,6 +30,36 @@ final class ShootingSessionNoteFileTests: XCTestCase {
         XCTAssertEqual(try reopened.loadNote(for: b.sessionID), b)
     }
 
+    func testAppCompositionReopensTimerlessSessionFromFiles() throws {
+        let directory = makeDirectory()
+        func launch() -> TimerWorkspaceModel {
+            let dependencies = ViewModelDependencyFactory.production(recordsDirectory: directory)
+            return WorkspaceCoordinator(dependencies: dependencies).viewModel.shootingSessionWorkspace
+        }
+
+        let first = launch()
+        XCTAssertTrue(first.timers.isEmpty)
+        let timerID = try XCTUnwrap(first.startTimer(duration: 600, name: "Timer", basisSummary: ""))
+        let sessionID = try XCTUnwrap(first.sessions.membership(for: timerID)?.sessionID)
+        let input = first.makeNoteModel(for: sessionID)
+        input.text = "Wind"
+        input.save()
+        first.removeTimer(id: timerID)
+        XCTAssertEqual(first.sessionEntries.map(\.sessionID), [sessionID])
+        XCTAssertTrue(first.showsHistoryCard)
+
+        let second = launch()
+        XCTAssertTrue(second.timers.isEmpty)
+        XCTAssertEqual(second.sessionEntries, first.sessionEntries)
+        XCTAssertTrue(second.showsHistoryCard)
+        let reopened = second.makeNoteModel(for: sessionID)
+        XCTAssertEqual(reopened.note?.enteredAt, input.note?.enteredAt)
+        reopened.text = "Strong wind"
+        reopened.save()
+
+        XCTAssertEqual(launch().sessionEntries.map(\.noteText), ["Strong wind"])
+    }
+
     func testUnwritableDirectoryReportsFailure() throws {
         let blocked = makeDirectory()
         try Data().write(to: blocked)

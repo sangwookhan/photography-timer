@@ -376,7 +376,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         timerWorkspaceModel.$shortenedSessionIntervals.dropFirst()
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
-        timerWorkspaceModel.$startError.dropFirst()
+        timerWorkspaceModel.screenStateChanges
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
         filmSelectionModel.$activeContext
@@ -463,7 +463,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         timerWorkspaceModel.$shortenedSessionIntervals.dropFirst()
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
-        timerWorkspaceModel.$startError.dropFirst()
+        timerWorkspaceModel.screenStateChanges
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
         filmSelectionModel.$activeContext

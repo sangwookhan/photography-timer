@@ -99,6 +99,8 @@ public struct BottomSheetLargeItem: Identifiable, Equatable {
     /// repeated timers that share the same camera/film/exposure. Stable
     /// across deletion, sorting, and restore — not a volatile list index.
     public let sequenceNumberText: String
+    /// End time used to place the row in History; nil while active.
+    public let terminalAt: Date?
 }
 
 public struct TimerWorkspaceSection: Identifiable, Equatable {
@@ -141,6 +143,9 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
 
     /// Sections for the large workspace list (e.g. "Active", "History").
     public let sections: [TimerWorkspaceSection]
+
+    /// Clear removes timers only, so it needs a timer in History.
+    public var offersHistoryClear: Bool { sections.contains(where: \.isCompletedSection) }
 
     /// Defines the number of visible remaining scale layers based on timer duration.
     ///
@@ -312,7 +317,8 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
                     filterReferenceText: timer.filterReferenceText,
                     progress: progress(for: timer),
                     actions: largeActions(for: timer.status),
-                    sequenceNumberText: "\(timer.order)"
+                    sequenceNumberText: "\(timer.order)",
+                    terminalAt: timer.terminalAt
                 )
             }
         )

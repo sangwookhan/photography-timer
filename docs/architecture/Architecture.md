@@ -522,7 +522,10 @@ metadata means unassigned History, not retrospective grouping.
 `ShootingSessionNoteRepository` (Kit) stores one note file per session,
 separate from the timer archive, through file closures supplied by the app
 factory. `ShootingSessionNoteModel` owns the input of one open session
-destination.
+destination. `TimerWorkspaceModel.sessionEntries` derives the sessions that
+remain only because of a note from confirmed memberships and note files;
+`TimerWorkspaceListEntry` places them in History. They are never stored and
+never represented as timers.
 
 New starts stage metadata before the runtime persists the proposed complete
 Timer state. The runtime publishes the new countdown and cancels paused

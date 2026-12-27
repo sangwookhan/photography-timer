@@ -37,6 +37,9 @@ public final class TimerWorkspaceModel: ObservableObject {
     }
     private let timingStore: ShootingSessionTimingStoring
     private let noteStore: ShootingSessionNoteStoring
+    /// Sessions kept in History by a note after all their timers were removed.
+    @Published public private(set) var sessionEntries: [ShootingSessionHistoryEntry] = []
+    private var sessionEntryInputs: (timerIDs: Set<UUID>, memberships: Int)?
     @Published public private(set) var startError: String?
     private var pendingStart: (id: UUID, duration: TimeInterval)?
 
@@ -210,7 +213,54 @@ public final class TimerWorkspaceModel: ObservableObject {
 
     public func makeNoteModel(for sessionID: UUID) -> ShootingSessionNoteModel {
         let timerManager = timerManager
-        return ShootingSessionNoteModel(sessionID: sessionID, store: noteStore, now: { timerManager.currentDate })
+        return ShootingSessionNoteModel(
+            sessionID: sessionID,
+            store: noteStore,
+            now: { timerManager.currentDate },
+            onSaved: { [weak self] in self?.reloadSessionEntries() }
+        )
+    }
+
+    /// The shooting screen reaches History through timer cards, so it needs
+    /// its own entry when only sessions with notes remain.
+    public var showsHistoryCard: Bool { timers.isEmpty && !sessionEntries.isEmpty }
+
+    /// Fires when a start error or a session entry changes what screens show.
+    var screenStateChanges: AnyPublisher<Void, Never> {
+        $startError.dropFirst().map { _ in }
+            .merge(with: $sessionEntries.dropFirst().map { _ in })
+            .eraseToAnyPublisher()
+    }
+
+    /// Runs on every timer tick; reads notes only when timers or confirmed
+    /// memberships changed.
+    private func refreshSessionEntries(retained timerIDs: Set<UUID>) {
+        let memberships = sessions.confirmed.count
+        if let inputs = sessionEntryInputs, inputs == (timerIDs, memberships) { return }
+        sessionEntryInputs = (timerIDs, memberships)
+        reloadSessionEntries()
+    }
+
+    private func reloadSessionEntries() {
+        guard let timerIDs = sessionEntryInputs?.timerIDs else { return }
+        let entries = sessions.sessionsWithoutTimers(retained: timerIDs).compactMap { session in
+            let noteText: String?
+            do {
+                guard let note = try noteStore.loadNote(for: session.sessionID) else {
+                    return ShootingSessionHistoryEntry?.none
+                }
+                noteText = note.text
+            } catch {
+                noteText = nil
+            }
+            return ShootingSessionHistoryEntry(
+                sessionID: session.sessionID,
+                title: sessions.title(for: session.sessionID),
+                createdAt: session.createdAt,
+                noteText: noteText
+            )
+        }
+        if entries != sessionEntries { sessionEntries = entries }
     }
 
     public func retrySessionAssignments() { syncTimers(with: timerManager.timers) }
@@ -398,6 +448,8 @@ public final class TimerWorkspaceModel: ObservableObject {
             guard let metadata = timerMetadata[state.id], let activity = metadata.sessionActivity else { return nil }
             return (state.id, metadata.order, activity)
         })
+
+        refreshSessionEntries(retained: Set(states.map(\.id)))
 
         timers = states
             .map { state in

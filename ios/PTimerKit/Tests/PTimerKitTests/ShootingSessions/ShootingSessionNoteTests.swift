@@ -198,18 +198,32 @@ final class ShootingSessionNoteTests: XCTestCase {
     }
 }
 
-private final class NoteClock {
+final class NoteClock {
     var now: Date
     init(_ now: Date) { self.now = now }
 }
 
-private final class NoteDisk {
+final class NoteDisk {
     var archive: Data?
     var notes: [UUID: Data] = [:]
+    var failSessionWrites = false
+    var noteReads = 0
     var failNoteReads = false
     var failNoteWrites = false
 
+    /// Fails only writes that change session memberships.
+    func writeArchive(_ data: Data) -> TimerSnapshotSaveResult {
+        if failSessionWrites, sessions(in: data) != archive.flatMap(sessions(in:)) { return .failed }
+        archive = data
+        return .saved
+    }
+
+    private func sessions(in data: Data) -> NSObject? {
+        (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["sessions"] as? NSObject
+    }
+
     func readNote(_ sessionID: UUID) throws -> Data? {
+        noteReads += 1
         if failNoteReads { throw CocoaError(.fileReadUnknown) }
         return notes[sessionID]
     }
@@ -221,7 +235,7 @@ private final class NoteDisk {
 }
 
 @MainActor
-private final class NoteRig {
+final class NoteRig {
     let disk: NoteDisk
     let clock: NoteClock
     let manager: RuntimeBackedTimerManaging
@@ -229,7 +243,7 @@ private final class NoteRig {
 
     init(disk: NoteDisk = NoteDisk(), now: Date = Date(timeIntervalSince1970: 1_800_000_000)) {
         let clock = NoteClock(now)
-        let records = TimerRecordRepository(read: { disk.archive }, write: { disk.archive = $0; return .saved })
+        let records = TimerRecordRepository(read: { disk.archive }, write: disk.writeArchive)
         self.disk = disk
         self.clock = clock
         manager = RuntimeBackedTimerManaging(

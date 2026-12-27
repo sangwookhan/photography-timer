@@ -20,6 +20,9 @@ enum ExposureWorkspaceMainLayoutStyle {
     case regular
     case compact
     case dense
+    /// Dense's text with fewer borders, smaller gaps and shorter wheels,
+    /// for a window too short for Dense (SHELL-063).
+    case limitedHeight
 
     init(density: ExposureWorkspaceLayoutDensity) {
         switch density {
@@ -29,6 +32,8 @@ enum ExposureWorkspaceMainLayoutStyle {
             self = .compact
         case .dense:
             self = .dense
+        case .limitedHeight:
+            self = .limitedHeight
         }
     }
 
@@ -40,14 +45,21 @@ enum ExposureWorkspaceMainLayoutStyle {
             return .compact
         case .dense:
             return .dense
+        case .limitedHeight:
+            return .limitedHeight
         }
+    }
+
+    /// Whether the tier renders Dense's text sizes.
+    private var isDenseText: Bool {
+        self == .dense || self == .limitedHeight
     }
 
     var horizontalPadding: CGFloat {
         switch self {
         case .regular:
             return 18
-        case .compact, .dense:
+        case .compact, .dense, .limitedHeight:
             return 16
         }
     }
@@ -60,6 +72,8 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 6
         case .dense:
             return 6
+        case .limitedHeight:
+            return 4
         }
     }
 
@@ -69,7 +83,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 6
         case .compact:
             return 2
-        case .dense:
+        case .dense, .limitedHeight:
             return 2
         }
     }
@@ -80,7 +94,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 12
         case .compact:
             return 10
-        case .dense:
+        case .dense, .limitedHeight:
             return 8
         }
     }
@@ -93,6 +107,8 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 10
         case .dense:
             return 8
+        case .limitedHeight:
+            return 2
         }
     }
 
@@ -104,14 +120,72 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 11
         case .dense:
             return 9
+        case .limitedHeight:
+            return 9
         }
+    }
+
+    /// Space between the camera name row and the Shooting setup group.
+    var nameRowGap: CGFloat {
+        self == .regular ? 8 : 4
+    }
+
+    /// Space between the Shooting setup group and the results below it.
+    var setupResultsGap: CGFloat {
+        switch self {
+        case .regular:
+            return 10
+        case .compact, .dense:
+            return 6
+        case .limitedHeight:
+            return 5
+        }
+    }
+
+    /// Padding above and below the content of the Shooting setup group.
+    var setupGroupVerticalPadding: CGFloat {
+        self == .limitedHeight ? 6 : sectionCardPadding
+    }
+
+    /// Height of the group's title row, which holds Reset. Fixed so the row
+    /// is the same with and without Reset (RESET-005).
+    var setupTitleRowHeight: CGFloat {
+        28
+    }
+
+    /// Space above and below each divider inside the group.
+    var setupDividerSpacing: CGFloat {
+        switch self {
+        case .regular:
+            return 7
+        case .compact:
+            return 5
+        case .dense, .limitedHeight:
+            return 4
+        }
+    }
+
+    /// Padding above and below the film selector's text.
+    var filmSelectorVerticalPadding: CGFloat {
+        self == .limitedHeight ? 5 : sectionCardPadding
+    }
+
+    /// Padding between the results card's border and its block.
+    var resultCardPadding: CGFloat {
+        self == .limitedHeight ? 3 : sectionCardPadding
+    }
+
+    /// Whether the results block has its own fill inside the card. With
+    /// limited height one surface is enough (SHELL-063).
+    var showsResultBlockFill: Bool {
+        self != .limitedHeight
     }
 
     var sectionCornerRadius: CGFloat {
         switch self {
         case .regular:
             return 18
-        case .compact, .dense:
+        case .compact, .dense, .limitedHeight:
             return 16
         }
     }
@@ -135,7 +209,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return .largeTitle
         case .compact:
             return .title1
-        case .dense:
+        case .dense, .limitedHeight:
             return .title2
         }
     }
@@ -155,6 +229,8 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 6
         case .dense:
             return 6
+        case .limitedHeight:
+            return 2
         }
     }
 
@@ -165,6 +241,8 @@ enum ExposureWorkspaceMainLayoutStyle {
         case .compact:
             return 4
         case .dense:
+            return 4
+        case .limitedHeight:
             return 4
         }
     }
@@ -177,6 +255,8 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 108
         case .dense:
             return 92
+        case .limitedHeight:
+            return 84
         }
     }
 
@@ -186,7 +266,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return .system(size: pickerValuePointSize, weight: .bold, design: .rounded)
         case .compact:
             return .system(size: pickerValuePointSize, weight: .bold, design: .rounded)
-        case .dense:
+        case .dense, .limitedHeight:
             return .system(size: pickerValuePointSize, weight: .semibold, design: .rounded)
         }
     }
@@ -199,7 +279,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 32
         case .compact:
             return 26
-        case .dense:
+        case .dense, .limitedHeight:
             return 19
         }
     }
@@ -210,7 +290,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return .footnote.weight(.medium)
         case .compact:
             return .caption.weight(.medium)
-        case .dense:
+        case .dense, .limitedHeight:
             return .caption2.weight(.medium)
         }
     }
@@ -221,7 +301,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return .system(size: 22, weight: .medium, design: .rounded)
         case .compact:
             return .system(size: 18, weight: .medium, design: .rounded)
-        case .dense:
+        case .dense, .limitedHeight:
             return .system(size: 16, weight: .medium, design: .rounded)
         }
     }
@@ -232,7 +312,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 42
         case .compact:
             return 36
-        case .dense:
+        case .dense, .limitedHeight:
             return 30
         }
     }
@@ -243,7 +323,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return .system(size: 28, weight: .bold, design: .rounded)
         case .compact:
             return .system(size: 24, weight: .bold, design: .rounded)
-        case .dense:
+        case .dense, .limitedHeight:
             return .system(size: 22, weight: .bold, design: .rounded)
         }
     }
@@ -263,7 +343,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 21
         case .compact:
             return 19
-        case .dense:
+        case .dense, .limitedHeight:
             return 18
         }
     }
@@ -280,7 +360,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 96
         case .compact:
             return 90
-        case .dense:
+        case .dense, .limitedHeight:
             return 84
         }
     }
@@ -296,7 +376,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 64
         case .compact:
             return 58
-        case .dense:
+        case .dense, .limitedHeight:
             return 54
         }
     }
@@ -307,9 +387,13 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 12
         case .compact:
             return 8
-        case .dense:
+        case .dense, .limitedHeight:
             return 8
         }
+    }
+
+    var resultBlockVerticalPadding: CGFloat {
+        self == .limitedHeight ? 3 : resultBlockPadding
     }
 
     var resultActionSpacing: CGFloat {
@@ -318,7 +402,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 12
         case .compact:
             return 10
-        case .dense:
+        case .dense, .limitedHeight:
             return 8
         }
     }
@@ -334,33 +418,32 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 40
         case .dense:
             return 38
+        case .limitedHeight:
+            return 36
         }
     }
 
-    /// Minimum height of the result-section *inner* block (after
-    /// `resultBlockPadding` is applied). Sized to fit three film
-    /// rows at their respective row-level minimums plus dividers,
-    /// body spacings, and the corrected-exposure row's extra
-    /// height. Acts as a hard floor for the result card under
+    /// Minimum height of the result-section block, its padding included:
+    /// the two duration rows, each as tall as its timer button, the
+    /// taller Reciprocity row, dividers and body spacings. Acts as a hard
+    /// floor for the result card under
     /// sibling compression so the inner content never overflows
     /// the section's clipShape.
     var filmResultCardMinHeight: CGFloat {
-        let rowsAtFloor = 3 * filmResultRowMinHeight
-        let dividers: CGFloat = 2
-        let interRowSpacings = 4 * bodySpacing
-        let correctedExposureExtra = correctedExposureValueMinHeight - filmResultRowMinHeight
-        let innerContent = rowsAtFloor
-            + dividers
-            + interRowSpacings
-            + max(0, correctedExposureExtra)
-        return innerContent + 2 * resultBlockPadding
+        let durationRows = 2 * max(filmResultRowMinHeight, timerActionSize)
+        let reciprocityRow = max(filmResultRowMinHeight, Self.reciprocityRowContentHeight)
+        let innerContent = durationRows + reciprocityRow
+            + 2 * Self.dividerThickness
+            + 4 * bodySpacing
+        return innerContent + 2 * resultBlockVerticalPadding
     }
 
-    var correctedExposureValueMinHeight: CGFloat {
-        // PTIMER-172: the corrected-exposure row is single-line like the
-        // others, so it no longer needs extra height over a result row.
-        filmResultRowMinHeight
-    }
+    /// The Reciprocity badge (one footnote line and its padding) inside
+    /// its button's vertical padding.
+    private static let reciprocityRowContentHeight = lineHeight(.footnote) + 2 * 6 + 2 * 8
+
+    /// A divider's thickness on a 2x display, the coarsest supported.
+    private static let dividerThickness: CGFloat = 0.5
 
     var timerActionSize: CGFloat {
         switch self {
@@ -370,6 +453,8 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 42
         case .dense:
             return 40
+        case .limitedHeight:
+            return 36
         }
     }
 
@@ -379,7 +464,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 15
         case .compact:
             return 14
-        case .dense:
+        case .dense, .limitedHeight:
             return 13
         }
     }
@@ -390,7 +475,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 10
         case .compact:
             return 8
-        case .dense:
+        case .dense, .limitedHeight:
             return 6
         }
     }
@@ -399,7 +484,7 @@ enum ExposureWorkspaceMainLayoutStyle {
         switch self {
         case .regular:
             return 10
-        case .compact, .dense:
+        case .compact, .dense, .limitedHeight:
             return 8
         }
     }
@@ -410,6 +495,8 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 6
         case .compact, .dense:
             return 5
+        case .limitedHeight:
+            return 3
         }
     }
 
@@ -419,25 +506,18 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 10
         case .compact:
             return 8
-        case .dense:
+        case .dense, .limitedHeight:
             return 6
         }
     }
 
     /// Distance from the top of the camera workspace area down to the
-    /// film selector overlay's top edge. Mirrors the offset the
-    /// overlay had when it was scoped inside the workspace; used by
-    /// the screen-level renderer to drop the overlay underneath the
-    /// camera title area.
+    /// film selector overlay's top edge: inside the film selector it opens
+    /// from, just below the selected film's name.
     var selectorOverlayTopPadding: CGFloat {
-        switch self {
-        case .regular:
-            return 112
-        case .compact:
-            return 98
-        case .dense:
-            return 86
-        }
+        Self.lineHeight(headerTitleTextStyle) + nameRowGap + setupGroupVerticalPadding
+            + setupTitleRowHeight + headerContentSpacing
+            + filmSelectorVerticalPadding + Self.lineHeight(.body) + 4
     }
 
     var pickerSelectionBandContentTrailingInset: CGFloat {
@@ -446,7 +526,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 14
         case .compact:
             return 12
-        case .dense:
+        case .dense, .limitedHeight:
             return 10
         }
     }
@@ -468,7 +548,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return .system(size: size, weight: count >= 4 ? .semibold : .bold, design: .rounded)
         case .compact:
             return .system(size: size, weight: count >= 3 ? .semibold : .bold, design: .rounded)
-        case .dense:
+        case .dense, .limitedHeight:
             return .system(size: size, weight: .semibold, design: .rounded)
         }
     }
@@ -492,7 +572,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             case 3: return 20
             default: return 17
             }
-        case .dense:
+        case .dense, .limitedHeight:
             switch count {
             case ...2: return 18
             case 3: return 16
@@ -516,7 +596,7 @@ enum ExposureWorkspaceMainLayoutStyle {
         switch self {
         case .regular:
             return 4
-        case .compact, .dense:
+        case .compact, .dense, .limitedHeight:
             return 3
         }
     }
@@ -529,7 +609,7 @@ enum ExposureWorkspaceMainLayoutStyle {
         switch self {
         case .regular:
             return 16
-        case .compact, .dense:
+        case .compact, .dense, .limitedHeight:
             return 14
         }
     }
@@ -607,7 +687,7 @@ enum ExposureWorkspaceMainLayoutStyle {
         switch self {
         case .regular, .compact:
             return .caption1
-        case .dense:
+        case .dense, .limitedHeight:
             return .caption2
         }
     }
@@ -616,7 +696,7 @@ enum ExposureWorkspaceMainLayoutStyle {
         switch self {
         case .regular, .compact:
             return .caption
-        case .dense:
+        case .dense, .limitedHeight:
             return .caption2
         }
     }
@@ -638,11 +718,11 @@ enum ExposureWorkspaceMainLayoutStyle {
     /// in stops. Three one-line rows fit the label-row-plus-viewport
     /// height of every tier.
     var auxiliarySummaryTitleFont: Font {
-        .system(size: self == .dense ? 9 : 10, weight: .semibold)
+        .system(size: isDenseText ? 9 : 10, weight: .semibold)
     }
 
     var auxiliarySummaryNameFont: Font {
-        .system(size: self == .dense ? 10 : 11, weight: .medium)
+        .system(size: isDenseText ? 10 : 11, weight: .medium)
     }
 
     /// Width of the summary column in the four-space layout (summary
@@ -660,7 +740,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return 80
         case .compact:
             return 74
-        case .dense:
+        case .dense, .limitedHeight:
             return 70
         }
     }
@@ -678,11 +758,22 @@ enum ExposureWorkspaceMainLayoutStyle {
     }
 
     var auxiliarySummaryValueFont: Font {
-        .system(size: self == .dense ? 12 : 14, weight: .semibold, design: .rounded)
+        .system(size: isDenseText ? 12 : 14, weight: .semibold, design: .rounded)
     }
 
     var auxiliarySummaryRowSpacing: CGFloat {
-        self == .dense ? 1 : 3
+        isDenseText ? 1 : 3
+    }
+
+    /// Padding above and below the summary's content, and the least space
+    /// around each of its rows. Tighter with limited height so three rows
+    /// and the `+ N more` line stay whole (FILTER-AUX-005).
+    var auxiliarySummaryVerticalPadding: CGFloat {
+        self == .limitedHeight ? 3 : 5
+    }
+
+    var auxiliarySummaryRowGap: CGFloat {
+        self == .limitedHeight ? 0 : 2
     }
 
     /// THE wheel-row value font (user rule, 2026-07-15): every wheel
@@ -720,7 +811,7 @@ enum ExposureWorkspaceMainLayoutStyle {
             return count == 3 ? 96 : 76
         case .compact:
             return count == 3 ? 90 : 72
-        case .dense:
+        case .dense, .limitedHeight:
             return count == 3 ? 84 : 68
         }
     }
@@ -741,7 +832,7 @@ enum ExposureWorkspaceMainLayoutStyle {
                 valueAlignmentPolicy: .offsetBeforeWideUnitLabel,
                 valueAlignmentCompensation: -8
             )
-        case (.dense, .ndStop):
+        case (.dense, .ndStop), (.limitedHeight, .ndStop):
             return PickerColumnLayout(
                 unitTextWidth: 60,
                 unitTextTrailingInset: 4,
@@ -762,7 +853,7 @@ enum ExposureWorkspaceMainLayoutStyle {
                 valueAlignmentPolicy: .offsetBeforeCompactUnitGlyph,
                 valueAlignmentCompensation: 0
             )
-        case (.dense, .shutter):
+        case (.dense, .shutter), (.limitedHeight, .shutter):
             return PickerColumnLayout(
                 unitTextWidth: 22,
                 unitTextTrailingInset: 2,
@@ -1002,7 +1093,6 @@ struct VariableSectionView: View {
                 actualTotal: FilterStatusRegionPresenter.totalText(ndStackTotalDisplayState)
             )
         }
-        .sectionCardStyle(style: style)
     }
 }
 
@@ -1856,11 +1946,11 @@ extension ExposureWorkspaceMainLayoutStyle {
     }
 
     /// This tier's complete worst-case visible content (SHELL-012),
-    /// mirroring `CameraSlotCalculatorPage`: header card (title row,
-    /// `Film` label, film selector button with its two text lines,
-    /// model selector row), active Target Shutter card, variable card
-    /// (picker header, wheel label row, picker, status region), film
-    /// result card, page padding, and the required result spacer.
+    /// mirroring `CameraSlotCalculatorPage`: name row, Shooting setup
+    /// group (title row, film selector button with its two text lines,
+    /// model selector row, active Target Shutter row, picker header,
+    /// wheel label row, picker, status region), film result card, page
+    /// padding, and the required result spacer.
     /// Vertical geometry of one wheel column measured from the top of
     /// its header row (FILTER-STACK-007): the Base Shutter column and
     /// every filter column are composed the same way — header, label
@@ -1902,7 +1992,7 @@ extension ExposureWorkspaceMainLayoutStyle {
     var minimumResultColumnWidth: CGFloat {
         let primary = Self.widestResultPrimaryWidth(pointSize: unifiedResultPrimaryPointSize)
             * ResultValueRow.primaryMinimumScaleFactor
-        return 2 * sectionCardPadding + 2 * resultBlockPadding
+        return 2 * resultCardPadding + 2 * resultBlockPadding
             + resultLabelColumnWidth + primary + resultSecondsColumnWidth + timerActionSize
             + 3 * ResultValueRow.columnSpacing
     }
@@ -1934,12 +2024,13 @@ extension ExposureWorkspaceMainLayoutStyle {
             topPadding: topPadding,
             bottomPadding: bottomPadding,
             resultSpacer: resultFlowSpacerMinLength,
-            cardPadding: sectionCardPadding,
-            headerTitleRow: max(Self.lineHeight(headerTitleTextStyle), Self.lineHeight(.body)),
+            nameRow: max(Self.lineHeight(headerTitleTextStyle), Self.lineHeight(.body)),
+            nameRowGap: nameRowGap,
+            groupPadding: setupGroupVerticalPadding,
+            groupDivider: Self.dividerThickness + 2 * setupDividerSpacing,
+            groupTitleRow: setupTitleRowHeight,
             headerContentSpacing: headerContentSpacing,
-            filmLabelRow: Self.lineHeight(.subheadline),
-            filmLabelSpacing: pickerLabelSpacing,
-            filmSelectorButton: Self.lineHeight(.body) + 2 + Self.lineHeight(.caption1) + 2 * sectionCardPadding,
+            filmSelectorButton: Self.lineHeight(.body) + 2 + Self.lineHeight(.caption1) + 2 * filmSelectorVerticalPadding,
             modelRow: reciprocityModelSelectorHeight,
             targetRow: max(Self.lineHeight(.subheadline), timerActionSize - 8),
             pickerHeader: pickerHeaderHeight,
@@ -1948,6 +2039,8 @@ extension ExposureWorkspaceMainLayoutStyle {
             picker: pickerHeight,
             wheelBodySpacing: filterStatusRegionTopSpacing,
             statusRegion: filterStatusRegionHeight,
+            resultsGap: setupResultsGap,
+            resultCardPadding: resultCardPadding,
             filmResultBlock: filmResultCardMinHeight
         )
     }

@@ -8,6 +8,7 @@ enum ExposureWorkspaceLayoutDensity {
     case regular
     case compact
     case dense
+    case limitedHeight
 }
 
 /// Screen-level layout metrics for the exposure-calculator screen.
@@ -105,13 +106,14 @@ struct ExposureWorkspaceLayoutMetrics {
 
     /// Density tier for an available workspace height: the roomiest
     /// tier whose derived worst-case budget the height satisfies,
-    /// falling back to Dense (SHELL-011/012). Exactly the requirement
-    /// selects its tier; one point less falls back.
+    /// falling back to the limited-height tier, the only one with shorter
+    /// wheels (SHELL-012/063). Exactly the requirement selects its tier;
+    /// one point less falls back.
     static func style(forAvailableHeight availableHeight: CGFloat) -> ExposureWorkspaceMainLayoutStyle {
-        for style in [ExposureWorkspaceMainLayoutStyle.regular, .compact] where availableHeight >= style.worstCaseContentBudget.total {
+        for style in [ExposureWorkspaceMainLayoutStyle.regular, .compact, .dense] where availableHeight >= style.worstCaseContentBudget.total {
             return style
         }
-        return .dense
+        return .limitedHeight
     }
 
     // MARK: - Arrangement
@@ -130,8 +132,8 @@ struct ExposureWorkspaceLayoutMetrics {
     /// tier fits, so existing windows are unchanged. Otherwise, when
     /// two readable columns fit the width, the inputs and results sit
     /// side by side at the roomiest tier whose side-by-side budget fits
-    /// the height. When neither fits, the Dense single column is used
-    /// as before.
+    /// the height. When neither fits, the limited-height single column is
+    /// used.
     static func layout(forAvailableWidth width: CGFloat, height: CGFloat) -> ExposureWorkspaceLayout {
         let tiers: [ExposureWorkspaceMainLayoutStyle] = [.regular, .compact, .dense]
         for style in tiers where height >= style.worstCaseContentBudget.total {
@@ -142,7 +144,7 @@ struct ExposureWorkspaceLayoutMetrics {
             && height >= style.worstCaseContentBudget.sideBySideTotal {
             return ExposureWorkspaceLayout(style: style, arrangement: .sideBySide)
         }
-        return ExposureWorkspaceLayout(style: .dense, arrangement: .singleColumn)
+        return ExposureWorkspaceLayout(style: .limitedHeight, arrangement: .singleColumn)
     }
 
     /// The fold-aligned layout for a workspace of `width` x `height`
@@ -151,10 +153,10 @@ struct ExposureWorkspaceLayoutMetrics {
     /// fit beside it at any tier. The fold rectangle already includes
     /// the margins the system asks content to keep. Book: header and
     /// inputs before a vertical fold, results after it; each side needs
-    /// its own group's minimum width. Tabletop: header
-    /// and results above a horizontal fold, inputs below it.
+    /// its own group's minimum width. Tabletop: name row,
+    /// film and results above a horizontal fold, the other inputs below it.
     static func foldLayout(width: CGFloat, height: CGFloat, fold: CGRect) -> ExposureWorkspaceLayout? {
-        let tiers: [ExposureWorkspaceMainLayoutStyle] = [.regular, .compact, .dense]
+        let tiers: [ExposureWorkspaceMainLayoutStyle] = [.regular, .compact, .dense, .limitedHeight]
         for style in tiers {
             let budget = style.worstCaseContentBudget
             let pageWidth = width - 2 * style.horizontalPadding
@@ -164,7 +166,7 @@ struct ExposureWorkspaceLayoutMetrics {
                 guard local.minX > 0, local.maxX < pageWidth,
                       local.minX >= minimumColumnWidth,
                       pageWidth - local.maxX >= style.minimumResultColumnWidth,
-                      budget.headerCard + budget.targetCard + budget.variableCard <= pageHeight,
+                      budget.header + budget.setupGroup <= pageHeight,
                       budget.resultCard <= pageHeight else { continue }
                 return ExposureWorkspaceLayout(
                     style: style,
@@ -173,8 +175,8 @@ struct ExposureWorkspaceLayoutMetrics {
             }
             guard local.minY > 0, local.maxY < pageHeight,
                   pageWidth >= minimumColumnWidth,
-                  budget.headerCard + budget.resultCard <= local.minY,
-                  local.maxY + budget.targetCard + budget.variableCard <= pageHeight else { continue }
+                  budget.header + budget.filmSetupPart + budget.resultsGap + budget.resultCard <= local.minY,
+                  local.maxY + budget.inputsPart <= pageHeight else { continue }
             return ExposureWorkspaceLayout(style: style, arrangement: .tabletop(lowerStart: local.maxY))
         }
         return nil
@@ -183,18 +185,33 @@ struct ExposureWorkspaceLayoutMetrics {
 
 /// How a camera page places its inputs and results (SHELL-057/059/062).
 enum ExposureWorkspaceArrangement: Equatable {
-    /// Header, inputs and results stacked in one bounded column.
+    /// Name row, Shooting setup group and results stacked in one bounded
+    /// column.
     case singleColumn
-    /// Header across the top; the inputs and the results side by side
+    /// Name row across the top; the group and the results side by side
     /// below it.
     case sideBySide
-    /// Around a vertical fold: the header and inputs end at
+    /// Around a vertical fold: the name row and group end at
     /// `leadingEnd` and the results start at `trailingStart`, in page
     /// coordinates.
     case book(leadingEnd: CGFloat, trailingStart: CGFloat)
-    /// Around a horizontal fold: the header and results above it, the
-    /// inputs from `lowerStart` down, in page coordinates.
+    /// Around a horizontal fold: the name row, film and results above
+    /// it, the other inputs from `lowerStart` down, in page coordinates.
     case tabletop(lowerStart: CGFloat)
+
+    /// Whether the Shooting setup group appears as two bordered parts
+    /// (RESET-008).
+    var dividesSetupGroup: Bool {
+        if case .tabletop = self { true } else { false }
+    }
+
+    /// Whether the results follow the group in the same column.
+    var placesResultsBelowSetup: Bool {
+        switch self {
+        case .singleColumn, .tabletop: true
+        case .sideBySide, .book: false
+        }
+    }
 
     /// Upper bound for the page width so it never stretches without
     /// limit on a wide window. Around a fold the page keeps the full
@@ -232,24 +249,26 @@ struct ExposureWorkspaceContentBudget: Equatable {
     var topPadding: CGFloat
     var bottomPadding: CGFloat
     var resultSpacer: CGFloat
-    /// Card padding applied top and bottom on each of the four cards
-    /// (header, Target Shutter, variable, result).
-    var cardPadding: CGFloat
-    var cardCount: CGFloat = 4
 
-    // Header card: title row, film label + selector button, model row.
-    var headerTitleRow: CGFloat
+    // Camera name row above the group.
+    var nameRow: CGFloat
+    var nameRowGap: CGFloat
+
+    // Shooting setup group: its padding above and below, and one divider
+    // with its spacing.
+    var groupPadding: CGFloat
+    var groupDivider: CGFloat
+
+    // Film part: group title row, selector button, model row.
+    var groupTitleRow: CGFloat
     var headerContentSpacing: CGFloat
-    var filmLabelRow: CGFloat
-    var filmLabelSpacing: CGFloat
     var filmSelectorButton: CGFloat
     var modelRow: CGFloat
 
-    // Target Shutter card (active target).
+    // Inputs part: active Target Shutter row, then picker header, label
+    // row, picker, one-row status region (FILTER-STACK-008: no
+    // second-line capacity).
     var targetRow: CGFloat
-
-    // Variable card: picker header, label row, picker, one-row status
-    // region (FILTER-STACK-008: no second-line capacity).
     var pickerHeader: CGFloat
     var pickerLabelSpacing: CGFloat
     var wheelLabelRow: CGFloat
@@ -259,33 +278,55 @@ struct ExposureWorkspaceContentBudget: Equatable {
 
     // Result card: the film result hierarchy floor (includes its own
     // block padding).
+    var resultsGap: CGFloat
+    var resultCardPadding: CGFloat
     var filmResultBlock: CGFloat
 
-    var headerCard: CGFloat {
-        headerTitleRow + headerContentSpacing + filmLabelRow + filmLabelSpacing + filmSelectorButton
-            + headerContentSpacing + modelRow + 2 * cardPadding
+    /// The camera name row with the gap below it.
+    var header: CGFloat {
+        nameRow + nameRowGap
     }
 
-    var targetCard: CGFloat {
-        targetRow + 2 * cardPadding
+    private var filmContent: CGFloat {
+        groupTitleRow + headerContentSpacing + filmSelectorButton + headerContentSpacing + modelRow
     }
 
-    var variableCard: CGFloat {
-        pickerHeader + pickerLabelSpacing + wheelLabelRow + picker + wheelBodySpacing + statusRegion + 2 * cardPadding
+    /// The wheel controls: picker header, label row, picker, status row.
+    var wheelControls: CGFloat {
+        pickerHeader + pickerLabelSpacing + wheelLabelRow + picker + wheelBodySpacing + statusRegion
+    }
+
+    private var inputsContent: CGFloat {
+        targetRow + groupDivider + wheelControls
+    }
+
+    /// The group in one piece.
+    var setupGroup: CGFloat {
+        filmContent + groupDivider + inputsContent + 2 * groupPadding
+    }
+
+    /// The group's film part on its own, above a horizontal fold.
+    var filmSetupPart: CGFloat {
+        filmContent + 2 * groupPadding
+    }
+
+    /// The group's inputs part on its own, below a horizontal fold.
+    var inputsPart: CGFloat {
+        inputsContent + 2 * groupPadding
     }
 
     var resultCard: CGFloat {
-        filmResultBlock + 2 * cardPadding
+        filmResultBlock + 2 * resultCardPadding
     }
 
     /// The tier's eligibility requirement.
     var total: CGFloat {
-        topPadding + headerCard + targetCard + variableCard + resultCard + resultSpacer + bottomPadding
+        topPadding + header + setupGroup + resultsGap + resultCard + resultSpacer + bottomPadding
     }
 
-    /// The requirement when the inputs (Target Shutter and variable
-    /// cards) and the result card sit side by side under the header.
+    /// The requirement when the Shooting setup group and the result card
+    /// sit side by side under the camera name row.
     var sideBySideTotal: CGFloat {
-        topPadding + headerCard + max(targetCard + variableCard, resultCard) + resultSpacer + bottomPadding
+        topPadding + header + max(setupGroup, resultCard) + resultSpacer + bottomPadding
     }
 }

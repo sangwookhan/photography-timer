@@ -45,23 +45,23 @@ struct AuxiliaryFilterSummaryView: View {
                 // itself never scrolls; tapping it opens the full list.
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(summary.visibleItems, id: \.itemID) { item in
-                        Spacer(minLength: 2)
+                        Spacer(minLength: style.auxiliarySummaryRowGap)
                         compactRow(item)
                     }
                     if let moreText = summary.moreText {
-                        Spacer(minLength: 2)
+                        Spacer(minLength: style.auxiliarySummaryRowGap)
                         Text(moreText)
                             .font(style.auxiliarySummaryTitleFont)
                             .foregroundStyle(Color.accentColor)
                             .lineLimit(1)
                             .accessibilityIdentifier("auxiliary-filter-summary-more")
                     }
-                    Spacer(minLength: 2)
+                    Spacer(minLength: style.auxiliarySummaryRowGap)
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
             }
             .padding(.horizontal, 3)
-            .padding(.vertical, 5)
+            .padding(.vertical, style.auxiliarySummaryVerticalPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Color(.secondarySystemBackground))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

@@ -773,7 +773,8 @@ struct ExposureCalculatorScreen: View {
     }
 }
 
-private struct ExposureWorkspaceMainContent: View {
+/// Internal so tests can render the pager in each arrangement.
+struct ExposureWorkspaceMainContent: View {
     let style: ExposureWorkspaceMainLayoutStyle
     let arrangement: ExposureWorkspaceArrangement
     @ObservedObject var viewModel: ExposureCalculatorViewModel
@@ -793,11 +794,13 @@ private struct ExposureWorkspaceMainContent: View {
         VStack(alignment: .leading, spacing: 0) {
             if !viewModel.isCameraListEditable {
                 CameraDataUnavailableView()
+                    .padding(.top, style.topPadding)
             } else if viewModel.availableCameraSlots.isEmpty {
                 EmptyCameraPagerView(
                     onManageCameras: { onShowCameraManagement(.emptyState) },
                     onAddCamera: { viewModel.addCamera() }
                 )
+                .padding(.top, style.topPadding)
             } else {
             TabView(selection: pageSelectionBinding) {
                 ForEach(viewModel.availableCameraSlots, id: \.self) { slotID in
@@ -818,6 +821,9 @@ private struct ExposureWorkspaceMainContent: View {
                         onShowFilterManagement: onShowFilterManagement,
                         onShowCameraManagement: { onShowCameraManagement(.settings) }
                     )
+                    // Inside the pager, so the page does not cut off the
+                    // name row's targets above the row.
+                    .padding(.top, style.topPadding)
                     .tag(CameraPagerPage.camera(slotID))
                 }
                 CameraManagementUtilityPage(
@@ -830,6 +836,7 @@ private struct ExposureWorkspaceMainContent: View {
                         }
                     }
                 )
+                .padding(.top, style.topPadding)
                 .tag(CameraPagerPage.utilityPage)
             }
             // Page style with an always-hidden index strip — the
@@ -869,7 +876,6 @@ private struct ExposureWorkspaceMainContent: View {
             }
         }
         .padding(.horizontal, style.horizontalPadding)
-        .padding(.top, style.topPadding)
         .padding(.bottom, style.bottomPadding)
         .frame(
             maxWidth: .infinity,
@@ -949,8 +955,23 @@ private struct CameraSlotCalculatorPage: View {
             arrangement: arrangement,
             resultSpacerMinLength: style.resultFlowSpacerMinLength
         ) {
-            HeaderView(
+            CameraNameRow(
                 cameraSlotTitle: pageState.cameraDisplayName,
+                activeCameraSlotID: pageState.slotID,
+                onRequestRename: pageState.isActive ? onRequestRename : nil,
+                onWriteNote: pageState.isActive ? onWriteNote : {},
+                onShowAbout: pageState.isActive ? onShowAbout : {},
+                onShowFilterManagement: pageState.isActive ? onShowFilterManagement : {},
+                onShowCameraManagement: pageState.isActive ? onShowCameraManagement : {},
+                showRequiredND: viewModel.showRequiredND,
+                onSetShowRequiredND: { viewModel.showRequiredND = $0 },
+                style: style,
+                shortenedSessionIntervals: viewModel.shortenedSessionIntervals,
+                onSetShortenedSessionIntervals: { viewModel.shortenedSessionIntervals = $0 }
+            )
+            .layoutPriority(1)
+        } filmSetup: {
+            FilmSetupView(
                 activeCameraSlotID: pageState.slotID,
                 selectorEntries: viewModel.filmSelectorEntries,
                 selectedFilmID: pageState.selectedSelectorEntryID,
@@ -968,31 +989,25 @@ private struct CameraSlotCalculatorPage: View {
                 },
                 showsResetAction: pageState.isActive && viewModel.canResetFilmModeWorkingContext,
                 onResetFilmModeContext: pageState.isActive ? viewModel.resetFilmModeWorkingContext : {},
-                onRequestRename: pageState.isActive ? onRequestRename : nil,
-                onWriteNote: pageState.isActive ? onWriteNote : {},
-                onShowAbout: pageState.isActive ? onShowAbout : {},
-                onShowFilterManagement: pageState.isActive ? onShowFilterManagement : {},
-                onShowCameraManagement: pageState.isActive ? onShowCameraManagement : {},
-                showRequiredND: viewModel.showRequiredND,
-                onSetShowRequiredND: { viewModel.showRequiredND = $0 },
-                style: style,
-                shortenedSessionIntervals: viewModel.shortenedSessionIntervals,
-                onSetShortenedSessionIntervals: { viewModel.shortenedSessionIntervals = $0 }
+                style: style
             )
-            // Header carries required visible content (camera title
-            // and film selector), so it shares the priority of the
-            // Target Shutter and result cards.
+            .setupGroupPart(joined: arrangement.dividesSetupGroup ? nil : .bottom, style: style)
+            // The film selector and Reset are required visible
+            // content, so they share the priority of the Target
+            // Shutter and result cards.
             .layoutPriority(1)
         } inputs: {
+            VStack(alignment: .leading, spacing: 0) {
+            if !arrangement.dividesSetupGroup {
+                SetupGroupDivider(style: style)
+            }
+
             // Target Shutter goal row — sits between the film/profile
             // card and the Base Shutter / ND Filter controls because
             // the target is a shooting input, not a secondary read of
             // the result. Stop-difference is computed against the
             // Adjusted Shutter (non-film) or Corrected Exposure (film);
             // see `TargetShutterPresenter`.
-            //
-            // Shares `layoutPriority(1)` with the header and result
-            // cards so workspace shortfall is distributed evenly.
             TargetShutterSectionView(
                 displayState: viewModel.targetShutterDisplayState(forPage: pageState),
                 canStartTimer: pageState.isActive && viewModel.canStartTargetShutterTimer,
@@ -1004,7 +1019,8 @@ private struct CameraSlotCalculatorPage: View {
                 style: style,
                 cancellationNoticeModel: viewModel.timerCancellationNoticeModel
             )
-            .layoutPriority(1)
+
+            SetupGroupDivider(style: style)
 
             VariableSectionView(
                 baseShutter: baseShutterBinding,
@@ -1122,6 +1138,13 @@ private struct CameraSlotCalculatorPage: View {
                 onFilterStatusInteraction: viewModel.invalidateRequiredNDGuidance,
                 style: style
             )
+            }
+            .setupGroupPart(joined: arrangement.dividesSetupGroup ? nil : .top, style: style)
+            // Below a fold this part has no visible title, so it names the
+            // group it belongs to (RESET-008).
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(arrangement.dividesSetupGroup ? Text("Shooting setup") : Text(verbatim: ""))
+            .layoutPriority(1)
         } results: {
             ResultSectionView(
                 isFilmWorkflowActive: pageState.isFilmWorkflowActive,
@@ -1151,6 +1174,7 @@ private struct CameraSlotCalculatorPage: View {
             // The `filmResultCardMinHeight` floor enforced inside
             // `ResultSectionView` keeps the 3-row film hierarchy
             // from being compressed past its inner clipShape.
+            .padding(.top, arrangement.placesResultsBelowSetup ? style.setupResultsGap : 0)
             .layoutPriority(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -1198,10 +1222,9 @@ struct FilmClassificationBadgeVisibility {
     }
 }
 
-private struct HeaderView: View {
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var badgeVisibility = FilmClassificationBadgeVisibility()
-    @State private var badgeHideTask: Task<Void, Never>?
+/// The camera name with the note and Settings actions (RESET-005). It sits
+/// above the Shooting setup group because Reset does not change any of it.
+private struct CameraNameRow: View {
     /// Active camera slot's display name. Used as the screen's main
     /// title so the workspace itself reads as "the page for this
     /// camera." Sourced from the slot identity's computed
@@ -1212,22 +1235,6 @@ private struct HeaderView: View {
     /// `.contentTransition` so a slot switch crossfades the title
     /// rather than swapping it instantly.
     let activeCameraSlotID: CameraSlotID
-    let selectorEntries: [FilmSelectorEntry]
-    let selectedFilmID: String?
-    let filmSelectionDisplayState: FilmSelectionDisplayState
-    let isActivePage: Bool
-    let classificationBadgeRevealEvent: Int
-    let onToggleSelector: () -> Void
-    /// Compact active-model summary (name + calculation) for the
-    /// single-model case; `nil` when no film is selected. PTIMER-159.
-    let activeModelSummary: FilmModeActiveModelSummary?
-    /// Present only when the selected film exposes more than one model;
-    /// drives the inline segmented model selector.
-    let modelSelection: FilmModeDetailsModelSelectionState?
-    /// Switches the active model inline (main-screen segmented control).
-    let onSelectModel: (String) -> Void
-    let showsResetAction: Bool
-    let onResetFilmModeContext: () -> Void
     /// Tap handler that opens the rename sheet. Non-nil only on the
     /// active page — inactive pages render the title as plain text
     /// so the photographer cannot rename a slot they are not on.
@@ -1243,14 +1250,15 @@ private struct HeaderView: View {
     var shortenedSessionIntervals = false
     var onSetShortenedSessionIntervals: (Bool) -> Void = { _ in }
 
-    /// Gates the destructive reset behind an explicit confirmation so a
-    /// single accidental tap (Reset sits next to About) cannot wipe the
-    /// slot's shooting setup. PTIMER-208.
-    @State private var showsResetConfirmation = false
-
     var body: some View {
-        VStack(alignment: .leading, spacing: style.headerContentSpacing) {
-            HStack(spacing: 8) {
+        HStack(spacing: 8) {
+            ZStack(alignment: .leading) {
+                // Keeps the row's height when a long name shrinks, so
+                // nothing below it moves.
+                Text(verbatim: " ")
+                    .font(style.headerTitleFont)
+                    .hidden()
+
                 slotTitleView
                     .font(style.headerTitleFont)
                     .lineLimit(1)
@@ -1259,128 +1267,65 @@ private struct HeaderView: View {
                     .animation(.easeInOut(duration: 0.18), value: activeCameraSlotID)
                     .accessibilityIdentifier("camera-slot-title")
                     .frame(maxWidth: .infinity, alignment: .leading)
+            }
 
-                HStack(spacing: 0) {
-                    // PTIMER-172: Reset sits on the title row so the Film card
-                    // reserves no strip for it. While hidden it stays in the
-                    // tree, which keeps its confirmation anchored, but gives its
-                    // width to the camera name. It leads the group, so the note
-                    // and Settings buttons never move (RESET-005).
-                    Button("Reset") {
-                        showsResetConfirmation = true
-                    }
-                    .font(.footnote.weight(.semibold))
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .tint(.secondary)
-                    .fixedSize()
-                    .frame(width: showsResetAction ? nil : 0)
-                    .padding(.trailing, showsResetAction ? Self.resetSpacing : 0)
-                    .opacity(showsResetAction ? 1 : 0)
-                    .allowsHitTesting(showsResetAction)
-                    .accessibilityHidden(!showsResetAction)
-                    .accessibilityHint("Clears the restored Film mode setup")
-                    .accessibilityIdentifier("film-mode-reset-button")
-                    .confirmationDialog(
-                        "Reset shooting setup?",
-                        isPresented: $showsResetConfirmation,
-                        titleVisibility: .visible
-                    ) {
-                        Button("Reset settings", role: .destructive) {
-                            onResetFilmModeContext()
-                        }
-                        Button("Cancel", role: .cancel) {}
-                    }
+            HStack(spacing: 0) {
+                Button(action: onWriteNote) { headerGlyph("note.text") }
+                .tint(Color.secondary)
+                .padding(.vertical, -Self.controlOverhang)
+                .accessibilityLabel(Text("Write session note"))
+                .accessibilityIdentifier("shooting-note-button")
 
-                    Button(action: onWriteNote) { headerGlyph("note.text") }
-                    .tint(Color.secondary)
-                    .padding(.vertical, -Self.controlOverhang)
-                    .accessibilityLabel(Text("Write session note"))
-                    .accessibilityIdentifier("shooting-note-button")
-
-                    // Global Settings (FILTER-FLOW-006): inventory management
-                    // and About. Camera-specific Shooting Filters stays on the
-                    // wheel header, Plus, and the summary.
-                    Menu {
-                        Section {
-                            Button(
-                                "Show required ND",
-                                systemImage: showRequiredND ? "checkmark.square" : "square",
-                                action: toggleRequiredND
-                            )
-                            .menuActionDismissBehavior(.disabled)
-                            .accessibilityHint("Show total attenuation needed while adjusting Base.")
-                            .accessibilityIdentifier("settings-required-nd")
-                        } header: {
-                            Text("Show total attenuation needed while adjusting Base.")
-                        }
-                        Button("Cameras", systemImage: "camera", action: onShowCameraManagement)
-                            .accessibilityIdentifier("settings-camera-management")
-                        Button("Filter management", systemImage: "camera.filters", action: onShowFilterManagement)
-                            .accessibilityIdentifier("settings-filter-management")
-                        Button("About", systemImage: "info.circle", action: onShowAbout)
-                            .accessibilityHint("Opens app version, legal, support, and film data information")
-                            .accessibilityIdentifier("about-ptimer-button")
-                        #if DEBUG
-                        Menu("Debug tools", systemImage: "ladybug") {
-                            Button(
-                                "Shorten session intervals",
-                                systemImage: shortenedSessionIntervals ? "checkmark.square" : "square"
-                            ) { onSetShortenedSessionIntervals(!shortenedSessionIntervals) }
-                            .menuActionDismissBehavior(.disabled)
-                            .accessibilityValue(shortenedSessionIntervals ? Text("On") : Text("Off"))
-                            .accessibilityIdentifier("debug-shorten-session-intervals")
-                        }
-                        #endif
-                    } label: {
-                        headerGlyph("gearshape")
+                // Global Settings (FILTER-FLOW-006): inventory management
+                // and About. Camera-specific Shooting Filters stays on the
+                // wheel header, Plus, and the summary.
+                Menu {
+                    Section {
+                        Button(
+                            "Show required ND",
+                            systemImage: showRequiredND ? "checkmark.square" : "square",
+                            action: toggleRequiredND
+                        )
+                        .menuActionDismissBehavior(.disabled)
+                        .accessibilityHint("Show total attenuation needed while adjusting Base.")
+                        .accessibilityIdentifier("settings-required-nd")
+                    } header: {
+                        Text("Show total attenuation needed while adjusting Base.")
                     }
-                    .padding(.vertical, -Self.controlOverhang)
-                    .tint(Color.secondary)
-                    .accessibilityLabel(Text("Settings"))
-                    .accessibilityValue(Text("Show required ND: \(requiredNDStateText(showRequiredND))"))
-                    .accessibilityIdentifier("settings-button")
+                    Button("Cameras", systemImage: "camera", action: onShowCameraManagement)
+                        .accessibilityIdentifier("settings-camera-management")
+                    Button("Filter management", systemImage: "camera.filters", action: onShowFilterManagement)
+                        .accessibilityIdentifier("settings-filter-management")
+                    Button("About", systemImage: "info.circle", action: onShowAbout)
+                        .accessibilityHint("Opens app version, legal, support, and film data information")
+                        .accessibilityIdentifier("about-ptimer-button")
+                    #if DEBUG
+                    Menu("Debug tools", systemImage: "ladybug") {
+                        Button(
+                            "Shorten session intervals",
+                            systemImage: shortenedSessionIntervals ? "checkmark.square" : "square"
+                        ) { onSetShortenedSessionIntervals(!shortenedSessionIntervals) }
+                        .menuActionDismissBehavior(.disabled)
+                        .accessibilityValue(shortenedSessionIntervals ? Text("On") : Text("Off"))
+                        .accessibilityIdentifier("debug-shorten-session-intervals")
+                    }
+                    #endif
+                } label: {
+                    headerGlyph("gearshape")
                 }
-                // Lines the last glyph up with the Film field's edge.
-                .padding(.trailing, -Self.glyphInset)
+                .padding(.vertical, -Self.controlOverhang)
+                .tint(Color.secondary)
+                .accessibilityLabel(Text("Settings"))
+                .accessibilityValue(Text("Show required ND: \(requiredNDStateText(showRequiredND))"))
+                .accessibilityIdentifier("settings-button")
             }
-
-            FilmSelectionRow(
-                selectorEntries: selectorEntries,
-                selectedFilmID: selectedFilmID,
-                displayState: filmSelectionDisplayState,
-                showsClassificationBadge: badgeVisibility.isVisible,
-                onToggleSelector: onToggleSelector,
-                style: style
-            )
-
-            if let modelSelection {
-                // Compact inline segmented selector for quick switching
-                // while the main calculation values stay visible.
-                ReciprocityModelSegmentedSelector(
-                    selection: modelSelection,
-                    onSelect: onSelectModel
-                )
-            } else if let activeModelSummary {
-                // Single-model film: one compact line, no selector.
-                ReciprocityModelCompactLabel(summary: activeModelSummary)
-            }
+            // Lines the last glyph up with the group's content.
+            .padding(.trailing, -Self.glyphInset)
         }
-        .onAppear { revealClassificationBadge() }
-        .onChange(of: selectedFilmID) { _, _ in revealClassificationBadge() }
-        .onChange(of: isActivePage) { _, _ in revealClassificationBadge() }
-        .onChange(of: classificationBadgeRevealEvent) { _, _ in revealClassificationBadge() }
-        .onChange(of: activeCameraSlotID) { _, _ in revealClassificationBadge() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { revealClassificationBadge() }
-        }
-        .onDisappear { badgeHideTask?.cancel() }
-        .sectionCardStyle(style: style)
+        .padding(.horizontal, style.sectionCardPadding)
+        .padding(.bottom, style.nameRowGap)
     }
 
-    /// With the glyph inset, makes the gap after Reset look the same as the
-    /// gap between the glyphs.
-    private static let resetSpacing: CGFloat = 6
     /// Side room around a header glyph inside its target. The targets touch
     /// but do not overlap.
     private static let glyphInset: CGFloat = 4
@@ -1414,34 +1359,6 @@ private struct HeaderView: View {
         )
     }
 
-    private func revealClassificationBadge() {
-        badgeHideTask?.cancel()
-        let hasClassification = selectedFilmID != nil
-            && filmSelectionDisplayState.colorBadgeText != nil
-            && filmSelectionDisplayState.polarityBadgeText != nil
-        var generation = 0
-        withAnimation(.easeIn(duration: 0.15)) {
-            generation = badgeVisibility.reveal(
-                isActiveFilm: isActivePage && hasClassification
-            )
-        }
-        guard badgeVisibility.isVisible else {
-            return
-        }
-        badgeHideTask = Task { @MainActor in
-            let clock = ContinuousClock()
-            let revealedAt = clock.now
-            try? await Task.sleep(for: FilmClassificationBadgeVisibility.visibleDuration)
-            guard !Task.isCancelled,
-                  FilmClassificationBadgeVisibility.shouldBeginFade(
-                    after: revealedAt.duration(to: clock.now)
-                  ) else { return }
-            withAnimation(.easeOut(duration: 0.3)) {
-                badgeVisibility.hide(ifGeneration: generation)
-            }
-        }
-    }
-
     @ViewBuilder
     private var slotTitleView: some View {
         // Inactive pages render the title as plain text — the page
@@ -1472,6 +1389,143 @@ private struct HeaderView: View {
     }
 }
 
+/// The Shooting setup group's title row with Reset, the film selection and
+/// its model (RESET-005/006).
+private struct FilmSetupView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var badgeVisibility = FilmClassificationBadgeVisibility()
+    @State private var badgeHideTask: Task<Void, Never>?
+    let activeCameraSlotID: CameraSlotID
+    let selectorEntries: [FilmSelectorEntry]
+    let selectedFilmID: String?
+    let filmSelectionDisplayState: FilmSelectionDisplayState
+    let isActivePage: Bool
+    let classificationBadgeRevealEvent: Int
+    let onToggleSelector: () -> Void
+    /// Compact active-model summary (name + calculation) for the
+    /// single-model case; `nil` when no film is selected. PTIMER-159.
+    let activeModelSummary: FilmModeActiveModelSummary?
+    /// Present only when the selected film exposes more than one model;
+    /// drives the inline segmented model selector.
+    let modelSelection: FilmModeDetailsModelSelectionState?
+    /// Switches the active model inline (main-screen segmented control).
+    let onSelectModel: (String) -> Void
+    let showsResetAction: Bool
+    let onResetFilmModeContext: () -> Void
+    let style: ExposureWorkspaceMainLayoutStyle
+
+    /// Gates the destructive reset behind an explicit confirmation so a
+    /// single accidental tap cannot wipe the slot's shooting setup.
+    /// PTIMER-208.
+    @State private var showsResetConfirmation = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: style.headerContentSpacing) {
+            HStack(spacing: 8) {
+                Text("Shooting setup")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("shooting-setup-title")
+
+                Spacer(minLength: 0)
+
+                // While Reset is hidden its space stays, so showing it moves
+                // nothing (RESET-005) and its confirmation stays anchored.
+                ZStack {
+                    resetButton.hidden()
+                    if showsResetAction {
+                        resetButton
+                    }
+                }
+                .confirmationDialog(
+                    "Reset shooting setup?",
+                    isPresented: $showsResetConfirmation,
+                    titleVisibility: .visible
+                ) {
+                    Button("Reset settings", role: .destructive) {
+                        onResetFilmModeContext()
+                    }
+                    Button("Cancel", role: .cancel) {}
+                }
+            }
+            .frame(minHeight: style.setupTitleRowHeight)
+
+            FilmSelectionRow(
+                selectorEntries: selectorEntries,
+                selectedFilmID: selectedFilmID,
+                displayState: filmSelectionDisplayState,
+                showsClassificationBadge: badgeVisibility.isVisible,
+                onToggleSelector: onToggleSelector,
+                style: style
+            )
+
+            if let modelSelection {
+                // Compact inline segmented selector for quick switching
+                // while the main calculation values stay visible.
+                ReciprocityModelSegmentedSelector(
+                    selection: modelSelection,
+                    onSelect: onSelectModel
+                )
+            } else if let activeModelSummary {
+                // Single-model film: one compact line, no selector.
+                ReciprocityModelCompactLabel(summary: activeModelSummary)
+            }
+        }
+        .onAppear { revealClassificationBadge() }
+        .onChange(of: selectedFilmID) { _, _ in revealClassificationBadge() }
+        .onChange(of: isActivePage) { _, _ in revealClassificationBadge() }
+        .onChange(of: classificationBadgeRevealEvent) { _, _ in revealClassificationBadge() }
+        .onChange(of: activeCameraSlotID) { _, _ in revealClassificationBadge() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { revealClassificationBadge() }
+        }
+        .onDisappear { badgeHideTask?.cancel() }
+    }
+
+    private var resetButton: some View {
+        Button("Reset") {
+            showsResetConfirmation = true
+        }
+        .font(.footnote.weight(.semibold))
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .tint(.secondary)
+        .fixedSize()
+        .accessibilityHint("Clears the restored Film mode setup")
+        .accessibilityIdentifier("film-mode-reset-button")
+    }
+
+    private func revealClassificationBadge() {
+        badgeHideTask?.cancel()
+        let hasClassification = selectedFilmID != nil
+            && filmSelectionDisplayState.colorBadgeText != nil
+            && filmSelectionDisplayState.polarityBadgeText != nil
+        var generation = 0
+        withAnimation(.easeIn(duration: 0.15)) {
+            generation = badgeVisibility.reveal(
+                isActiveFilm: isActivePage && hasClassification
+            )
+        }
+        guard badgeVisibility.isVisible else {
+            return
+        }
+        badgeHideTask = Task { @MainActor in
+            let clock = ContinuousClock()
+            let revealedAt = clock.now
+            try? await Task.sleep(for: FilmClassificationBadgeVisibility.visibleDuration)
+            guard !Task.isCancelled,
+                  FilmClassificationBadgeVisibility.shouldBeginFade(
+                    after: revealedAt.duration(to: clock.now)
+                  ) else { return }
+            withAnimation(.easeOut(duration: 0.3)) {
+                badgeVisibility.hide(ifGeneration: generation)
+            }
+        }
+    }
+}
+
 private struct FilmSelectionRow: View {
     let selectorEntries: [FilmSelectorEntry]
     let selectedFilmID: String?
@@ -1481,57 +1535,53 @@ private struct FilmSelectionRow: View {
     let style: ExposureWorkspaceMainLayoutStyle
 
     var body: some View {
-        VStack(alignment: .leading, spacing: style.pickerLabelSpacing) {
-            Text("Film")
-                .font(.subheadline.weight(.semibold))
+        Button(action: onToggleSelector) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(displayState.primaryText)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .accessibilityIdentifier("film-row-selection")
 
-            Button(action: onToggleSelector) {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(displayState.primaryText)
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.primary)
+                    if let secondaryText = displayState.secondaryText {
+                        Text(secondaryText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
-                            .truncationMode(.tail)
-                            .accessibilityIdentifier("film-row-selection")
-
-                        if let secondaryText = displayState.secondaryText {
-                            Text(secondaryText)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .accessibilityIdentifier("film-row-profile-qualifier")
-                        }
+                            .accessibilityIdentifier("film-row-profile-qualifier")
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    ZStack(alignment: .trailing) {
-                        if let colorBadge = displayState.colorBadgeText,
-                           let polarityBadge = displayState.polarityBadgeText {
-                            HStack(spacing: 4) {
-                                classificationBadge(colorBadge)
-                                classificationBadge(polarityBadge)
-                            }
-                            .opacity(showsClassificationBadge ? 1 : 0)
-                        }
-                    }
-                    .frame(width: 140, height: 28, alignment: .trailing)
-                    .accessibilityHidden(true)
-
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
                 }
-                .padding(style.sectionCardPadding)
-                .background(Color(.secondarySystemBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                ZStack(alignment: .trailing) {
+                    if let colorBadge = displayState.colorBadgeText,
+                       let polarityBadge = displayState.polarityBadgeText {
+                        HStack(spacing: 4) {
+                            classificationBadge(colorBadge)
+                            classificationBadge(polarityBadge)
+                        }
+                        .opacity(showsClassificationBadge ? 1 : 0)
+                    }
+                }
+                .frame(width: 140, height: 28, alignment: .trailing)
+                .accessibilityHidden(true)
+
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Film row")
-            .accessibilityValue(selectedFilmAccessibilityValue)
-            .accessibilityHint("Opens preset film selection")
-            .accessibilityIdentifier("film-row-button")
+            .padding(.horizontal, style.sectionCardPadding)
+            .padding(.vertical, style.filmSelectorVerticalPadding)
+            .background(Color(.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Film row")
+        .accessibilityValue(selectedFilmAccessibilityValue)
+        .accessibilityHint("Opens preset film selection")
+        .accessibilityIdentifier("film-row-button")
     }
 
     private var selectedFilmAccessibilityValue: String {
@@ -1655,13 +1705,12 @@ struct DurationDisplayBlock: View {
 }
 
 extension View {
-    /// Internal so cross-file result-section views (e.g.,
-    /// `TargetShutterSectionView`) can render with the same card
-    /// chrome as the in-file result rows.
+    /// The exposure results' card. Internal because `ResultSectionView`
+    /// lives in another file.
     func sectionCardStyle(style: ExposureWorkspaceMainLayoutStyle = .regular) -> some View {
         self
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(style.sectionCardPadding)
+            .padding(style.resultCardPadding)
             .background(Color(.systemBackground))
             .clipShape(RoundedRectangle(cornerRadius: style.sectionCornerRadius, style: .continuous))
             .overlay(

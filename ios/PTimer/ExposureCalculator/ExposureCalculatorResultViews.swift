@@ -66,13 +66,14 @@ struct ResultSectionView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(style.resultBlockPadding)
+            .padding(.horizontal, style.resultBlockPadding)
+            .padding(.vertical, style.resultBlockVerticalPadding)
             .frame(
                 maxWidth: .infinity,
                 minHeight: isFilmWorkflowActive ? style.filmResultCardMinHeight : nil,
                 alignment: .topLeading
             )
-            .background(Color(.secondarySystemBackground))
+            .background(style.showsResultBlockFill ? Color(.secondarySystemBackground) : .clear)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .sectionCardStyle(style: style)

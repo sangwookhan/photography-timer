@@ -18,7 +18,7 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
     private let shortPhoneBudget = ExposureWorkspaceLayoutMetrics.availableMainContentHeight(workspaceArea: 844 - 59 - 34)
 
     func testTierSelectionAndThresholdsUseTheProductionBudget() {
-        for density in [ExposureWorkspaceLayoutDensity.regular, .compact, .dense] {
+        for density in [ExposureWorkspaceLayoutDensity.regular, .compact, .dense, .limitedHeight] {
             XCTAssertEqual(
                 ExposureWorkspaceLayoutMetrics.estimatedMainContentHeight(for: density),
                 ExposureWorkspaceMainLayoutStyle(density: density).worstCaseContentBudget.total,
@@ -28,6 +28,8 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
         let regular = ExposureWorkspaceMainLayoutStyle.regular.worstCaseContentBudget.total
         let compact = ExposureWorkspaceMainLayoutStyle.compact.worstCaseContentBudget.total
         let dense = ExposureWorkspaceMainLayoutStyle.dense.worstCaseContentBudget.total
+        let limited = ExposureWorkspaceMainLayoutStyle.limitedHeight.worstCaseContentBudget.total
+        XCTAssertLessThan(limited, dense)
         XCTAssertLessThan(dense, compact)
         XCTAssertLessThan(compact, regular)
 
@@ -37,7 +39,8 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
         XCTAssertEqual(ExposureWorkspaceLayoutMetrics.style(forAvailableHeight: compact), .compact)
         XCTAssertEqual(ExposureWorkspaceLayoutMetrics.style(forAvailableHeight: compact - 1), .dense)
         XCTAssertEqual(ExposureWorkspaceLayoutMetrics.style(forAvailableHeight: dense), .dense)
-        XCTAssertEqual(ExposureWorkspaceLayoutMetrics.style(forAvailableHeight: dense - 1), .dense, "Dense is the floor tier.")
+        XCTAssertEqual(ExposureWorkspaceLayoutMetrics.style(forAvailableHeight: dense - 1), .limitedHeight)
+        XCTAssertEqual(ExposureWorkspaceLayoutMetrics.style(forAvailableHeight: limited - 1), .limitedHeight, "Limited height is the floor tier.")
     }
 
     /// The 611 pt workspace of a shorter 844 pt body uses Dense, and
@@ -64,21 +67,54 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
         XCTAssertEqual(ExposureWorkspaceLayoutMetrics.style(forAvailableHeight: iPhone17ProBudget), .compact)
         XCTAssertEqual(ExposureWorkspaceLayoutMetrics.style(forAvailableHeight: iPhone17ProBudget).wheelRowValuePointSize(forNDWheelCount: 1), 26)
 
+        XCTAssertEqual(ExposureWorkspaceLayoutMetrics.style(forAvailableHeight: iPhone17Budget).pickerHeight, 108)
+
         let proMaxBudget = ExposureWorkspaceLayoutMetrics.availableMainContentHeight(workspaceArea: 956 - 62 - 34)
         XCTAssertEqual(proMaxBudget, 720)
         XCTAssertLessThanOrEqual(compact, proMaxBudget)
         XCTAssertEqual(ExposureWorkspaceLayoutMetrics.style(forAvailableHeight: proMaxBudget), .compact)
     }
 
-    /// The derived budgets with the Total's numerals at the ND numeral
-    /// size: about 795 / 637.6 / 579.3 points for Regular / Compact /
-    /// Dense (previously 793 / 636 / 582 with a caption-sized Total).
-    /// The region grows to the numerals' cap height and the gap above
-    /// it shrinks from the body spacing to 2 pt.
+    /// SHELL-057/058/063: on the 375 x 667 pt iPhone SE the complete worst
+    /// case fits the 507 pt workspace with 84 pt wheels, with no scrolling.
+    func testSmallestSupportedPhoneFitsWorstCaseWithoutScrolling() {
+        let workspace = ExposureWorkspaceLayoutMetrics.availableMainContentHeight(workspaceArea: 667 - 20)
+        XCTAssertEqual(workspace, 507)
+        let layout = ExposureWorkspaceLayoutMetrics.layout(forAvailableWidth: 375, height: workspace)
+        XCTAssertEqual(layout, ExposureWorkspaceLayout(style: .limitedHeight, arrangement: .singleColumn))
+        XCTAssertLessThanOrEqual(layout.style.worstCaseContentBudget.total, workspace)
+        XCTAssertEqual(layout.style.pickerHeight, 84)
+    }
+
+    /// SHELL-063: only a window too short for Dense gets shorter wheels,
+    /// and they stay within the approved 76 to 84 points.
+    func testLimitedHeightWheelStaysWithinApprovedRange() {
+        let limited = ExposureWorkspaceMainLayoutStyle.limitedHeight
+        XCTAssertTrue((76...84).contains(limited.pickerHeight))
+        XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.regular.pickerHeight, 164)
+        XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.compact.pickerHeight, 108)
+        XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.dense.pickerHeight, 92)
+        let dense = ExposureWorkspaceMainLayoutStyle.dense.worstCaseContentBudget.total
+        XCTAssertEqual(ExposureWorkspaceLayoutMetrics.style(forAvailableHeight: dense), .dense, "A window Dense fits keeps its wheels.")
+        XCTAssertEqual(ExposureWorkspaceLayoutMetrics.style(forAvailableHeight: 588), .dense, "iPhone 13 mini")
+        for count in 1...4 {
+            XCTAssertEqual(
+                limited.wheelRowValuePointSize(forNDWheelCount: count),
+                ExposureWorkspaceMainLayoutStyle.dense.wheelRowValuePointSize(forNDWheelCount: count)
+            )
+        }
+    }
+
+    /// The derived budgets with the Shooting setup group: about 793 /
+    /// 636 / 587 / 501 points for Regular / Compact / Dense / limited
+    /// height. Merging three cards saves their padding and pays for the
+    /// group's title row; the results block counts its timer buttons and
+    /// the Reciprocity row at the height they render.
     func testDerivedBudgetsMatchTheApprovedReferenceValues() {
-        XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.regular.worstCaseContentBudget.total, 795, accuracy: 1.5)
-        XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.compact.worstCaseContentBudget.total, 637.6, accuracy: 0.5)
-        XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.dense.worstCaseContentBudget.total, 579.3, accuracy: 1.5)
+        XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.regular.worstCaseContentBudget.total, 793.1, accuracy: 0.5)
+        XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.compact.worstCaseContentBudget.total, 636.2, accuracy: 0.5)
+        XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.dense.worstCaseContentBudget.total, 586.9, accuracy: 0.5)
+        XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.limitedHeight.worstCaseContentBudget.total, 500.9, accuracy: 0.5)
     }
 
     /// The status region is counted once, as exactly one visual row —
@@ -86,7 +122,7 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
     /// numeral cap height plus the caption descent — with no stale
     /// second-line capacity anywhere in the budget (FILTER-STACK-008).
     func testStatusRegionIsCountedOnceAsOneRow() {
-        for style in [ExposureWorkspaceMainLayoutStyle.regular, .compact, .dense] {
+        for style in [ExposureWorkspaceMainLayoutStyle.regular, .compact, .dense, .limitedHeight] {
             let budget = style.worstCaseContentBudget
             let oneRow = UIFont.preferredFont(
                 forTextStyle: style.filterStatusRegionTextStyle,
@@ -101,10 +137,10 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
             )
             XCTAssertLessThan(style.filterStatusRegionHeight, 2 * oneRow, "\(style): no room for a second line.")
             XCTAssertEqual(
-                budget.variableCard,
-                budget.pickerHeader + budget.pickerLabelSpacing + budget.wheelLabelRow + budget.picker + budget.wheelBodySpacing + budget.statusRegion + 2 * budget.cardPadding,
+                budget.wheelControls,
+                budget.pickerHeader + budget.pickerLabelSpacing + budget.wheelLabelRow + budget.picker + budget.wheelBodySpacing + budget.statusRegion,
                 accuracy: 0.001,
-                "\(style): the region appears exactly once in the variable card."
+                "\(style): the region appears exactly once in the wheel controls."
             )
         }
     }
@@ -114,7 +150,7 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
     /// size of the same layout, and the fixed region reserves their cap
     /// height, so no layout clips them or resizes the row.
     func testTotalNumeralsMatchTheNDNumeralsAndFitTheRegion() {
-        for style in [ExposureWorkspaceMainLayoutStyle.regular, .compact, .dense] {
+        for style in [ExposureWorkspaceMainLayoutStyle.regular, .compact, .dense, .limitedHeight] {
             for count in 1...4 {
                 let totalSize = style.filterStatusTotalValuePointSize(forOccupiedSpaceCount: count)
                 XCTAssertGreaterThanOrEqual(totalSize, style.wheelRowValuePointSize(forNDWheelCount: count), "\(style), \(count) spaces")
@@ -136,23 +172,27 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
         wider.statusRegion += 6
         XCTAssertEqual(wider.total, base.total + 6, accuracy: 0.001)
         var padded = base
-        padded.cardPadding += 1
-        XCTAssertEqual(padded.total, base.total + 8, accuracy: 0.001, "Card padding counts twice on each of four cards.")
+        padded.groupPadding += 1
+        padded.resultCardPadding += 1
+        XCTAssertEqual(padded.total, base.total + 4, accuracy: 0.001, "Padding counts twice on the group and on the results card.")
+        var divided = base
+        divided.groupDivider += 1
+        XCTAssertEqual(divided.total, base.total + 2, accuracy: 0.001, "Two dividers separate the film, Target Shutter and wheel rows.")
         var spaced = base
         spaced.headerContentSpacing += 2
-        XCTAssertEqual(spaced.total, base.total + 4, accuracy: 0.001, "Header spacing separates the film row and the model row.")
+        XCTAssertEqual(spaced.total, base.total + 4, accuracy: 0.001, "The spacing is above the film row and above the model row.")
     }
 
     /// Records the derived totals in the test log so a style change
     /// leaves a visible trace of the new requirements.
     func testDerivedTotalsAreReported() {
-        for style in [ExposureWorkspaceMainLayoutStyle.regular, .compact, .dense] {
+        for style in [ExposureWorkspaceMainLayoutStyle.regular, .compact, .dense, .limitedHeight] {
             let budget = style.worstCaseContentBudget
             XCTContext.runActivity(named: "\(style) budget") { activity in
                 let attachment = XCTAttachment(string: """
-                    total=\(budget.total) header=\(budget.headerCard) target=\(budget.targetCard) \
-                    variable=\(budget.variableCard) result=\(budget.resultCard) \
-                    titleRow=\(budget.headerTitleRow) filmLabel=\(budget.filmLabelRow) filmButton=\(budget.filmSelectorButton) \
+                    total=\(budget.total) header=\(budget.header) group=\(budget.setupGroup) \
+                    wheels=\(budget.wheelControls) result=\(budget.resultCard) \
+                    nameRow=\(budget.nameRow) groupTitle=\(budget.groupTitleRow) filmButton=\(budget.filmSelectorButton) \
                     modelRow=\(budget.modelRow) targetRow=\(budget.targetRow) spacer=\(budget.resultSpacer) \
                     padding=\(budget.topPadding + budget.bottomPadding)
                     """)
@@ -192,23 +232,23 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
         )
     }
 
-    func testNarrowWindowThatFitsNothingStaysDenseSingleColumn() {
+    func testNarrowWindowTooShortForDenseUsesLimitedHeightSingleColumn() {
         let height = ExposureWorkspaceMainLayoutStyle.dense.worstCaseContentBudget.total - 1
         let width = sideBySideWidth(.dense) - 1
         XCTAssertEqual(
             Metrics.layout(forAvailableWidth: width, height: height),
-            ExposureWorkspaceLayout(style: .dense, arrangement: .singleColumn)
+            ExposureWorkspaceLayout(style: .limitedHeight, arrangement: .singleColumn)
         )
     }
 
     func testSideBySideBudgetTakesTheTallerColumn() {
         var budget = ExposureWorkspaceMainLayoutStyle.regular.worstCaseContentBudget
-        let inputs = budget.targetCard + budget.variableCard
-        // A result card taller than the inputs column sets the requirement.
-        budget.filmResultBlock = inputs + 50
+        let group = budget.setupGroup
+        // A result card taller than the group sets the requirement.
+        budget.filmResultBlock = group + 50
         XCTAssertEqual(
             budget.sideBySideTotal,
-            budget.topPadding + budget.headerCard + max(inputs, budget.resultCard) + budget.resultSpacer + budget.bottomPadding,
+            budget.topPadding + budget.header + max(group, budget.resultCard) + budget.resultSpacer + budget.bottomPadding,
             accuracy: 0.001
         )
     }
@@ -233,13 +273,36 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
     func testTabletopPutsTheInputsBelowAHorizontalFold() {
         let budget = ExposureWorkspaceMainLayoutStyle.regular.worstCaseContentBudget
         let style = ExposureWorkspaceMainLayoutStyle.regular
-        let foldTop = style.topPadding + budget.headerCard + budget.resultCard
+        let foldTop = style.topPadding + budget.header + budget.filmSetupPart + budget.resultsGap + budget.resultCard
         let fold = CGRect(x: 0, y: foldTop, width: 700, height: 80)
-        let height = foldTop + 80 + budget.targetCard + budget.variableCard + style.bottomPadding
+        let height = foldTop + 80 + budget.inputsPart + style.bottomPadding
         XCTAssertEqual(
             Metrics.foldLayout(width: 700, height: height, fold: fold),
             ExposureWorkspaceLayout(style: .regular, arrangement: .tabletop(lowerStart: foldTop + 80 - style.topPadding))
         )
+    }
+
+    /// Above the fold the page may be short of height while the inputs below
+    /// it are not: only the upper part takes the limited-height tier.
+    func testTabletopNeverShortensTheWheelsForTheUpperPart() {
+        let dense = ExposureWorkspaceMainLayoutStyle.dense
+        for foldTop in stride(from: CGFloat(300), through: 700, by: 1) {
+            let fold = CGRect(x: 0, y: foldTop, width: 669, height: 80)
+            guard let layout = Metrics.foldLayout(width: 669, height: foldTop + 80 + 262, fold: fold) else { continue }
+            XCTAssertGreaterThanOrEqual(layout.inputsStyle.pickerHeight, dense.pickerHeight, "fold at \(foldTop)")
+        }
+        let duo = Metrics.foldLayout(width: 669, height: 695, fold: CGRect(x: 0, y: 353.5, width: 669, height: 80))
+        XCTAssertEqual(duo, ExposureWorkspaceLayout(style: .limitedHeight, inputsStyle: .dense, arrangement: .tabletop(lowerStart: 429.5)))
+    }
+
+    /// A results side too narrow for Dense does not get shorter wheels.
+    func testBookDoesNotShortenTheWheelsForANarrowSide() {
+        let dense = ExposureWorkspaceMainLayoutStyle.dense
+        let limited = ExposureWorkspaceMainLayoutStyle.limitedHeight
+        XCTAssertLessThan(limited.minimumResultColumnWidth, dense.minimumResultColumnWidth)
+        let fold = CGRect(x: 435.5, y: 0, width: 80, height: 700)
+        let width = fold.maxX + dense.horizontalPadding + dense.minimumResultColumnWidth - 1
+        XCTAssertNil(Metrics.foldLayout(width: width, height: 700, fold: fold))
     }
 
     func testNoTabletopWhenTheInputsDoNotFitBelowTheFold() {
@@ -256,9 +319,9 @@ final class BottomSheetWorkspaceLayoutMetricsTests: XCTestCase {
     /// (label, widest primary at its smallest scale, seconds, start button,
     /// paddings), independent of the input column's 343pt.
     func testResultColumnMinimumIsDerivedFromTheResultRow() {
-        for style in [ExposureWorkspaceMainLayoutStyle.regular, .compact, .dense] {
+        for style in [ExposureWorkspaceMainLayoutStyle.regular, .compact, .dense, .limitedHeight] {
             let minimum = style.minimumResultColumnWidth
-            let fixed = 2 * style.sectionCardPadding + 2 * style.resultBlockPadding
+            let fixed = 2 * style.resultCardPadding + 2 * style.resultBlockPadding
                 + style.resultLabelColumnWidth + style.resultSecondsColumnWidth + style.timerActionSize + 24
             XCTAssertGreaterThan(minimum, fixed, "\(style): the primary needs room beyond the fixed columns.")
         }

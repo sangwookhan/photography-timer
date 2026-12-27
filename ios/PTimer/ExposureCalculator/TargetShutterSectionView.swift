@@ -4,7 +4,7 @@
 import SwiftUI
 import PTimerKit
 
-/// Result-area card that surfaces the optional Target Shutter feature.
+/// Shooting setup row that surfaces the optional Target Shutter feature.
 /// Renders a compact single row in both states:
 ///   inactive: `Target Shutter ─── Off ─ ›`
 ///   active:   `Target Shutter ─── {value} {arrow + stop diff} [play]`
@@ -28,12 +28,12 @@ struct TargetShutterSectionView: View {
     let onStartTargetTimer: () -> Void
     let style: ExposureWorkspaceMainLayoutStyle
 
-    var cancellationNoticeModel: TimerCancellationNoticeModel?
-
     @State private var inputSheetVisible = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        // A long target beside a long stop difference has no room to grow
+        // on a phone.
+        TextGrowingWhileWhole {
             TargetShutterCard(
                 displayState: displayState,
                 canStartTimer: canStartTimer,
@@ -46,11 +46,10 @@ struct TargetShutterSectionView: View {
                     )
                 )
             )
-            if canStartTimer, let cancellationNoticeModel {
-                TimerStartWarningView(model: cancellationNoticeModel)
-            }
         }
-        .sectionCardStyle(style: style)
+        // The same height with and without a target, whose timer button is
+        // the tallest item.
+        .frame(minHeight: style.timerActionSize - 8)
         .accessibilityIdentifier("target-shutter-section")
         .sheet(isPresented: $inputSheetVisible) {
             // Sheet dismissal by drag-down / tap-outside resolves

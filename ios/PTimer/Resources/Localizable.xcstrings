@@ -2431,16 +2431,6 @@
         }
       }
     },
-    "Film" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "필름"
-          }
-        }
-      }
-    },
     "Film Data" : {
       "localizations" : {
         "ko" : {
@@ -4702,6 +4692,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "촬영 필터"
+          }
+        }
+      }
+    },
+    "Shooting setup" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "촬영 설정"
           }
         }
       }

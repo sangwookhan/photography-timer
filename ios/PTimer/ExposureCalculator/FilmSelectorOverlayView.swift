@@ -175,7 +175,7 @@ struct FilmSelectorOverlay: View {
             return 440
         case .compact:
             return 404
-        case .dense:
+        case .dense, .limitedHeight:
             return 372
         }
     }
@@ -186,7 +186,7 @@ struct FilmSelectorOverlay: View {
             return 52
         case .compact:
             return 48
-        case .dense:
+        case .dense, .limitedHeight:
             return 44
         }
     }
@@ -197,7 +197,7 @@ struct FilmSelectorOverlay: View {
             return 520
         case .compact:
             return 460
-        case .dense:
+        case .dense, .limitedHeight:
             return 420
         }
     }

@@ -17,12 +17,40 @@ import PTimerKit
 /// indicator's small footprint. VoiceOver users navigate slots
 /// through the workspace's named "Next/Previous camera slot"
 /// accessibility actions, not through this view.
+///
+/// While a timer is paused, the warning that starting another cancels it
+/// takes the counter's place, once for every Start button on the page
+/// (WORKSPACE-024). The row keeps its height, so nothing above or below it
+/// moves; the dots move aside so the sentence keeps a readable size.
 struct CameraSlotPagerIndicator: View {
     /// Dots include the trailing utility page; the position text counts
     /// cameras only and is absent on the utility page.
     let indicator: CameraPagerNavigation.Indicator
+    @ObservedObject var cancellationNoticeModel: TimerCancellationNoticeModel
+
+    /// The utility page has no Start button.
+    private var showsPausedTimerWarning: Bool {
+        cancellationNoticeModel.hasPausedTimers && indicator.positionText != nil
+    }
 
     var body: some View {
+        HStack(spacing: 8) {
+            marker
+
+            if showsPausedTimerWarning {
+                Text("Starting a new timer cancels paused timers.")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .accessibilityIdentifier("timer-start-paused-warning")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .center)
+        .padding(.vertical, 4)
+    }
+
+    private var marker: some View {
         HStack(spacing: 8) {
             HStack(spacing: 4) {
                 ForEach(0..<indicator.dotCount, id: \.self) { index in
@@ -40,7 +68,7 @@ struct CameraSlotPagerIndicator: View {
                 }
             }
 
-            if let positionText = indicator.positionText {
+            if let positionText = indicator.positionText, !showsPausedTimerWarning {
                 Text(positionText)
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(.secondary)
@@ -48,8 +76,6 @@ struct CameraSlotPagerIndicator: View {
                     .accessibilityIdentifier("camera-slot-page-counter")
             }
         }
-        .frame(maxWidth: .infinity, alignment: .center)
-        .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Camera")
         .accessibilityValue(indicator.accessibilityValue)

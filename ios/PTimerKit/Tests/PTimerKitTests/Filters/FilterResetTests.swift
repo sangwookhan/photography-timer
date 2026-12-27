@@ -77,6 +77,20 @@ final class FilterResetTests: XCTestCase {
         XCTAssertEqual(restored.candidateFilterSetIDs, [camera.kit.id])
     }
 
+    /// Stops / OD / ND is an app-wide display setting shown inside the
+    /// Shooting setup group; Reset leaves it alone (RESET-007, ND-003).
+    func testResetKeepsNotationMode() throws {
+        let viewModel = try camera().viewModel
+        for mode in [NDNotationMode.opticalDensity, .filterFactor] {
+            viewModel.ndNotationMode = mode
+            viewModel.baseShutter = 1
+            XCTAssertTrue(viewModel.canResetFilmModeWorkingContext)
+            viewModel.resetFilmModeWorkingContext()
+            XCTAssertFalse(viewModel.canResetFilmModeWorkingContext, "The reset ran.")
+            XCTAssertEqual(viewModel.ndNotationMode, mode)
+        }
+    }
+
     func testResetSettingsClearsEveryAuxiliaryKindKeepsNameAndLeavesOtherCamerasAlone() throws {
         let camera = try camera()
         let viewModel = camera.viewModel

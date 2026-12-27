@@ -25,7 +25,6 @@ struct ResultSectionView: View {
     let onStartFilmCorrectedExposureTimer: () -> Void
     let onShowFilmDetails: () -> Void
     let style: ExposureWorkspaceMainLayoutStyle
-    var cancellationNoticeModel: TimerCancellationNoticeModel?
 
     var body: some View {
         VStack(alignment: .leading, spacing: style.bodySpacing) {
@@ -54,10 +53,6 @@ struct ResultSectionView: View {
                         .font(.title3.weight(.semibold))
                 }
 
-                if let cancellationNoticeModel {
-                    TimerStartWarningView(model: cancellationNoticeModel)
-                }
-
                 if let validationMessage {
                     Divider()
 
@@ -66,13 +61,14 @@ struct ResultSectionView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(style.resultBlockPadding)
+            .padding(.horizontal, style.resultBlockPadding)
+            .padding(.vertical, style.resultBlockVerticalPadding)
             .frame(
                 maxWidth: .infinity,
                 minHeight: isFilmWorkflowActive ? style.filmResultCardMinHeight : nil,
                 alignment: .topLeading
             )
-            .background(Color(.secondarySystemBackground))
+            .background(style.showsResultBlockFill ? Color(.secondarySystemBackground) : .clear)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .sectionCardStyle(style: style)
@@ -192,6 +188,18 @@ private struct FilmModeReciprocityStateRow: View {
     let style: ExposureWorkspaceMainLayoutStyle
 
     var body: some View {
+        // The longest states leave no room to grow in a narrow column.
+        TextGrowingWhileWhole {
+            row
+        }
+        .frame(minHeight: style.filmResultRowMinHeight, alignment: .center)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Reciprocity")
+        .accessibilityValue(reciprocityState.badgeText)
+        .accessibilityHint(reciprocityState.infoText)
+    }
+
+    private var row: some View {
         HStack(alignment: .center, spacing: 12) {
             Text("Reciprocity")
                 .font(.subheadline.weight(.semibold))
@@ -204,6 +212,8 @@ private struct FilmModeReciprocityStateRow: View {
                     HStack(spacing: 8) {
                         Text(reciprocityState.badgeText)
                             .font(.footnote.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                             .foregroundStyle(badgeForegroundColor)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
@@ -218,7 +228,7 @@ private struct FilmModeReciprocityStateRow: View {
                                 .accessibilityIdentifier("film-mode-reciprocity-info")
                         }
                     }
-                    .padding(.vertical, 8)
+                    .modifier(ReciprocityTargetPadding())
                     .padding(.leading, 8)
                     .padding(.trailing, 4)
                     .contentShape(Rectangle())
@@ -248,11 +258,6 @@ private struct FilmModeReciprocityStateRow: View {
                 }
             }
         }
-        .frame(minHeight: style.filmResultRowMinHeight, alignment: .center)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Reciprocity")
-        .accessibilityValue(reciprocityState.badgeText)
-        .accessibilityHint(reciprocityState.infoText)
     }
 
     private var badgeForegroundColor: Color {
@@ -283,6 +288,16 @@ private struct FilmModeReciprocityStateRow: View {
         case .unsupported:
             return Color(.systemRed).opacity(0.14)
         }
+    }
+}
+
+/// Space above and below the Reciprocity badge inside its button, at the
+/// text size the badge renders with.
+private struct ReciprocityTargetPadding: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    func body(content: Content) -> some View {
+        content.padding(.vertical, ExposureWorkspaceMainLayoutStyle.reciprocityTargetPadding(at: textSize))
     }
 }
 

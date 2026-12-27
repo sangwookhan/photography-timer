@@ -36,9 +36,11 @@ choice is chosen.
   selection, Reset shall not be shown.
 
 - **RESET-005** — Reset shall have a visible button surface (background or
-  border), not plain action text alone. Reset and the adjacent global menu
-  shall form a compact control group with distinct non-overlapping targets
-  and an ordinary gap; an extra wide spacer shall not separate them.
+  border), not plain action text alone. Reset, the note action
+  (SESSION-NOTE-014 in `timers/shooting-sessions.md`), and the global Settings
+  menu shall form a compact control group in that order, with distinct
+  non-overlapping targets and ordinary gaps; an extra wide spacer shall not
+  separate them. Showing or hiding Reset shall not move the other two.
   The existing confirmation and visibility rules remain unchanged.
 
 ### Reset choice

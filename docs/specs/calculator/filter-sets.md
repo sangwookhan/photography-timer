@@ -796,8 +796,9 @@ unchanged under the localization contract.
   explicit destructive inventory action inside the Filter Set editor and shall
   not be conflated with removing that Set from the active camera.
 
-- **FILTER-FLOW-006** — Replace Main's information (i) entry beside Reset with
-  a visible gear button opening global **Settings** (Korean **설정**). Its menu
+- **FILTER-FLOW-006** — Replace Main's information (i) entry in the
+  header control group (RESET-005) with a visible gear button opening global
+  **Settings** (Korean **설정**). Its menu
   shall contain **Filter management** (**필터 관리**) and **About** (**정보**).
   About opens the existing information surface. Filter management lists global
   Filter Sets and provides their existing add/edit/delete and Filter Item
@@ -1049,7 +1050,7 @@ they do not prescribe native navigation components or a new app shell.
 | 1. Main | Existing camera/film and Target controls; Base Shutter → optional auxiliary summary → ND wheels → Plus; one status row with prominent Total; existing results and timers. ND selection and ND-wheel creation stay here. |
 | 2. Shooting Filters | Fixed-height Selected filters panel with selected count, exposure reduction, and a vertically scrollable complete selected-item list; Standard first, then selected user Filter Sets grouped ND-only, mixed, auxiliary-only, then empty, with one compact header per Set and an indented free-scrolling strip of equal-width controls only for Sets containing auxiliary items; inline ND on Sets with ND items; item name and type shown separately; direct CPL/GND secondary choices; Available Filter Sets alphabetically with name-to-edit and trailing add-to-selected; ordinary Add Filter and Add Filter Set actions; a visually separated secondary Add Example Filter Sets action; Apply/Cancel for the whole working session. No ND tab, ND-wheel-add action, manual Set/item reorder, or separate Manage Filter Sets entry. |
 | 3. Filter Set editor | Standard opens a read-only ND list. User Sets: name and source color; one physical-item list ordered ND, Color, Effect, CPL, GND; ND and GND sort by canonical stops descending, while Color, Effect and CPL sort by name; Add Filter; delete one item at a time by row swipe or by the row delete controls that the Filters heading's Edit/Done action shows; destructive Delete Filter Set for user-created Sets only. |
-| 5. Global Settings / Filter management | Gear beside Reset opens Filter management and About. Global inventory editing has no current-camera selection controls. Filter management provides **Add Example Filter Sets** for manually appending fresh ordinary example copies without changing camera selections. |
+| 5. Global Settings / Filter management | Gear in the header control group opens Filter management and About. Global inventory editing has no current-camera selection controls. Filter management provides **Add Example Filter Sets** for manually appending fresh ordinary example copies without changing camera selections. |
 | 4. Filter Item editor | Name, explicit kind, registered exposure metadata, and enabled Filter Set selection for both new and existing items; inline Add Filter Set; display color for Color, CPL choices, or GND full density as applicable. |
 
 ```mermaid

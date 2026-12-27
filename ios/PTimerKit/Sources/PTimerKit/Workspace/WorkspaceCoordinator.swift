@@ -42,7 +42,8 @@ public final class WorkspaceCoordinator: ObservableObject {
                 String(localized: "Timer - \(calculatorModel.calculator.formatShutter(duration))")
             },
             sessionStore: dependencies.shootingSessionStore,
-            timingStore: dependencies.shootingSessionTimingStore
+            timingStore: dependencies.shootingSessionTimingStore,
+            noteStore: dependencies.shootingSessionNoteStore
         )
         // The slot session model is built before `FilmSelectionModel`
         // so the film-selection closure can read the active slot at

@@ -8,12 +8,15 @@ import PTimerCore
 
 @MainActor
 enum ViewModelDependencyFactory {
-    static func production() -> ViewModelDependencies {
+    /// `recordsDirectory` holds the timer archive and session notes.
+    static func production(
+        recordsDirectory: URL = .applicationSupportDirectory.appending(path: "PTimer", directoryHint: .isDirectory)
+    ) -> ViewModelDependencies {
         // The shared audio coordinator: the completion feedback (foreground
         // alarm) and the UI (observing soundingTimerID to offer stop-alarm) use
         // one instance and one AVAudioSession (PTIMER-73).
         let timerAudio = AVAudioTimerAlarmPlayer.shared
-        let records = makeTimerRecords()
+        let records = makeTimerRecords(directory: recordsDirectory)
         #if DEBUG
         let sessionTiming: ShootingSessionTimingStoring = UserDefaultsShootingSessionTimingStore()
         #else
@@ -41,12 +44,14 @@ enum ViewModelDependencyFactory {
             filterInventoryStore: UserDefaultsFilterInventoryStore(),
             initialFilterInventory: .samples(),
             shootingSessionStore: records,
-            shootingSessionTimingStore: sessionTiming
+            shootingSessionTimingStore: sessionTiming,
+            shootingSessionNoteStore: makeSessionNotes(
+                directory: recordsDirectory.appending(path: "session-notes", directoryHint: .isDirectory)
+            )
         )
     }
 
-    private static func makeTimerRecords() -> TimerRecordRepository {
-        let directory = URL.applicationSupportDirectory.appending(path: "PTimer", directoryHint: .isDirectory)
+    private static func makeTimerRecords(directory: URL) -> TimerRecordRepository {
         let url = directory.appending(path: "timer-records.json")
         let needsMigration = !FileManager.default.fileExists(atPath: url.path)
         return TimerRecordRepository(
@@ -71,6 +76,22 @@ enum ViewModelDependencyFactory {
             },
             legacyTimers: needsMigration ? UserDefaultsTimerPersistenceStore().loadSnapshot() : nil,
             legacyMetadata: needsMigration ? UserDefaultsTimerMetadataStore().loadSnapshot() : nil
+        )
+    }
+
+    /// One file per session, so an unreadable note cannot affect another session.
+    static func makeSessionNotes(directory: URL) -> ShootingSessionNoteStoring {
+        func url(_ sessionID: UUID) -> URL { directory.appending(path: "\(sessionID.uuidString).json") }
+        return ShootingSessionNoteRepository(
+            read: { sessionID in
+                do {
+                    return try Data(contentsOf: url(sessionID))
+                } catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
+            },
+            write: { sessionID, data in
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                try data.write(to: url(sessionID), options: .atomic)
+            }
         )
     }
 

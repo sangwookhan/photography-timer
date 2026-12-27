@@ -36,6 +36,10 @@ public final class TimerWorkspaceModel: ObservableObject {
         didSet { timingStore.saveShortenedIntervals(shortenedSessionIntervals) }
     }
     private let timingStore: ShootingSessionTimingStoring
+    private let noteStore: ShootingSessionNoteStoring
+    /// Sessions kept in History by a note while they have no timers.
+    @Published public private(set) var sessionEntries: [ShootingSessionHistoryEntry] = []
+    private var sessionEntryInputs: (timerIDs: Set<UUID>, memberships: Int)?
     @Published public private(set) var startError: String?
     private var pendingStart: (id: UUID, duration: TimeInterval)?
 
@@ -61,8 +65,10 @@ public final class TimerWorkspaceModel: ObservableObject {
         metadataPersistenceStore: TimerMetadataPersistenceStoring,
         defaultName: @escaping (TimeInterval) -> String,
         sessionStore: ShootingSessionStoring = NoOpShootingSessionStore(),
-        timingStore: ShootingSessionTimingStoring = NoOpShootingSessionTimingStore()
+        timingStore: ShootingSessionTimingStoring = NoOpShootingSessionTimingStore(),
+        noteStore: ShootingSessionNoteStoring = NoOpShootingSessionNoteStore()
     ) {
+        self.noteStore = noteStore
         self.timingStore = timingStore
         self.shortenedSessionIntervals = timingStore.loadShortenedIntervals()
         self.sessions = ShootingSessionLedger(store: sessionStore)
@@ -128,7 +134,7 @@ public final class TimerWorkspaceModel: ObservableObject {
                 filterReferenceText: filterReferenceText,
                 sessionActivity: .init(
                     startedAt: timerManager.currentDate,
-                    policy: shortenedSessionIntervals ? .shortened : .normal
+                    policy: sessionPolicy
                 )
             )
         }
@@ -203,6 +209,86 @@ public final class TimerWorkspaceModel: ObservableObject {
         if let membership = sessions.membership(for: timerID) { return sessions.title(for: membership.sessionID) }
         return timerMetadata[timerID]?.sessionActivity == nil
             ? String(localized: "Unassigned") : String(localized: "Session pending")
+    }
+
+    public func makeNoteModel(for sessionID: UUID) -> ShootingSessionNoteModel {
+        let timerManager = timerManager
+        return ShootingSessionNoteModel(
+            sessionID: sessionID,
+            store: noteStore,
+            now: { timerManager.currentDate },
+            onSaved: { [weak self] in self?.reloadSessionEntries() }
+        )
+    }
+
+    /// Opens the note of the session that shooting now would continue, or an
+    /// input for a new session. Its saves count as session activity.
+    public func makeShootingNoteModel() -> ShootingSessionNoteModel {
+        retrySessionAssignments()
+        let timerManager = timerManager
+        let sessions = sessions
+        let sessionID: UUID
+        let state: ShootingSessionNoteModel.SessionState
+        switch sessions.noteDestination(at: timerManager.currentDate, policy: sessionPolicy) {
+        case .existing(let id): (sessionID, state) = (id, .existing)
+        case .new(let id): (sessionID, state) = (id, .new)
+        case .unavailable: (sessionID, state) = (UUID(), .unavailable)
+        }
+        return ShootingSessionNoteModel(
+            sessionID: sessionID,
+            sessionState: state,
+            store: noteStore,
+            now: { timerManager.currentDate },
+            activity: .init(
+                prepare: { sessions.prepareForNote(in: sessionID) },
+                record: { sessions.recordNoteActivity(in: sessionID, at: $0) }
+            ),
+            onSaved: { [weak self] in self?.reloadSessionEntries() }
+        )
+    }
+
+    private var sessionPolicy: ShootingSessionPolicy { shortenedSessionIntervals ? .shortened : .normal }
+
+    /// The shooting screen reaches History through timer cards, so it needs
+    /// its own entry when only sessions with notes remain.
+    public var showsHistoryCard: Bool { timers.isEmpty && !sessionEntries.isEmpty }
+
+    /// Fires when a start error or a session entry changes what screens show.
+    var screenStateChanges: AnyPublisher<Void, Never> {
+        $startError.dropFirst().map { _ in }
+            .merge(with: $sessionEntries.dropFirst().map { _ in })
+            .eraseToAnyPublisher()
+    }
+
+    /// Runs on every timer tick; reads notes only when timers or confirmed
+    /// memberships changed.
+    private func refreshSessionEntries(retained timerIDs: Set<UUID>) {
+        let memberships = sessions.confirmed.count
+        if let inputs = sessionEntryInputs, inputs == (timerIDs, memberships) { return }
+        sessionEntryInputs = (timerIDs, memberships)
+        reloadSessionEntries()
+    }
+
+    private func reloadSessionEntries() {
+        guard let timerIDs = sessionEntryInputs?.timerIDs else { return }
+        let entries = sessions.sessionsWithoutTimers(retained: timerIDs).compactMap { session in
+            let noteText: String?
+            do {
+                guard let note = try noteStore.loadNote(for: session.sessionID) else {
+                    return ShootingSessionHistoryEntry?.none
+                }
+                noteText = note.text
+            } catch {
+                noteText = nil
+            }
+            return ShootingSessionHistoryEntry(
+                sessionID: session.sessionID,
+                title: sessions.title(for: session.sessionID),
+                createdAt: session.createdAt,
+                noteText: noteText
+            )
+        }
+        if entries != sessionEntries { sessionEntries = entries }
     }
 
     public func retrySessionAssignments() { syncTimers(with: timerManager.timers) }
@@ -390,6 +476,8 @@ public final class TimerWorkspaceModel: ObservableObject {
             guard let metadata = timerMetadata[state.id], let activity = metadata.sessionActivity else { return nil }
             return (state.id, metadata.order, activity)
         })
+
+        refreshSessionEntries(retained: Set(states.map(\.id)))
 
         timers = states
             .map { state in

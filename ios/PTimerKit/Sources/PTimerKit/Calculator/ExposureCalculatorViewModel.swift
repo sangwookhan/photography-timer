@@ -289,7 +289,8 @@ public final class ExposureCalculatorViewModel: ObservableObject {
                 String(localized: "Timer - \(calculatorModel.calculator.formatShutter(duration))")
             },
             sessionStore: dependencies.shootingSessionStore,
-            timingStore: dependencies.shootingSessionTimingStore
+            timingStore: dependencies.shootingSessionTimingStore,
+            noteStore: dependencies.shootingSessionNoteStore
         )
         let cameraSlotSessionModel = CameraSlotSessionModel()
         let customLibrary = dependencies.customFilmLibrary
@@ -375,7 +376,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         timerWorkspaceModel.$shortenedSessionIntervals.dropFirst()
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
-        timerWorkspaceModel.$startError.dropFirst()
+        timerWorkspaceModel.screenStateChanges
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
         filmSelectionModel.$activeContext
@@ -462,7 +463,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         timerWorkspaceModel.$shortenedSessionIntervals.dropFirst()
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
-        timerWorkspaceModel.$startError.dropFirst()
+        timerWorkspaceModel.screenStateChanges
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
         filmSelectionModel.$activeContext

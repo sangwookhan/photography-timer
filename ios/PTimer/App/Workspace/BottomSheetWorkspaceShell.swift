@@ -14,7 +14,8 @@ import SwiftUI
 ///   screen-level strip above the bottom safe area. Tapping the
 ///   strip opens `FullScreenTimersWindow`.
 /// - When no timers exist: nothing is rendered for the timer surface
-///   at all (no dock, no handle, no title).
+///   at all (no dock, no handle, no title), except `CompactHistoryCard`
+///   while History still holds sessions with notes.
 ///
 /// `FullScreenTimersWindow` replaces the former 70%-height bottom
 /// sheet for the opened state. It owns the full management surface
@@ -613,6 +614,61 @@ private struct CompactOverflowMiniCard: View {
     }
 }
 
+/// Takes the place of the timer cards when only sessions with notes remain,
+/// so History stays reachable from the shooting screen (WORKSPACE-036).
+struct CompactHistoryCard: View {
+    let onTap: () -> Void
+    var cardWidth: CGFloat = BottomSheetCompactDockMetrics.timerCardWidth
+
+    var body: some View {
+        Button(action: onTap) {
+            // Large text keeps the title and drops the second line.
+            ViewThatFits(in: .vertical) {
+                content(showsDetail: true)
+                content(showsDetail: false)
+            }
+            .padding(10)
+            .frame(
+                width: cardWidth,
+                height: BottomSheetCompactDockMetrics.timerCardHeight,
+                alignment: .topLeading
+            )
+            .background(Color(.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            // The side rail has the same background color as the card.
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(Color(.separator).opacity(0.5), lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(TimerWorkspaceSection.historyTitle))
+        .accessibilityValue(Text("Session notes"))
+        .accessibilityIdentifier("main-screen-history-card")
+    }
+
+    private func content(showsDetail: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: "clock.arrow.circlepath")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 0)
+            Text(TimerWorkspaceSection.historyTitle)
+                .font(.headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            if showsDetail {
+                Text("Session notes")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+    }
+}
+
 /// Body of the opened Timers workspace — active + completed sections,
 /// per-row actions, and "clear completed" affordance. Embedded in
 /// `FullScreenTimersWindow` for the opened state. Kept internal so
@@ -643,6 +699,7 @@ struct BottomSheetLargeWorkspaceView: View {
     var onStopAlarm: () -> Void = {}
     var sessionWorkspace: TimerWorkspaceModel?
     var onOpenSession: (UUID) -> Void = { _ in }
+    var sessionEntries: [ShootingSessionHistoryEntry] = []
     var pendingRepeatReveal: UUID?
     var onRepeatMoveCompleted: (UUID) -> Void = { _ in }
     var onRepeatReveal: (UUID) -> Void = { _ in }
@@ -663,7 +720,7 @@ struct BottomSheetLargeWorkspaceView: View {
             // first timer completed (PTIMER-126). The button now
             // lives in the Recently Completed section header so
             // Active section position is independent of `Clear`.
-            if snapshot.sections.isEmpty {
+            if snapshot.sections.isEmpty && sessionEntries.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("No timers in workspace")
                         .font(.subheadline.weight(.semibold))
@@ -682,7 +739,7 @@ struct BottomSheetLargeWorkspaceView: View {
             } else {
                 ScrollViewReader { proxy in
                     ScrollView(showsIndicators: false) {
-                        let entries = TimerWorkspaceListEntry.make(from: snapshot.sections)
+                        let entries = TimerWorkspaceListEntry.make(from: snapshot.sections, sessions: sessionEntries)
                         VStack(alignment: .leading, spacing: 8) {
                             ForEach(entries) { entry in
                                 switch entry {
@@ -703,9 +760,8 @@ struct BottomSheetLargeWorkspaceView: View {
                                         onStopAlarm: onStopAlarm,
                                         isRepeatingPausedTimer: pendingRepeatReveal != nil && !reduceMotion,
                                         sessionTitle: sessionWorkspace?.sessionLabel(for: item.id),
-                                        onOpenSession: sessionWorkspace?.sessions.membership(for: item.id).map { _ in
-                                            { onOpenSession(item.id) }
-                                        }
+                                        onOpenSession: sessionWorkspace?.sessions.membership(for: item.id)
+                                            .map { membership in { onOpenSession(membership.sessionID) } }
                                     )
                                     // Animate the row position in the list, while its
                                     // status and controls update together.
@@ -728,6 +784,10 @@ struct BottomSheetLargeWorkspaceView: View {
                                     // Keep canceled cards behind the active cards they pass.
                                     .zIndex(pendingRepeatReveal != nil && item.status == .canceled ? -1 : 0)
                                     .transition(.opacity)
+                                case .session(let session):
+                                    SessionHistoryRowView(entry: session) { onOpenSession(session.sessionID) }
+                                        .geometryGroup()
+                                        .transition(.opacity)
                                 }
                             }
                         }
@@ -802,7 +862,7 @@ struct BottomSheetLargeWorkspaceView: View {
 
             Spacer(minLength: 8)
 
-            if isHistory {
+            if isHistory, snapshot.offersHistoryClear {
                 Button("Clear") {
                     showClearConfirm = true
                 }
@@ -961,6 +1021,50 @@ private struct PendingTimerConfirm: Identifiable {
     let action: BottomSheetLargeAction
     let timerID: UUID
     var id: UUID { timerID }
+}
+
+/// A session whose timers were all removed but whose note remains.
+struct SessionHistoryRowView: View {
+    let entry: ShootingSessionHistoryEntry
+    let onOpen: () -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(entry.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                    if let noteText = entry.noteText {
+                        Text(noteText.trimmingCharacters(in: .whitespacesAndNewlines))
+                            .font(.subheadline)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    } else {
+                        Text("Note could not be read")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text("Created \(entry.createdAt.formatted(date: .abbreviated, time: .shortened))")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 11)
+            .background(Color(.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Open shooting session")
+        .accessibilityIdentifier("history-session-\(entry.sessionID.uuidString)")
+    }
 }
 
 struct LargeWorkspaceTimerRowView: View {
@@ -1457,7 +1561,8 @@ struct FullScreenTimersWindow: View {
                 if let sessionWorkspace {
                     ShootingSessionDetailView(
                         title: sessionWorkspace.sessions.title(for: sessionID),
-                        sections: sessionWorkspace.sessions.sections(for: sessionID, from: snapshot)
+                        sections: sessionWorkspace.sessions.sections(for: sessionID, from: snapshot),
+                        noteModel: sessionWorkspace.makeNoteModel(for: sessionID)
                     )
                 }
             }
@@ -1493,11 +1598,8 @@ struct FullScreenTimersWindow: View {
             soundingAlarmTimerID: soundingAlarmTimerID,
             onStopAlarm: onStopAlarm,
             sessionWorkspace: sessionWorkspace,
-            onOpenSession: { timerID in
-                if let membership = sessionWorkspace?.sessions.membership(for: timerID) {
-                    sessionPath.append(membership.sessionID)
-                }
-            },
+            onOpenSession: { sessionPath.append($0) },
+            sessionEntries: sessionWorkspace?.sessionEntries ?? [],
             pendingRepeatReveal: pendingRepeatReveal,
             onRepeatMoveCompleted: onRepeatMoveCompleted,
             onRepeatReveal: onRepeatReveal

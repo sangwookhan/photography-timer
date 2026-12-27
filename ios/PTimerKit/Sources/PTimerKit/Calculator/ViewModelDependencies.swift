@@ -18,6 +18,7 @@ public struct ViewModelDependencies {
     public let cameraNameSequenceStore: CameraNameSequenceStoring
     public let shootingSessionStore: ShootingSessionStoring
     public let shootingSessionTimingStore: ShootingSessionTimingStoring
+    public let shootingSessionNoteStore: ShootingSessionNoteStoring
     public let metadataPersistenceStore: TimerMetadataPersistenceStoring
     public let displaySettingStore: DisplaySettingStoring
     public let lockScreenTargetExposer: any LockScreenTimerTargetExposing
@@ -43,10 +44,12 @@ public struct ViewModelDependencies {
         filterInventoryStore: FilterInventoryStoring = NoOpFilterInventoryStore(),
         initialFilterInventory: FilterInventory = .empty,
         shootingSessionStore: ShootingSessionStoring = NoOpShootingSessionStore(),
-        shootingSessionTimingStore: ShootingSessionTimingStoring = NoOpShootingSessionTimingStore()
+        shootingSessionTimingStore: ShootingSessionTimingStoring = NoOpShootingSessionTimingStore(),
+        shootingSessionNoteStore: ShootingSessionNoteStoring = NoOpShootingSessionNoteStore()
     ) {
         self.shootingSessionStore = shootingSessionStore
         self.shootingSessionTimingStore = shootingSessionTimingStore
+        self.shootingSessionNoteStore = shootingSessionNoteStore
         self.calculator = calculator
         self.timerManager = timerManager
         self.presetFilms = presetFilms

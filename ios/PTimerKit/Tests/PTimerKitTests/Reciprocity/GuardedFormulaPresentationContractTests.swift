@@ -40,11 +40,11 @@ final class GuardedFormulaPresentationContractTests: XCTestCase {
                     sourceReferenceExcludes: [],
                     hasGuidanceBoundary: false, guidanceBoundaryContains: nil),
         DetailsCase(film: "RETRO 80S", sample: 4,
-                    sourceReferenceContains: ["8.0s", "24s", "60s (1m)", "180s (3m)", "1 to 2", "3 to 4", "1.0s"],
+                    sourceReferenceContains: ["8s", "24s", "01:00 (60s)", "03:00 (180s)", "1 to 2", "3 to 4", "1s"],
                     sourceReferenceExcludes: [],
                     hasGuidanceBoundary: false, guidanceBoundaryContains: nil),
         DetailsCase(film: "SUPERPAN 200", sample: 4,
-                    sourceReferenceContains: ["8.0s", "24s", "60s (1m)", "180s (3m)", "1 to 2", "3 to 4", "1.0s"],
+                    sourceReferenceContains: ["8s", "24s", "01:00 (60s)", "03:00 (180s)", "1 to 2", "3 to 4", "1s"],
                     sourceReferenceExcludes: [],
                     hasGuidanceBoundary: false, guidanceBoundaryContains: nil),
     ]

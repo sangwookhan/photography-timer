@@ -764,16 +764,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
                 calculationResult: calculationResult,
                 filmModeExposureResultState: filmModeExposureResultState,
                 modelSelection: filmDetailsModelSelection,
-                formatDuration: { [self] in formatDuration($0) },
-                formatDurationCoarse: { [self] in formatReciprocityDurationCoarse($0) },
-                formatAxisDuration: { [self] in formatReciprocityAxisDuration($0) },
-                formatSecondsComparison: { [self] in
-                    // The Detail current-result card renders the coarse
-                    // duration without the Main card's outside-guidance
-                    // "≈" prefix, so the seconds comparison matches that
-                    // (non-approximate) treatment (PTIMER-172).
-                    reciprocityModel.formatReciprocitySecondsComparison($0, approximate: false)
-                }
+                formatAxisDuration: { [self] in formatReciprocityAxisDuration($0) }
             )
         )
     }
@@ -1745,14 +1736,6 @@ public final class ExposureCalculatorViewModel: ObservableObject {
 
     public func formatTimeDisplay(_ seconds: TimeInterval) -> TimeDisplay {
         calculator.formatTimeDisplay(seconds)
-    }
-
-    public func formatReciprocityDuration(_ seconds: TimeInterval) -> String {
-        reciprocityModel.formatReciprocityDuration(seconds)
-    }
-
-    public func formatReciprocityDurationCoarse(_ seconds: TimeInterval) -> String {
-        reciprocityModel.formatReciprocityDurationCoarse(seconds)
     }
 
     public func formatReciprocityAxisDuration(_ seconds: TimeInterval) -> String {

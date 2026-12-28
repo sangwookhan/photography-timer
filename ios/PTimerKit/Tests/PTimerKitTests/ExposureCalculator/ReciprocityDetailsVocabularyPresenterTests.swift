@@ -71,8 +71,7 @@ final class ReciprocityVocabularyPresenterTests: XCTestCase {
             XCTAssertEqual(
                 presenter.summaryText(
                     for: bindingState,
-                    calculationResult: successCalc(at: c.metered),
-                    formatDurationCoarse: { "\($0)s" }
+                    calculationResult: successCalc(at: c.metered)
                 ),
                 c.expected,
                 "\(c.scenario) [\(c.stock) @ \(c.metered)s]"

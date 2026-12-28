@@ -319,12 +319,9 @@ final class CustomFilmTableProfileFlowTests: XCTestCase {
             sourceEvidence: []
         )
         let lines = ReciprocityDetailsVocabularyPresenter().customRangeLines(profile: profile)
-        // Seconds-first with an hms supplement for long values
-        // (PTIMER-179), so 100 s reads as "100s (1m 40s)" rather than
-        // the old decimal-minute "1.7m".
         XCTAssertEqual(
-            lines,
-            ["No correction through 0.10s", "Source range through 100s (1m 40s)"]
+            lines.map(\.plainText),
+            ["No correction through 1/10 (0.100s)", "Source range through 01:40 (100s)"]
         )
     }
 

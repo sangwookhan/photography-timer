@@ -172,7 +172,7 @@ final class ConstantMultiplierFormulaProfileTests: XCTestCase {
     func testSourceReferenceThresholdRowReadsAsStrictlyBelow120Seconds() throws {
         // The threshold rule's upper bound sits at 119.999999 s so
         // the formula fires at exactly 120 s. The Source reference
-        // row must render that as "< 120s" (strict) rather than the
+        // row must render that as "< 02:00 (120s)" (strict) rather than the
         // literal "<= 119.999999s" — otherwise the threshold band
         // and the formula range would both visually include 120 s.
         let displayState = try makeDisplayState(meteredExposureSeconds: 500)
@@ -185,11 +185,11 @@ final class ConstantMultiplierFormulaProfileTests: XCTestCase {
             "Source reference must include a No correction range threshold row; got block:\n\(block)"
         )
         XCTAssertTrue(
-            thresholdLine.contains("< 120"),
-            "Threshold row must read as strict \"< 120\"; got: \(thresholdLine)"
+            thresholdLine.contains("< 02:00 (120s)"),
+            "Threshold row must read as strict \"< 02:00 (120s)\"; got: \(thresholdLine)"
         )
         XCTAssertFalse(
-            thresholdLine.contains("<= 119"),
+            thresholdLine.contains("<="),
             "Threshold row must not surface the implementation-detail \"<= 119.999999s\"; got: \(thresholdLine)"
         )
         XCTAssertFalse(

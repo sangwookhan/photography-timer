@@ -290,12 +290,10 @@ final class TableProfileMultiModelTests: XCTestCase {
             sourceBlock.contains("No correction range"),
             "Tri-X 400 source reference must surface a No correction range row. Got:\n\(sourceBlock)"
         )
-        // The no-correction band ends at 1/10 sec; with the test's
-        // "%.1fs" formatter that renders inclusively as "<= 0.1s"
-        // (the production formatter renders it as "<= 1/10s").
+        // The no-correction band ends at 1/10 sec, inclusively.
         XCTAssertTrue(
-            sourceBlock.contains("<= 0.1s"),
-            "No correction range must end inclusively at 1/10 sec ('<= 0.1s'). Got:\n\(sourceBlock)"
+            sourceBlock.contains("<= 1/10 (0.100s)"),
+            "No correction range must end inclusively at 1/10 sec ('<= 1/10 (0.100s)'). Got:\n\(sourceBlock)"
         )
         XCTAssertFalse(
             sourceBlock.contains("< 1s"),

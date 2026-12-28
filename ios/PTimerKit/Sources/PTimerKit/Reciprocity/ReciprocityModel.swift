@@ -57,125 +57,8 @@ public final class ReciprocityModel {
 
     // MARK: - Reciprocity duration formatting
     //
-    // Pure value transforms with no model state. Formats reciprocity
-    // exposure values for the corrected-exposure card, the details
-    // sheet, and graph axis labels. Lives on the model because every
-    // caller is a reciprocity-presentation site.
-
-    /// Formats a reciprocity exposure for the corrected-exposure card
-    /// and the details summary. Sub-second values render with up to
-    /// three decimals; up to ten seconds render with one decimal; tens
-    /// of seconds round to integers; minutes-and-above use a clock
-    /// notation, with days surfaced when the value crosses 24 hours.
-    public func formatReciprocityDuration(_ seconds: TimeInterval) -> String {
-        let safeSeconds = max(seconds, 0)
-
-        if safeSeconds < 1 {
-            return "\(trimmedReciprocitySubsecondText(safeSeconds))s"
-        }
-
-        if safeSeconds < 10 {
-            return "\(formatReciprocityNumber(safeSeconds, maximumFractionDigits: 1))s"
-        }
-
-        let roundedSeconds = Int(safeSeconds.rounded())
-
-        if roundedSeconds < 60 {
-            return "\(roundedSeconds)s"
-        }
-
-        let secondsPerMinute = 60
-        let secondsPerHour = 60 * secondsPerMinute
-        let secondsPerDay = 24 * secondsPerHour
-
-        let days = roundedSeconds / secondsPerDay
-        let hours = (roundedSeconds % secondsPerDay) / secondsPerHour
-        let minutes = (roundedSeconds % secondsPerHour) / secondsPerMinute
-        let seconds = roundedSeconds % secondsPerMinute
-
-        if days > 0 {
-            return "\(days)d \(String(format: "%02d:%02d:%02d", hours, minutes, seconds))"
-        }
-
-        if roundedSeconds >= secondsPerHour {
-            return String(format: "%02d:%02d:%02d", hours, minutes, seconds)
-        }
-
-        return String(format: "%02d:%02d", minutes, seconds)
-    }
-
-    /// Coarse variant used by the corrected-exposure summary card on
-    /// both Main and Detail surfaces. Sub-day values fall through to
-    /// the fine formatter; longer values coarsen so the user reads
-    /// "≈1mo" instead of "30d" and "≈68y" instead of "24,855d".
-    ///
-    /// Bucket layout:
-    /// - `< 1 d` → fine formatter (sub-second / clock notation / `Nd HH:MM:SS`)
-    /// - `1 d–29 d` → `"<N>d"`
-    /// - `30 d–364 d` → `"≈<N>mo"` or `"≈<N>mo <R>d"`
-    /// - `365 d+` → `"≈<N>y"` (year-only; raw day counts never resurface)
-    ///
-    /// The month/year buckets use 30-day months and 365-day years as
-    /// fixed approximations and prefix the value with `≈` because
-    /// month and year boundaries are not aligned to calendar months.
-    public func formatReciprocityDurationCoarse(_ seconds: TimeInterval) -> String {
-        let safeSeconds = max(seconds, 0)
-        let roundedSeconds = Int(safeSeconds.rounded())
-        let secondsPerDay = 86_400
-
-        guard roundedSeconds >= secondsPerDay else {
-            return formatReciprocityDuration(safeSeconds)
-        }
-
-        let days = roundedSeconds / secondsPerDay
-
-        if days >= 365 {
-            let years = days / 365
-            return "≈\(years)y"
-        }
-
-        if days >= 30 {
-            let months = days / 30
-            let remainderDays = days - months * 30
-            if remainderDays == 0 {
-                return "≈\(months)mo"
-            }
-            return "≈\(months)mo \(remainderDays)d"
-        }
-
-        return "\(days)d"
-    }
-
-    /// Secondary "seconds" string for the dual-duration display
-    /// (PTIMER-172). The Main and Detail film-mode cards render a
-    /// clock value (e.g. `24:40`, `02:29:43`) as the primary; this
-    /// produces the matching whole-seconds value (`1480s`, `8983s`)
-    /// so a long exposure can be compared against manufacturer source
-    /// rows, which are usually written in seconds (`90s`, `1800s`, …).
-    ///
-    /// Returns `nil` below one minute — where the primary already
-    /// reads as concise seconds, so a second seconds value would be
-    /// redundant — and at one day and above, where the primary leaves
-    /// clock notation for the coarse `Nd` / `≈Nmo` / `≈Ny` buckets and
-    /// a raw seconds count is no longer a useful source-table
-    /// comparison. Whole-second rounding matches the clock primary,
-    /// which also rounds to whole seconds at this scale. `approximate`
-    /// carries the primary's `≈` marker onto the seconds value when the
-    /// primary is approximate (outside-guidance numeric results).
-    public func formatReciprocitySecondsComparison(
-        _ seconds: TimeInterval,
-        approximate: Bool
-    ) -> String? {
-        let safeSeconds = max(seconds, 0)
-        let roundedSeconds = Int(safeSeconds.rounded())
-        let secondsPerDay = 86_400
-
-        guard roundedSeconds >= 60, roundedSeconds < secondsPerDay else {
-            return nil
-        }
-
-        return approximate ? "≈\(roundedSeconds)s" : "\(roundedSeconds)s"
-    }
+    // Pure value transform with no model state, for graph axis labels.
+    // Exposure times use `ExposureTimeNotation`.
 
     /// Tight, axis-friendly variant. Sub-second values keep one decimal,
     /// tens of seconds round to integers, minutes/hours/days use a
@@ -204,15 +87,6 @@ public final class ReciprocityModel {
 
         let days = roundedSeconds / 86_400
         return "\(days)d"
-    }
-
-    private func trimmedReciprocitySubsecondText(_ seconds: Double) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.maximumFractionDigits = 3
-        formatter.minimumFractionDigits = seconds == 0 ? 0 : 1
-        formatter.decimalSeparator = "."
-        return formatter.string(from: NSNumber(value: seconds)) ?? "0"
     }
 
     private func formatReciprocityNumber(

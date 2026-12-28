@@ -61,9 +61,8 @@ final class FilmModeDetailsDisplayStateTests: XCTestCase {
         XCTAssertNil(details.currentResult.adjustedShutter.detailText)
         XCTAssertEqual(details.currentResult.correctedExposure.title, "Corrected Exposure")
         // PTIMER-168: the official Kodak graph/table model interpolates ≈ 37.8 sec
-        // at Tm = 8 sec (11-anchor table); the duration formatter rounds whole
-        // seconds for values >= 10 s.
-        XCTAssertEqual(details.currentResult.correctedExposure.valueText, "38s")
+        // at Tm = 8 sec (11-anchor table).
+        XCTAssertEqual(details.currentResult.correctedExposure.valueText, "37.8s")
         XCTAssertNil(details.currentResult.correctedExposure.detailText)
         XCTAssertTrue(details.currentResult.correctedExposure.emphasizesValue)
         // Tri-X 400 is an official table-origin profile (PTIMER-168),
@@ -77,11 +76,9 @@ final class FilmModeDetailsDisplayStateTests: XCTestCase {
         XCTAssertEqual(details.graph?.kind, .formula)
     }
 
-    /// PTIMER-172: clock-band values on the Detail current-result card
-    /// carry a whole-seconds comparison in the free caption slot.
-    /// The Detail card omits the Main card's outside-guidance "≈"
-    /// prefix on both the clock value and the seconds caption, so the two
-    /// stay consistent within the sheet.
+    /// Clock-band values on the Detail current-result card carry the
+    /// seconds, and the same outside-guidance "≈" as the Main card
+    /// (EXPOSURE-068).
     @MainActor
     func testFilmModeDetailsCurrentResultShowsSecondsComparisonInClockBand() throws {
         let viewModel = makeFilmModeViewModel()
@@ -94,17 +91,14 @@ final class FilmModeDetailsDisplayStateTests: XCTestCase {
         let resultState = try XCTUnwrap(viewModel.filmModeExposureResultState)
         let details = try XCTUnwrap(viewModel.filmModeDetailsDisplayState)
 
-        // Adjusted shutter 1024 s → "17:04" + "1024s".
         XCTAssertEqual(resultState.adjustedShutterSeconds, 1024, accuracy: 0.0001)
-        XCTAssertEqual(details.currentResult.adjustedShutter.valueText, "17:04")
-        XCTAssertEqual(details.currentResult.adjustedShutter.detailText, "1024s")
+        XCTAssertEqual(details.currentResult.adjustedShutter.valueText, "17:04 (1024s)")
+        XCTAssertNil(details.currentResult.adjustedShutter.detailText)
 
-        // Corrected exposure ≈ 33,583 s → "09:19:43" + "33583s"
-        // (no "≈" on the Detail card, unlike the Main card).
         let corrected = try XCTUnwrap(resultState.correctedExposure.correctedExposureSeconds)
         XCTAssertEqual(corrected, 33_583, accuracy: 1.0)
-        XCTAssertEqual(details.currentResult.correctedExposure.valueText, "09:19:43")
-        XCTAssertEqual(details.currentResult.correctedExposure.detailText, "33583s")
+        XCTAssertEqual(details.currentResult.correctedExposure.valueText, "≈09:19:43 (33583s)")
+        XCTAssertNil(details.currentResult.correctedExposure.detailText)
     }
 
     @MainActor
@@ -130,24 +124,24 @@ final class FilmModeDetailsDisplayStateTests: XCTestCase {
         // monospaced line width); the legend line below the block
         // carries the provenance instead (PTIMER-168 follow-up). The
         // threshold row reconciles Kodak's "1/10s" boundary reading
-        // "<= 1/10s".
+        // "<= 1/10 (0.100s)".
         XCTAssertEqual(referenceSection.rows.map(\.value), [
             """
-            <= 1/10s    No correction range
-            1s          +1 stop · 2s
-                        Dev -10%
-            2s          ≈5s
-            3s          ≈10s
-            5s          ≈20s
-            7s          ≈32s
-            10s         +2 stops · 50s
-                        Dev -20%
-            20s         ≈120s (2m)
-            30s         ≈200s (3m 20s)
-            50s         ≈420s (7m)
-            70s         ≈720s (12m)
-            100s        +3 stops · 1200s (20m)
-                        Dev -30%
+            <= 1/10 (0.100s)  No correction range
+            1s  +1 stop · 2s
+              Dev -10%
+            2s  ≈5s
+            3s  ≈10s
+            5s  ≈20s
+            7s  ≈32s
+            10s  +2 stops · 50s
+              Dev -20%
+            20s  ≈02:00 (120s)
+            30s  ≈03:20 (200s)
+            50s  ≈07:00 (420s)
+            01:10 (70s)  ≈12:00 (720s)
+            01:40 (100s)  +3 stops · 20:00 (1200s)
+              Dev -30%
             """,
         ])
         // The ≈ rows' provenance is spelled out in the legend.
@@ -202,7 +196,7 @@ final class FilmModeDetailsDisplayStateTests: XCTestCase {
         let referenceText = try XCTUnwrap(referenceSection.rows.first?.value)
 
         XCTAssertTrue(referenceText.contains("+0.5 stops · 15s"), "T-MAX 100 10s row must show '+0.5 stops · 15s'. Got:\n\(referenceText)")
-        XCTAssertTrue(referenceText.contains("+1 stop · 200s"), "T-MAX 100 100s row must show '+1 stop · 200s'. Got:\n\(referenceText)")
+        XCTAssertTrue(referenceText.contains("+1 stop · 03:20 (200s)"), "T-MAX 100 100s row must show '+1 stop · 03:20 (200s)'. Got:\n\(referenceText)")
         let oneSecLine = try XCTUnwrap(
             referenceText.split(separator: "\n").map(String.init).first(where: { line in
                 let prefix = line.prefix(while: { !$0.isWhitespace })
@@ -248,7 +242,7 @@ final class FilmModeDetailsDisplayStateTests: XCTestCase {
         let referenceText = try XCTUnwrap(referenceSection.rows.first?.value)
 
         XCTAssertTrue(referenceText.contains("2x · 2s"), "Fomapan 100 Classic 1s row must show multiplier + exact corrected time. Got:\n\(referenceText)")
-        XCTAssertTrue(referenceText.contains("8x · 80s"), "Fomapan 100 Classic 10s row must show multiplier + exact corrected time. Got:\n\(referenceText)")
+        XCTAssertTrue(referenceText.contains("8x · 01:20 (80s)"), "Fomapan 100 Classic 10s row must show multiplier + exact corrected time. Got:\n\(referenceText)")
         XCTAssertFalse(referenceText.contains("· ≈"), "Multiplier-derived rows are exact-arithmetic conversions; no row should be marked approximate. Got:\n\(referenceText)")
     }
 
@@ -267,7 +261,7 @@ final class FilmModeDetailsDisplayStateTests: XCTestCase {
         XCTAssertEqual(details.sections.last?.title, "Sources")
         XCTAssertEqual(referenceSection.rows.map(\.title), [""])
         XCTAssertEqual(referenceSection.rows.map(\.style), [.referenceBlock])
-        XCTAssertEqual(referenceSection.rows.map(\.value), ["1/10000s-10s    No correction"])
+        XCTAssertEqual(referenceSection.rows.map(\.value), ["1/10000-10s  No correction"])
         XCTAssertEqual(details.summary.badgeText, "No quantified prediction")
         XCTAssertEqual(details.summary.summaryText, "Beyond published no-correction range")
         // Every case shares the same comparison-card layout now,
@@ -297,7 +291,7 @@ final class FilmModeDetailsDisplayStateTests: XCTestCase {
         let flattenedRows = details.sections.flatMap(\.rows)
         XCTAssertEqual(referenceSection.rows.map(\.title), [""])
         XCTAssertEqual(referenceSection.rows.map(\.style), [.referenceBlock])
-        XCTAssertEqual(referenceSection.rows.map(\.value), ["<= 1s    No correction"])
+        XCTAssertEqual(referenceSection.rows.map(\.value), ["<= 1s  No correction"])
         XCTAssertFalse(flattenedRows.contains { $0.value.contains("See reciprocity guidance") })
         XCTAssertFalse(flattenedRows.map(\.title).contains("Basis"))
     }
@@ -440,7 +434,7 @@ final class FilmModeDetailsDisplayStateTests: XCTestCase {
         let details = try XCTUnwrap(viewModel.filmModeDetailsDisplayState)
 
         XCTAssertNil(details.graph)
-        XCTAssertEqual(details.sections.first(where: { $0.title == "Reference" })?.rows.first?.value, "1/10000s-10s    No correction")
+        XCTAssertEqual(details.sections.first(where: { $0.title == "Reference" })?.rows.first?.value, "1/10000-10s  No correction")
     }
 
     @MainActor
@@ -474,7 +468,7 @@ final class FilmModeDetailsDisplayStateTests: XCTestCase {
             "Manufacturer guidance: 64 sec is not recommended. Current input is beyond the manufacturer source range. The corrected value is a formula prediction past the published reference."
         )
         XCTAssertEqual(details.currentResult.layout, .comparison)
-        XCTAssertEqual(details.currentResult.adjustedShutter.valueText, "02:08")
+        XCTAssertEqual(details.currentResult.adjustedShutter.valueText, "02:08 (128s)")
         XCTAssertFalse(graph.usesCurrentInputGuideOnly)
         let currentPoint = try XCTUnwrap(graph.currentPoint)
         XCTAssertEqual(currentPoint.point.meteredExposureSeconds, 128, accuracy: 0.0001)
@@ -502,7 +496,7 @@ final class FilmModeDetailsDisplayStateTests: XCTestCase {
 
         XCTAssertEqual(details.summary.badgeText, "Beyond source range")
         XCTAssertEqual(details.summary.summaryText, "Beyond source range")
-        XCTAssertEqual(details.currentResult.adjustedShutter.valueText, "17:04")
+        XCTAssertEqual(details.currentResult.adjustedShutter.valueText, "17:04 (1024s)")
         XCTAssertNotEqual(details.currentResult.correctedExposure.valueText, "No quantified prediction")
         XCTAssertEqual(
             details.sections.map(\.title),
@@ -526,6 +520,6 @@ final class FilmModeDetailsDisplayStateTests: XCTestCase {
         let details = try XCTUnwrap(viewModel.filmModeDetailsDisplayState)
 
         XCTAssertNil(details.graph)
-        XCTAssertEqual(details.sections.first(where: { $0.title == "Reference" })?.rows.first?.value, "<= 1s    No correction")
+        XCTAssertEqual(details.sections.first(where: { $0.title == "Reference" })?.rows.first?.value, "<= 1s  No correction")
     }
 }

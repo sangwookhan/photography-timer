@@ -10,9 +10,31 @@ public enum FilmModeDetailsRowStyle: Equatable {
     case formulaExpression
 }
 
+/// One line of a reference or comparison table.
+public struct FilmModeDetailsTableRow: Equatable {
+    public let cells: [AttributedString]
+    /// Second line under the row's second column (e.g. `Dev -10%`).
+    public let note: AttributedString?
+
+    public init(cells: [AttributedString], note: AttributedString? = nil) {
+        self.cells = cells
+        self.note = note
+    }
+
+    fileprivate var plainText: String {
+        let line = cells.map(\.plainText).joined(separator: "  ")
+        return note.map { "\(line)\n  \($0.plainText)" } ?? line
+    }
+}
+
 public struct FilmModeDetailsRowState: Equatable, Identifiable {
     public let title: String
+    /// Plain text of the row, whatever draws it.
     public let value: String
+    /// Set for a value that holds exposure times.
+    public let attributedValue: AttributedString?
+    /// Set for a `.referenceBlock` drawn as a table.
+    public let table: [FilmModeDetailsTableRow]?
     public let destinationURL: URL?
     public let style: FilmModeDetailsRowStyle
 
@@ -24,8 +46,28 @@ public struct FilmModeDetailsRowState: Equatable, Identifiable {
     ) {
         self.title = title
         self.value = value
+        self.attributedValue = nil
+        self.table = nil
         self.destinationURL = destinationURL
         self.style = style
+    }
+
+    public init(title: String, attributedValue: AttributedString) {
+        self.title = title
+        self.value = attributedValue.plainText
+        self.attributedValue = attributedValue
+        self.table = nil
+        self.destinationURL = nil
+        self.style = .standard
+    }
+
+    public init(table: [FilmModeDetailsTableRow]) {
+        self.title = ""
+        self.value = table.map(\.plainText).joined(separator: "\n")
+        self.attributedValue = nil
+        self.table = table
+        self.destinationURL = nil
+        self.style = .referenceBlock
     }
 
     public var id: String {
@@ -239,13 +281,31 @@ public enum FilmModeDetailsCurrentResultLayout: Equatable {
 
 public struct FilmModeDetailsCurrentResultValueState: Equatable {
     public let title: String
+    /// `nil` when there is no time to show; `valueText` then holds a status.
+    public let notation: ExposureTimeNotation?
     public let valueText: String
+    /// Guidance shown under a status.
     public let detailText: String?
     public let emphasizesValue: Bool
+
+    /// The value on the condensed summary line (EXPOSURE-065).
+    public var condensedText: String {
+        notation?.shortText ?? valueText
+    }
+
     public init(title: String, valueText: String, detailText: String?, emphasizesValue: Bool) {
         self.title = title
+        self.notation = nil
         self.valueText = valueText
         self.detailText = detailText
+        self.emphasizesValue = emphasizesValue
+    }
+
+    public init(title: String, notation: ExposureTimeNotation, emphasizesValue: Bool) {
+        self.title = title
+        self.notation = notation
+        self.valueText = notation.fullText
+        self.detailText = nil
         self.emphasizesValue = emphasizesValue
     }
 }

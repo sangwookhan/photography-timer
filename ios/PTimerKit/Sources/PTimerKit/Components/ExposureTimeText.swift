@@ -95,3 +95,49 @@ public struct ExposureTimeText: View {
             .fixedSize()
     }
 }
+
+/// Draws a sentence or a table cell that may hold exposure times. Only the
+/// marked seconds are restyled, and they hold no space, so word wrapping
+/// moves them whole.
+public struct ExposureTimeSentence: View {
+    private let text: AttributedString
+    private let secondsFont: Font
+    private let tone: ExposureTimeTone
+
+    public init(_ text: AttributedString, secondsFont: Font, tone: ExposureTimeTone = .primary) {
+        self.text = text
+        self.secondsFont = secondsFont
+        self.tone = tone
+    }
+
+    public var body: some View {
+        text.runs[ExposureTimeSecondsAttribute.self]
+            .reduce(Text(verbatim: "")) { sentence, run in
+                let part = Text(AttributedString(text[run.1]))
+                return sentence + (run.0 == true
+                    ? part.font(secondsFont).foregroundStyle(tone.secondsStyle)
+                    : part.foregroundStyle(tone.primaryStyle))
+            }
+            .monospacedDigit()
+    }
+}
+
+/// Marks the seconds in parentheses inside a longer text.
+public enum ExposureTimeSecondsAttribute: AttributedStringKey {
+    public typealias Value = Bool
+    public static let name = "PTimer.exposureTimeSeconds"
+}
+
+extension ExposureTimeNotation {
+    /// `fullText` with its seconds marked for `ExposureTimeSentence`.
+    public var attributedText: AttributedString {
+        guard let secondsText else { return AttributedString(primaryText) }
+        var seconds = AttributedString(secondsText)
+        seconds[ExposureTimeSecondsAttribute.self] = true
+        return AttributedString(primaryText + " ") + seconds
+    }
+}
+
+extension AttributedString {
+    public var plainText: String { String(characters) }
+}

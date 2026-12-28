@@ -7,34 +7,6 @@ import PTimerCore
 
 final class ExposureCalculatorViewModelFormatTests: XCTestCase {
     @MainActor
-    func testCoarseLongDurationFormatterSuppressesSubdayNoiseForDayScaleValues() {
-        let viewModel = ExposureCalculatorViewModel(
-            calculator: ExposureCalculator(),
-            timerManager: FakeTimerManaging()
-        )
-        viewModel.scaleMode = .fullStop
-
-        // Threshold: exactly 1 day still reads as raw "Nd"
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(86_400), "1d")
-
-        // Below 1 day — delegates to fine formatter (no regression)
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(86_399), "23:59:59")
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(3_600), "01:00:00")
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(64), "01:04")
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(5.41), "5.4s")
-
-        // 1 d–29 d → raw days
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(522_484.861), "6d")
-
-        // 30 d+ coarsens into months / years so the user never sees
-        // five- or six-digit day strings like "83,602d".
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(33_554_432), "≈1y")
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(24_099_248), "≈9mo 8d")
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(7_223_245_206), "≈229y")
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(50_802_298_894), "≈1610y")
-    }
-
-    @MainActor
     func testCanStartTimerDependsOnValidCalculationInputs() {
         let viewModel = ExposureCalculatorViewModel(
             calculator: ExposureCalculator(),

@@ -146,15 +146,16 @@ public struct ReciprocityDetailsVocabularyPresenter {
 
     public func summaryText(
         for bindingState: FilmModeReciprocityBindingState,
-        calculationResult: Result<ExposureCalculationResult, ExposureCalculatorError>,
-        formatDurationCoarse: (Double) -> String
+        calculationResult: Result<ExposureCalculationResult, ExposureCalculatorError>
     ) -> String {
         let metadata = bindingState.policyResult.metadata
 
         switch metadata.basis {
         case .officialThresholdNoCorrection:
             if case .success(let result) = calculationResult {
-                return String(localized: "No correction at \(formatDurationCoarse(result.resultShutterSeconds))")
+                // Drawn on the condensed summary line only (EXPOSURE-065).
+                let notation = ExposureTimeNotation(seconds: result.resultShutterSeconds)
+                return String(localized: "No correction at \(notation.shortText)")
             }
             return String(localized: "No correction in the supported range")
         case .formulaDerived:
@@ -372,10 +373,10 @@ public struct ReciprocityDetailsVocabularyPresenter {
             ))
         }
         let rangeLines = customRangeLines(profile: profile)
-        if !rangeLines.isEmpty {
+        if let firstLine = rangeLines.first {
             rows.append(FilmModeDetailsRowState(
                 title: String(localized: "Range"),
-                value: rangeLines.joined(separator: "\n")
+                attributedValue: rangeLines.dropFirst().reduce(firstLine) { $0 + AttributedString("\n") + $1 }
             ))
         }
         let trimmedNotes = collectedCustomNotes(film: film, profile: profile)
@@ -438,10 +439,10 @@ public struct ReciprocityDetailsVocabularyPresenter {
             lines.append(calculationText)
         }
         // The new wording reads as standalone facts ("No correction
-        // through 1s", "Source range through 4m"), so they are
+        // through 1s", "Source range through 04:00 (240s)"), so they are
         // appended directly without a "Range:" prefix — each line
         // already names the concept it carries.
-        lines.append(contentsOf: customRangeLines(profile: profile))
+        lines.append(contentsOf: customRangeLines(profile: profile).map(\.plainText))
         let profileNotes = profile.userMetadata?.notes ?? []
         let filmNotes = film.userMetadata?.notes ?? []
         for note in (profileNotes + filmNotes) {
@@ -461,10 +462,10 @@ public struct ReciprocityDetailsVocabularyPresenter {
     ///
     /// Wording:
     /// - `No correction through 1s`
-    /// - `Source range through 4m`  (finite source range), or
+    /// - `Source range through 04:00 (240s)`  (finite source range), or
     /// - `Source range unlimited`   (formula extrapolates upward
     ///   without bound)
-    public func customRangeLines(profile: ReciprocityProfile) -> [String] {
+    public func customRangeLines(profile: ReciprocityProfile) -> [AttributedString] {
         // The shared formula carries the no-correction and
         // source-range boundaries on itself; a custom table rule
         // carries its own pair (PTIMER-178). Prefer the formula's
@@ -488,30 +489,26 @@ public struct ReciprocityDetailsVocabularyPresenter {
             ?? thresholdMax
         guard let noCorrection else { return [] }
 
-        var lines: [String] = []
-        lines.append(String(localized: "No correction through \(Self.formatSeconds(noCorrection))"))
+        var lines: [AttributedString] = []
+        lines.append(AttributedString(localized: "No correction through \(Self.enteredTime(noCorrection))"))
         if let sourceRangeThrough = formulaRule?.formula.sourceRangeThroughSeconds {
-            lines.append(String(localized: "Source range through \(Self.formatSeconds(sourceRangeThrough))"))
+            lines.append(AttributedString(localized: "Source range through \(Self.enteredTime(sourceRangeThrough))"))
         } else if formulaRule != nil {
             // Formula profiles without a finite source range
             // extrapolate without bound — the Details surface
             // should still surface this fact so the user reads the
             // confidence boundary rather than its absence.
-            lines.append(String(localized: "Source range unlimited"))
+            lines.append(AttributedString(localized: "Source range unlimited"))
         } else if let tableRule {
             // A table's source range is always finite (the last
             // anchor's metered time).
-            lines.append(String(localized: "Source range through \(Self.formatSeconds(tableRule.sourceRangeThroughSeconds))"))
+            lines.append(AttributedString(localized: "Source range through \(Self.enteredTime(tableRule.sourceRangeThroughSeconds))"))
         }
         return lines
     }
 
-    private static func formatSeconds(_ seconds: Double) -> String {
-        // Seconds-first with an hms supplement for long values
-        // (`100s (1m 40s)`), reusing the custom-table editor's
-        // formatter so Details body text never shows the old
-        // decimal-minute label (`1.7m`). PTIMER-179.
-        CustomFilmEditorFormState.formatAnchorSeconds(seconds)
+    private static func enteredTime(_ seconds: Double) -> AttributedString {
+        ExposureTimeNotation.entered(seconds: seconds).attributedText
     }
 
     private func profileUsesFormula(_ profile: ReciprocityProfile) -> Bool {

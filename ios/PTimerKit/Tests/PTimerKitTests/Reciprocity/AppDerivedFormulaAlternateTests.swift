@@ -229,16 +229,13 @@ final class AppDerivedFormulaAlternateTests: XCTestCase {
         for entry in accepted {
             let profile = try alternateProfile(entry)
             let section = try XCTUnwrap(
-                presenter.comparisonSection(
-                    for: profile,
-                    formatDuration: { String(format: "%.2fs", $0) }
-                ),
+                presenter.comparisonSection(for: profile),
                 "\(entry.stock) app formula must surface the app-derived comparison."
             )
             let table = try XCTUnwrap(section.rows.first?.value)
             for anchor in entry.anchors {
                 XCTAssertTrue(
-                    table.contains(String(format: "%.2fs", anchor.metered)),
+                    table.contains("\(ExposureTimeNotation(seconds: anchor.metered).fullText)  "),
                     "\(entry.stock) comparison must include the \(anchor.metered) s published row. Got:\n\(table)"
                 )
             }
@@ -262,17 +259,14 @@ final class AppDerivedFormulaAlternateTests: XCTestCase {
 
         let tmax = try XCTUnwrap(accepted.first { $0.stock == "T-MAX 100" })
         let tmaxTable = try XCTUnwrap(
-            presenter.comparisonSection(
-                for: try alternateProfile(tmax),
-                formatDuration: { String(format: "%.2fs", $0) }
-            )?.rows.first?.value
+            presenter.comparisonSection(for: try alternateProfile(tmax))?.rows.first?.value
         )
         XCTAssertTrue(
-            tmaxTable.contains("15.00s"),
+            tmaxTable.contains("10s  15s  15.6s"),
             "T-MAX 100's 10 s row must anchor on the published corrected 15 s. Got:\n\(tmaxTable)"
         )
         XCTAssertTrue(
-            tmaxTable.contains("15.58s"),
+            tmaxTable.contains("15.6s"),
             "T-MAX 100's 10 s row must show the ≈15.58 s app value. Got:\n\(tmaxTable)"
         )
         XCTAssertTrue(
@@ -280,19 +274,16 @@ final class AppDerivedFormulaAlternateTests: XCTestCase {
             "T-MAX 100's 10 s row error must match the evaluated residual. Got:\n\(tmaxTable)"
         )
         XCTAssertFalse(
-            tmaxTable.contains("14.14s"),
+            tmaxTable.contains("14.1s"),
             "T-MAX 100's 10 s row must not fall back to the stop-delta-derived 14.14 s. Got:\n\(tmaxTable)"
         )
 
         let chs = try XCTUnwrap(accepted.first { $0.stock == "CHS 100 II" })
         let chsTable = try XCTUnwrap(
-            presenter.comparisonSection(
-                for: try alternateProfile(chs),
-                formatDuration: { String(format: "%.2fs", $0) }
-            )?.rows.first?.value
+            presenter.comparisonSection(for: try alternateProfile(chs))?.rows.first?.value
         )
         XCTAssertTrue(
-            chsTable.contains("20.00s") && chsTable.contains("19.73s"),
+            chsTable.contains("8s  20s  19.7s"),
             "CHS 100 II's 8 s row must read published 20 s vs app ≈19.73 s. Got:\n\(chsTable)"
         )
     }

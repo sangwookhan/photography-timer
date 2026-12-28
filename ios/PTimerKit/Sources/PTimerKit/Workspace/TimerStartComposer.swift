@@ -346,17 +346,21 @@ public struct TimerStartComposer {
 
     /// The part of a timer's name before its time: `T-MAX 100`,
     /// `T-MAX 100 · Target`, `Target` or `Timer`. The Lock Screen shows it
-    /// beside a time of its own.
-    static func identityText(source: ExposureTimerSource?, filmName: String?) -> String {
+    /// beside a time of its own. `bundle` is a language seam for tests.
+    static func identityText(
+        source: ExposureTimerSource?,
+        filmName: String?,
+        bundle: Bundle = .main
+    ) -> String {
         switch (source, filmName) {
         case (.filmCorrectedExposure, let filmName?):
             return filmName
         case (.targetShutter, let filmName?):
-            return String(localized: "\(filmName) · Target")
+            return String(localized: "\(filmName) · Target", bundle: bundle)
         case (.targetShutter, nil):
-            return String(localized: "Target")
+            return String(localized: "Target", bundle: bundle)
         case (.filmCorrectedExposure, nil), (.digitalResult, _), (.filmAdjustedShutter, _), (nil, _):
-            return String(localized: "Timer")
+            return String(localized: "Timer", bundle: bundle)
         }
     }
 

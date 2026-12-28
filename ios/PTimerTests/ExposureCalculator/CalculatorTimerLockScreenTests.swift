@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import XCTest
-import PTimerKit
 import PTimerCore
+@testable import PTimerKit
 @testable import PTimer
 
 /// Residual app-hosted lock-screen test: the only one using the
@@ -56,5 +56,35 @@ final class LockScreenLiveActivityContentStateTests: XCTestCase {
         )
         let size = try JSONEncoder().encode(state).count
         XCTAssertLessThanOrEqual(size, 4_096, "\(film): \(size) bytes")
+    }
+
+    /// The name beside the Lock Screen time is the saved name without its
+    /// time. The expected names are the ones those timers had when name and
+    /// time were one text, in both languages.
+    func testLockScreenNamesKeepTheirShapeInEnglishAndKorean() throws {
+        let koreanPath = try XCTUnwrap(Bundle.main.path(forResource: "ko", ofType: "lproj"))
+        let korean = try XCTUnwrap(Bundle(path: koreanPath))
+        // English text is the key itself, so a bundle without strings gives it.
+        let english = Bundle(for: Self.self)
+        let film = "T-MAX 100"
+        let cases: [(source: ExposureTimerSource, film: String?, english: String, korean: String)] = [
+            (.filmCorrectedExposure, film, "T-MAX 100", "T-MAX 100"),
+            (.filmCorrectedExposure, nil, "Timer", "타이머"),
+            (.filmAdjustedShutter, film, "Timer", "타이머"),
+            (.digitalResult, nil, "Timer", "타이머"),
+            (.targetShutter, film, "T-MAX 100 · Target", "T-MAX 100 · 목표"),
+            (.targetShutter, nil, "Target", "목표"),
+        ]
+        for item in cases {
+            let name = "\(item.source), \(item.film ?? "no film")"
+            XCTAssertEqual(
+                TimerStartComposer.identityText(source: item.source, filmName: item.film, bundle: english),
+                item.english, name
+            )
+            XCTAssertEqual(
+                TimerStartComposer.identityText(source: item.source, filmName: item.film, bundle: korean),
+                item.korean, name
+            )
+        }
     }
 }

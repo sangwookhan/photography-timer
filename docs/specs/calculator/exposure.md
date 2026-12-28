@@ -90,10 +90,12 @@ current release (see Non-goals).
 ### Duration display
 
 - **EXPOSURE-060** — A calculated duration displays through one shared
-  hierarchy by range: under 1 s, reciprocal notation when conventional
-  (e.g. `1/30`), decimal otherwise; 1 s up to 60 s, seconds with adaptive
-  precision; 60 s up to 1 hour, `MM:SS`; 1 hour up to 1 day, `HH:MM:SS`; at
-  or above 1 day, a day-scale presentation.
+  hierarchy by range: under 1 s, the nearest camera shutter label on
+  calculator result rows and the Reciprocity Details current-result card
+  (EXPOSURE-064), and on other surfaces reciprocal notation when
+  conventional (e.g. `1/30`), decimal otherwise; 1 s up to 60 s, seconds
+  with adaptive precision; 60 s up to 1 hour, `MM:SS`; 1 hour up to 1 day,
+  `HH:MM:SS`; at or above 1 day, a day-scale presentation.
 - **EXPOSURE-061** — At the day-scale boundary, calculator result rows
   (both workflows) and the Reciprocity Details current-result card share
   one coarsened bucket policy, not a raw day count, so the primary value
@@ -115,13 +117,42 @@ current release (see Non-goals).
 - **EXPOSURE-062** — Between 60 s and 1 day, the primary duration is
   accompanied by a subdued whole-seconds comparison on the same row (e.g.
   `24:40` with `1480s`), so a long exposure can be checked against
-  manufacturer source rows that are usually published in seconds. Under
-  60 s, no seconds comparison is shown (the primary value already reads as
-  concise seconds); at or above 1 day, the seconds comparison is hidden (a
-  raw seconds count stops being a useful comparison at that scale).
+  manufacturer source rows that are usually published in seconds. From 1 s
+  up to 60 s, no seconds comparison is shown (the primary value already
+  reads as concise seconds); under 1 s, EXPOSURE-065 applies; at or above
+  1 day, the seconds comparison is hidden (a raw seconds count stops being
+  a useful comparison at that scale).
 - **EXPOSURE-063** — The displayed (notation) value and the calculated
   (precise) value remain distinct internally (see EXPOSURE-021); downstream
   timer logic always uses the precise value.
+- **EXPOSURE-064** — Under 1 s, calculator result rows (both workflows) and
+  the Reciprocity Details current-result card show, as the primary value,
+  the label of the nearest entry on the Base Shutter ladder
+  (EXPOSURE-020), so the result can be set on a camera without mental
+  conversion. Nearest means the smallest distance in stops from the
+  calculated value to the ladder entry's calculation value, not to the
+  number printed in its label; an exact tie uses the longer entry. The 1 s
+  entry is a candidate, so a result closer to 1 s than to `1/1.3` reads
+  `1s`. A fraction carries no "s" suffix, and this rounding alone adds no
+  `≈` marker. A value faster than the ladder's fastest entry and more than
+  one-sixth stop from it shows `1/N`, with N rounded to a whole number,
+  rather than being shown as that entry. Examples:
+
+  | Calculated value | Primary | Seconds comparison |
+  | --- | --- | --- |
+  | 1/125 s | `1/125` | none |
+  | 0.267 s | `1/4` | `0.267s` |
+  | 0.289 s | `1/3` | `0.289s` |
+  | 0.8 s | `1/1.3` | `0.800s` |
+  | 0.95 s | `1s` | `0.950s` |
+
+- **EXPOSURE-065** — From 0.01 s up to 1 s, a primary value shown under
+  EXPOSURE-064 is accompanied by a subdued seconds comparison with exactly
+  three decimals, so two results that share a label can still be told
+  apart. It sits on the same row on calculator result rows and directly
+  below the primary value on the Reciprocity Details card. Under 0.01 s
+  no comparison is shown, because three decimals no longer represent the
+  value. A comparison that would read `1.000s` is also omitted.
 
 ## Persistence
 

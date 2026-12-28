@@ -15,8 +15,8 @@ final class FilmModeDetailsNotationTests: XCTestCase {
         let viewModel = viewModel(film: film, baseShutter: 1.0 / 30, stops: 3)
 
         let corrected = [
-            "kodak-tmax-100-app-formula": "1/3 (0.289s)",
-            film.profiles[0].id: "1/3 (0.294s)",
+            (film.profiles[0].id, "1/3 (0.294s)"),
+            ("kodak-tmax-100-app-formula", "1/3 (0.289s)"),
         ]
         for (profileID, text) in corrected {
             viewModel.selectProfileVariant(profileID: profileID)
@@ -32,11 +32,14 @@ final class FilmModeDetailsNotationTests: XCTestCase {
 
         // Outside the source range both surfaces mark the time once.
         viewModel.ndStop = 14
-        let main = try XCTUnwrap(viewModel.filmModeExposureResultState).correctedExposure
-        let details = try XCTUnwrap(viewModel.filmModeDetailsDisplayState).currentResult.correctedExposure
-        XCTAssertEqual(main.notation?.fullText.filter { $0 == "≈" }.count, 1)
-        XCTAssertEqual(main.notation?.fullText.first, "≈")
-        XCTAssertEqual(details.notation, main.notation)
+        for (profileID, _) in corrected {
+            viewModel.selectProfileVariant(profileID: profileID)
+            let main = try XCTUnwrap(viewModel.filmModeExposureResultState).correctedExposure
+            let details = try XCTUnwrap(viewModel.filmModeDetailsDisplayState).currentResult.correctedExposure
+            XCTAssertEqual(main.notation?.fullText.filter { $0 == "≈" }.count, 1, profileID)
+            XCTAssertEqual(main.notation?.fullText.first, "≈", profileID)
+            XCTAssertEqual(details.notation, main.notation, profileID)
+        }
     }
 
     func testDetailsSurfacesUseOneNotation() throws {

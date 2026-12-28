@@ -22,8 +22,8 @@ final class BottomSheetWorkspaceSnapshotFactoryTests: XCTestCase {
         XCTAssertEqual(compactItem.id, timer.id)
         XCTAssertEqual(largeItem.id, timer.id)
         XCTAssertEqual(compactItem.identityCue, largeItem.identityCue)
-        XCTAssertEqual(compactItem.primaryRemainingText, BottomSheetWorkspaceSnapshot.compactDurationText(timer.remainingTime))
-        XCTAssertEqual(largeItem.remainingText, harness.viewModel.formatTimerClock(timer.remainingTime) + " left")
+        XCTAssertEqual(compactItem.primaryRemainingText, ExposureTimeNotation.compactTimeLeftText(seconds: timer.remainingTime))
+        XCTAssertEqual(largeItem.remainingText, ExposureTimeNotation.timeLeftText(seconds: timer.remainingTime) + " left")
         XCTAssertEqual(largeItem.contextText, timer.basisSummary)
         XCTAssertFalse(harness.stateStore.isExpanded)
     }
@@ -44,10 +44,10 @@ final class BottomSheetWorkspaceSnapshotFactoryTests: XCTestCase {
 
         XCTAssertEqual(initialCompact.identityCue, updatedCompact.identityCue)
         XCTAssertEqual(initialLarge.identityCue, updatedLarge.identityCue)
-        XCTAssertEqual(initialCompact.primaryRemainingText, BottomSheetWorkspaceSnapshot.compactDurationText(10))
-        XCTAssertEqual(updatedCompact.primaryRemainingText, BottomSheetWorkspaceSnapshot.compactDurationText(6))
-        XCTAssertEqual(initialLarge.remainingText, harness.viewModel.formatTimerClock(10) + " left")
-        XCTAssertEqual(updatedLarge.remainingText, harness.viewModel.formatTimerClock(6) + " left")
+        XCTAssertEqual(initialCompact.primaryRemainingText, ExposureTimeNotation.compactTimeLeftText(seconds: 10))
+        XCTAssertEqual(updatedCompact.primaryRemainingText, ExposureTimeNotation.compactTimeLeftText(seconds: 6))
+        XCTAssertEqual(initialLarge.remainingText, ExposureTimeNotation.timeLeftText(seconds: 10) + " left")
+        XCTAssertEqual(updatedLarge.remainingText, ExposureTimeNotation.timeLeftText(seconds: 6) + " left")
         XCTAssertLessThan(initialLarge.progress, updatedLarge.progress)
     }
 
@@ -74,9 +74,9 @@ final class BottomSheetWorkspaceSnapshotFactoryTests: XCTestCase {
 
         XCTAssertEqual(compactItems.count, 2)
         XCTAssertEqual(compactItems.map(\.status), [.running, .completed])
-        XCTAssertEqual(compactItems.first?.primaryRemainingText, BottomSheetWorkspaceSnapshot.compactDurationText(6))
+        XCTAssertEqual(compactItems.first?.primaryRemainingText, ExposureTimeNotation.compactTimeLeftText(seconds: 6))
         XCTAssertEqual(activeSection.items.count, 1)
-        XCTAssertEqual(activeSection.items.first?.remainingText, harness.viewModel.formatTimerClock(6) + " left")
+        XCTAssertEqual(activeSection.items.first?.remainingText, ExposureTimeNotation.timeLeftText(seconds: 6) + " left")
         XCTAssertEqual(completedSection.items.count, 1)
         XCTAssertEqual(completedSection.items.first?.status, .completed)
         XCTAssertEqual(harness.snapshotStore.snapshot.completedCount, 1)
@@ -151,8 +151,6 @@ final class BottomSheetWorkspaceSnapshotFactoryTests: XCTestCase {
 
         let snapshot = BottomSheetWorkspaceSnapshot.make(
             from: [olderCompleted, newerCompleted],
-            formatRemaining: viewModel.formatTimerClock,
-            formatShutter: viewModel.formatShutter,
             ndNotationMode: .stops,
             timeContext: viewModel.timerTimeContext,
             compactCompletedSupplementaryText: viewModel.compactCompletedSupplementaryText
@@ -182,8 +180,8 @@ final class BottomSheetWorkspaceSnapshotFactoryTests: XCTestCase {
         XCTAssertEqual(harness.snapshotStore.snapshot.sections.first?.items.first?.status, .paused)
         let pausedCompactCue = harness.snapshotStore.snapshot.compactItems.first?.identityCue
         let pausedLargeCue = harness.snapshotStore.snapshot.sections.first?.items.first?.identityCue
-        XCTAssertEqual(harness.snapshotStore.snapshot.compactItems.first?.primaryRemainingText, BottomSheetWorkspaceSnapshot.compactDurationText(7))
-        XCTAssertEqual(harness.snapshotStore.snapshot.sections.first?.items.first?.remainingText, harness.viewModel.formatTimerClock(7) + " left")
+        XCTAssertEqual(harness.snapshotStore.snapshot.compactItems.first?.primaryRemainingText, ExposureTimeNotation.compactTimeLeftText(seconds: 7))
+        XCTAssertEqual(harness.snapshotStore.snapshot.sections.first?.items.first?.remainingText, ExposureTimeNotation.timeLeftText(seconds: 7) + " left")
 
         harness.currentDate = Date(timeIntervalSince1970: 105)
         harness.viewModel.resumeTimer(id: id)
@@ -191,8 +189,8 @@ final class BottomSheetWorkspaceSnapshotFactoryTests: XCTestCase {
         XCTAssertEqual(harness.snapshotStore.snapshot.sections.first?.items.first?.status, .running)
         XCTAssertEqual(harness.snapshotStore.snapshot.compactItems.first?.identityCue, pausedCompactCue)
         XCTAssertEqual(harness.snapshotStore.snapshot.sections.first?.items.first?.identityCue, pausedLargeCue)
-        XCTAssertEqual(harness.snapshotStore.snapshot.compactItems.first?.primaryRemainingText, BottomSheetWorkspaceSnapshot.compactDurationText(7))
-        XCTAssertEqual(harness.snapshotStore.snapshot.sections.first?.items.first?.remainingText, harness.viewModel.formatTimerClock(7) + " left")
+        XCTAssertEqual(harness.snapshotStore.snapshot.compactItems.first?.primaryRemainingText, ExposureTimeNotation.compactTimeLeftText(seconds: 7))
+        XCTAssertEqual(harness.snapshotStore.snapshot.sections.first?.items.first?.remainingText, ExposureTimeNotation.timeLeftText(seconds: 7) + " left")
 
         harness.currentDate = Date(timeIntervalSince1970: 120)
         harness.timerManager.tick(now: harness.currentDate)
@@ -292,18 +290,18 @@ final class BottomSheetWorkspaceSnapshotFactoryTests: XCTestCase {
 
         XCTAssertEqual(snapshot.compactItems.count, 1)
         XCTAssertEqual(snapshot.compactItems[0].primaryRemainingText, "4d 6h")
-        XCTAssertEqual(snapshot.compactItems[0].secondaryTotalText, "4d 6h")
+        XCTAssertEqual(snapshot.compactItems[0].secondaryTotalText, "4d")
     }
 
     func testCompactDurationTextUsesSimplifiedMiniDockFormatting() {
-        XCTAssertEqual(BottomSheetWorkspaceSnapshot.compactDurationText(64), "01:04")
-        XCTAssertEqual(BottomSheetWorkspaceSnapshot.compactDurationText(25), "25s")
-        XCTAssertEqual(BottomSheetWorkspaceSnapshot.compactDurationText(9.64), "9.6s")
-        XCTAssertEqual(BottomSheetWorkspaceSnapshot.compactDurationText(0.83), "0.8s")
-        XCTAssertEqual(BottomSheetWorkspaceSnapshot.compactDurationText(0.25), "0.3s")
-        XCTAssertEqual(BottomSheetWorkspaceSnapshot.compactDurationText(3_661), "1h 1m")
-        XCTAssertEqual(BottomSheetWorkspaceSnapshot.compactDurationText(90_061), "1d 1h")
-        XCTAssertEqual(BottomSheetWorkspaceSnapshot.compactDurationText(34_218_061), "1y 1m")
+        XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 64), "01:04")
+        XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 25), "25s")
+        XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 9.64), "9.6s")
+        XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 0.83), "0.8s")
+        XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 0.25), "0.3s")
+        XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 3_661), "1h 1m")
+        XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 90_061), "1d 1h")
+        XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 34_218_061), "1y 1mo")
     }
 
     @MainActor
@@ -422,19 +420,6 @@ final class BottomSheetWorkspaceSnapshotFactoryTests: XCTestCase {
 
         return BottomSheetWorkspaceSnapshot.make(
             from: timers,
-            formatRemaining: { seconds in
-                let remaining = Int(seconds.rounded(.down))
-                if remaining >= 3_600 {
-                    let hours = remaining / 3_600
-                    let minutes = (remaining % 3_600) / 60
-                    let secs = remaining % 60
-                    return String(format: "%02d:%02d:%02d", hours, minutes, secs)
-                }
-                let minutes = remaining / 60
-                let secs = remaining % 60
-                return String(format: "%02d:%02d", minutes, secs)
-            },
-            formatShutter: { "\(Int($0))s" },
             ndNotationMode: .stops,
             timeContext: { timer in
                 switch timer.status {
@@ -479,8 +464,6 @@ final class BottomSheetWorkspaceSnapshotFactoryTests: XCTestCase {
         )
         viewModel.scaleMode = .fullStop
         let adapter = BottomSheetWorkspacePresentationAdapter(
-            formatRemaining: viewModel.formatTimerClock,
-            formatShutter: viewModel.formatShutter,
             timeContext: viewModel.timerTimeContext,
             compactCompletedSupplementaryText: viewModel.compactCompletedSupplementaryText
         )

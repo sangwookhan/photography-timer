@@ -35,8 +35,8 @@ struct ShootingSessionDetailView: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(item.title ?? String(localized: "Timer"))
                                     .font(.headline)
-                                if let subtitle = item.identitySubtitle {
-                                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                                if item.exposureSourceLabel != nil {
+                                    TimerExposureLine(item: item, font: .subheadline, secondsFont: .caption)
                                 }
                                 Text(item.remainingText).monospacedDigit()
                                 if let total = item.totalDurationText {

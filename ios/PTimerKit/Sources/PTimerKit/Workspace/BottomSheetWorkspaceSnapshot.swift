@@ -67,11 +67,12 @@ public struct BottomSheetCompactItem: Identifiable, Equatable {
 public struct BottomSheetLargeItem: Identifiable, Equatable {
     public let id: UUID
     public let title: String?
-    /// Identity-first subtitle composed from the exposure source +
-    /// the original timer name. e.g. `"Adjusted Shutter · 16 stops"`.
-    /// Rendered below `title` on the large row so the camera/film
-    /// identity stays at the top of the card.
-    public let identitySubtitle: String?
+    /// Second line: the exposure source and the final exposure value,
+    /// e.g. `Reciprocity` and `01:41 (101s)` (WORKSPACE-CARD-002). Kept
+    /// apart so the source label gives way before the time does. Both are
+    /// `nil` for a timer without a captured source.
+    public let exposureSourceLabel: String?
+    public let exposureNotation: ExposureTimeNotation?
     /// Full VoiceOver label composed from camera + film + source +
     /// status. Captured here so the row view does not have to
     /// re-derive the same composition rule.
@@ -79,7 +80,10 @@ public struct BottomSheetLargeItem: Identifiable, Equatable {
     public let statusLabel: String
     public let status: TimerStatus
     public let identityCue: BottomSheetIdentityCue
-    public let remainingText: String
+    /// Primary state value. The time left inside it is marked with
+    /// `TimeLeftAttribute`; a finished timer's state word holds no mark.
+    public let remaining: AttributedString
+    public var remainingText: String { remaining.plainText }
     public let totalDurationText: String?
     public let timingText: String?
     public let remainingAtCancellationText: String?
@@ -101,6 +105,12 @@ public struct BottomSheetLargeItem: Identifiable, Equatable {
     public let sequenceNumberText: String
     /// End time used to place the row in History; nil while active.
     public let terminalAt: Date?
+}
+
+/// Marks the time left inside a longer text, wherever a translation puts it.
+public enum TimeLeftAttribute: AttributedStringKey {
+    public typealias Value = Bool
+    public static let name = "PTimer.timeLeft"
 }
 
 public struct TimerWorkspaceSection: Identifiable, Equatable {
@@ -165,8 +175,6 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
 
     public static func make(
         from timers: [RunningTimerItem],
-        formatRemaining: (TimeInterval) -> String,
-        formatShutter: (TimeInterval) -> String,
         ndNotationMode: NDNotationMode,
         timeContext: (RunningTimerItem) -> String?,
         compactCompletedSupplementaryText: (RunningTimerItem) -> String?
@@ -184,7 +192,6 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
                     identityCue: identityCue,
                     primaryRemainingText: compactRemainingText(
                         for: timer,
-                        formatRemaining: formatRemaining,
                         compactCompletedSupplementaryText: compactCompletedSupplementaryText
                     ),
                     secondaryTotalText: compactSecondaryText(
@@ -205,8 +212,6 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
 
         let sections = makeSections(
             from: orderedTimers,
-            formatRemaining: formatRemaining,
-            formatShutter: formatShutter,
             ndNotationMode: ndNotationMode,
             timeContext: timeContext
         )
@@ -229,8 +234,6 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
 
     private static func makeSections(
         from timers: [RunningTimerItem],
-        formatRemaining: (TimeInterval) -> String,
-        formatShutter: (TimeInterval) -> String,
         ndNotationMode: NDNotationMode,
         timeContext: (RunningTimerItem) -> String?
     ) -> [TimerWorkspaceSection] {
@@ -241,16 +244,12 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
             makeSection(
                 title: TimerWorkspaceSection.activeTitle,
                 timers: activeTimers,
-                formatRemaining: formatRemaining,
-                formatShutter: formatShutter,
                 ndNotationMode: ndNotationMode,
                 timeContext: timeContext
             ),
             makeSection(
                 title: TimerWorkspaceSection.historyTitle,
                 timers: completedTimers,
-                formatRemaining: formatRemaining,
-                formatShutter: formatShutter,
                 ndNotationMode: ndNotationMode,
                 timeContext: timeContext
             ),
@@ -260,8 +259,6 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
     private static func makeSection(
         title: String,
         timers: [RunningTimerItem],
-        formatRemaining: (TimeInterval) -> String,
-        formatShutter: (TimeInterval) -> String,
         ndNotationMode: NDNotationMode,
         timeContext: (RunningTimerItem) -> String?
     ) -> TimerWorkspaceSection? {
@@ -272,27 +269,20 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
         return TimerWorkspaceSection(
             title: title,
             items: timers.map { timer in
-                let totalDurationText = largeTotalDurationText(for: timer, formatRemaining: formatRemaining)
-                let contextText = largeContextText(
-                    for: timer,
-                    ndNotationMode: ndNotationMode,
-                    formatShutter: formatShutter
-                )
+                let contextText = TimerBasisPresenter.basisText(for: timer, notationMode: ndNotationMode)
                 let identityCue = identityCue(for: timer)
-                let fallbackTitle = largeTitleText(
-                    for: timer,
-                    totalDurationText: totalDurationText,
-                    contextText: contextText
-                )
+                let fallbackTitle = largeTitleText(for: timer, contextText: contextText)
                 let identityTitle = largeIdentityTitle(for: timer, fallback: fallbackTitle)
 
                 return BottomSheetLargeItem(
                     id: timer.id,
                     title: identityTitle,
-                    identitySubtitle: largeIdentitySubtitle(
-                        for: timer,
-                        formatRemaining: formatRemaining
-                    ),
+                    exposureSourceLabel: timer.identitySnapshot.map {
+                        TimerCardIdentityPresenter.sourceLabel(for: $0.exposureSource)
+                    },
+                    exposureNotation: timer.identitySnapshot == nil || timer.duration <= 0
+                        ? nil
+                        : ExposureTimeNotation(seconds: timer.duration),
                     voiceOverLabel: largeVoiceOverLabel(
                         for: timer,
                         statusLabel: visibleStatusLabel(for: timer.status)
@@ -300,7 +290,7 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
                     statusLabel: visibleStatusLabel(for: timer.status),
                     status: timer.status,
                     identityCue: identityCue,
-                    remainingText: largeRemainingText(for: timer, formatRemaining: formatRemaining),
+                    remaining: largeRemaining(for: timer),
                     // The final exposure value now lives on the second
                     // line (`<source> <value>`); the right column shows
                     // timer state only, so no duration is repeated here
@@ -310,7 +300,7 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
                     remainingAtCancellationText: cancellationRemainingText(for: timer),
                     resumeNoticeText: resumeNoticeText(for: timer),
                     resumeCountdownText: timer.resumeTimeRemaining.map {
-                        String(format: String(localized: "Resume in %@ · auto-cancel"), resumeCountdownText($0))
+                        String(format: String(localized: "Resume in %@ · auto-cancel"), ExposureTimeNotation.resumeCountdownText(seconds: $0))
                     },
                     cancellationReasonText: cancellationReasonText(for: timer),
                     contextText: contextText,
@@ -386,33 +376,10 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
         }
     }
 
-    /// Second line: the exposure source paired with the final exposure
-    /// value (the timer's total duration), e.g. `"Corrected Exposure
-    /// 01:40.617"`. The film name and profile qualifier are not
-    /// repeated here — they live in the title — and the duration
-    /// appears only on this line, never again in the right column
-    /// (PTIMER-187). `nil` for timers without a captured source.
-    private static func largeIdentitySubtitle(
-        for timer: RunningTimerItem,
-        formatRemaining: (TimeInterval) -> String
-    ) -> String? {
-        guard let source = timer.identitySnapshot?.exposureSource else {
-            return nil
-        }
-
-        let sourceLabel = TimerCardIdentityPresenter.sourceLabel(for: source)
-        guard timer.duration > 0 else {
-            return sourceLabel
-        }
-
-        return String(format: Copy.exposureLine, sourceLabel, formatRemaining(timer.duration))
-    }
-
-    /// Localization-ready templates for composed card copy. Positional
-    /// placeholders so source/value order can move when localized.
-    private enum Copy {
-        static let exposureLine = "%1$@ %2$@"
-        static let remainingSuffix = String(localized: "%1$@ left")
+    private static func timeLeft(_ text: String) -> AttributedString {
+        var time = AttributedString(text)
+        time[TimeLeftAttribute.self] = true
+        return AttributedString(localized: "\(time) left")
     }
 
     /// VoiceOver label combining slot, film, source, and status.
@@ -540,12 +507,11 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
 
     private static func compactRemainingText(
         for timer: RunningTimerItem,
-        formatRemaining: (TimeInterval) -> String,
         compactCompletedSupplementaryText: (RunningTimerItem) -> String?
     ) -> String {
         switch timer.status {
         case .running, .paused:
-            return compactDurationText(timer.remainingTime)
+            return ExposureTimeNotation.compactTimeLeftText(seconds: timer.remainingTime)
         case .completed:
             return String(localized: "Done")
         case .canceled:
@@ -557,20 +523,11 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
         for timer: RunningTimerItem,
         compactCompletedSupplementaryText: (RunningTimerItem) -> String?
     ) -> String? {
-        switch timer.status {
-        case .completed, .canceled:
-            guard timer.duration > 0 else {
-                return nil
-            }
-
-            return compactDurationText(timer.duration)
-        case .running, .paused:
-            guard timer.duration > 0 else {
-                return nil
-            }
-
-            return compactDurationText(timer.duration)
+        guard timer.duration > 0 else {
+            return nil
         }
+
+        return ExposureTimeNotation(seconds: timer.duration).shortText
     }
 
     private static func compactTertiaryText(
@@ -584,25 +541,22 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
         return compactCompletedSupplementaryText(timer)
     }
 
-    private static func largeRemainingText(
-        for timer: RunningTimerItem,
-        formatRemaining: (TimeInterval) -> String
-    ) -> String {
+    private static func largeRemaining(for timer: RunningTimerItem) -> AttributedString {
         switch timer.status {
         case .running, .paused:
             // Right column shows timer state only; the total/final
             // value lives on the second line, so the remaining time
             // carries a `left` qualifier and never forms a duration
             // pair (PTIMER-187).
-            return String(format: Copy.remainingSuffix, formatRemaining(timer.remainingTime))
+            return timeLeft(ExposureTimeNotation.timeLeftText(seconds: timer.remainingTime))
         case .completed:
-            return String(localized: "Done")
+            return AttributedString(localized: "Done")
         case .canceled:
             // Terminal state only as the primary value; the
             // remaining-at-cancel moves to the meta line so the big
             // value is not a combined "Canceled · N left" string
             // (PTIMER-198).
-            return String(localized: "Canceled")
+            return AttributedString(localized: "Canceled")
         }
     }
 
@@ -625,7 +579,7 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
         guard timer.status == .canceled, let remaining = timer.canceledRemainingTime else {
             return nil
         }
-        return String(format: Copy.remainingSuffix, compactDurationText(remaining))
+        return timeLeft(ExposureTimeNotation.compactTimeLeftText(seconds: remaining)).plainText
     }
 
     private static func cancellationReasonText(for timer: RunningTimerItem) -> String? {
@@ -640,74 +594,31 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
         guard let remaining = timer.resumeTimeRemaining else { return nil }
         return String(
             format: String(localized: "Resume within %@ or this timer will be canceled."),
-            resumeCountdownText(remaining)
+            ExposureTimeNotation.resumeCountdownText(seconds: remaining)
         )
     }
 
-    private static func resumeCountdownText(_ remaining: TimeInterval) -> String {
-        let seconds = Int(ceil(remaining))
-        return String(format: "%d:%02d", seconds / 60, seconds % 60)
-    }
-
-    private static func largeTotalDurationText(
-        for timer: RunningTimerItem,
-        formatRemaining: (TimeInterval) -> String
-    ) -> String? {
-        guard timer.duration > 0 else {
-            return nil
-        }
-
-        return formatRemaining(timer.duration)
-    }
-
-    /// Basis line rendered from structured exposure inputs in the
-    /// current ND notation mode — inputs only, never the final value
-    /// (PTIMER-187). `nil` when the timer has no structured ND/base
-    /// values (legacy/manual), which omits the line.
-    private static func largeContextText(
-        for timer: RunningTimerItem,
-        ndNotationMode: NDNotationMode,
-        formatShutter: (TimeInterval) -> String
-    ) -> String? {
-        TimerBasisPresenter.basisText(
-            for: timer,
-            notationMode: ndNotationMode,
-            formatShutter: formatShutter
-        )
-    }
-
+    /// Title for a timer without an identity snapshot: the name as it was
+    /// saved. Its time stays in it, because such a card has no second line
+    /// to show one.
     private static func largeTitleText(
         for timer: RunningTimerItem,
-        totalDurationText: String?,
         contextText: String?
     ) -> String? {
-        let rawTitle = timer.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !rawTitle.isEmpty else {
+        let title = timer.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else {
             return nil
         }
 
-        var normalizedTitle = rawTitle
-
-        if let totalDurationText, normalizedTitle.contains(totalDurationText) {
-            normalizedTitle = normalizedTitle
-                .replacingOccurrences(of: totalDurationText, with: "")
-                .trimmingCharacters(in: CharacterSet(charactersIn: " -:."))
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-
-        guard !normalizedTitle.isEmpty else {
+        if let contextText, contextText.localizedCaseInsensitiveContains(title) {
             return nil
         }
 
-        if let contextText, contextText.localizedCaseInsensitiveContains(normalizedTitle) {
+        if title == "Timer" || title == "Manual timer" {
             return nil
         }
 
-        if normalizedTitle == "Timer" || normalizedTitle == "Manual timer" {
-            return nil
-        }
-
-        return normalizedTitle
+        return title
     }
 
     private static func visibleStatusLabel(for status: TimerStatus) -> String {
@@ -721,57 +632,5 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
         case .canceled:
             return String(localized: "Canceled")
         }
-    }
-
-    public static func compactDurationText(_ duration: TimeInterval) -> String {
-        let clamped = max(duration, 0)
-
-        if clamped < 10 {
-            let roundedToTenth = (clamped * 10).rounded() / 10
-            return String(format: "%.1fs", roundedToTenth)
-        }
-
-        let roundedDown = Int(clamped.rounded(.down))
-
-        if roundedDown < 60 {
-            return "\(roundedDown)s"
-        }
-
-        if roundedDown < 3_600 {
-            let minutes = roundedDown / 60
-            let seconds = roundedDown % 60
-            return String(format: "%02d:%02d", minutes, seconds)
-        }
-
-        let units: [(label: String, seconds: Int)] = [
-            ("y", 31_536_000),
-            ("m", 2_592_000),
-            ("d", 86_400),
-            ("h", 3_600),
-            ("m", 60),
-        ]
-
-        var remaining = roundedDown
-        var parts: [String] = []
-
-        for unit in units {
-            guard remaining >= unit.seconds else {
-                continue
-            }
-
-            let value = remaining / unit.seconds
-            remaining %= unit.seconds
-            parts.append("\(value)\(unit.label)")
-
-            if parts.count == 2 {
-                break
-            }
-        }
-
-        if parts.isEmpty {
-            return "\(roundedDown)s"
-        }
-
-        return parts.joined(separator: " ")
     }
 }

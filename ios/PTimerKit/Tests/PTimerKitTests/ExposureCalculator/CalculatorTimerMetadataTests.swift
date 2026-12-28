@@ -34,7 +34,7 @@ final class CalculatorTimerMetadataTests: XCTestCase {
 
         XCTAssertEqual(nonEmptyEmissions.count, 1)
         XCTAssertEqual(nonEmptyEmissions.first?.first?.name, "Timer - 2s")
-        XCTAssertEqual(nonEmptyEmissions.first?.first?.basisSummary, "Base 1/30s · 6 stops")
+        XCTAssertEqual(nonEmptyEmissions.first?.first?.basisSummary, "Base 1/30 · 6 stops")
     }
 
     @MainActor
@@ -63,7 +63,7 @@ final class CalculatorTimerMetadataTests: XCTestCase {
         XCTAssertEqual(timer.status, .running)
         XCTAssertEqual(timer.remainingTime, 2, accuracy: 0.0001)
         XCTAssertEqual(timer.duration, 2, accuracy: 0.0001)
-        XCTAssertEqual(timer.basisSummary, "Base 1/30s · 6 stops")
+        XCTAssertEqual(timer.basisSummary, "Base 1/30 · 6 stops")
         XCTAssertEqual(
             viewModel.formatTimeDisplay(timer.remainingTime),
             TimeDisplay(primary: "2s", secondary: "2s")
@@ -146,7 +146,7 @@ final class CalculatorTimerMetadataTests: XCTestCase {
         XCTAssertEqual(viewModel.timers.map(\.name), ["Timer - 8s", "Timer - 2s"])
         XCTAssertEqual(
             viewModel.timers.map(\.basisSummary),
-            ["Base 1s · 3 stops", "Base 1/30s · 6 stops"]
+            ["Base 1s · 3 stops", "Base 1/30 · 6 stops"]
         )
 
         currentDate = startDate.addingTimeInterval(3)
@@ -156,7 +156,7 @@ final class CalculatorTimerMetadataTests: XCTestCase {
         let activeTimer = try XCTUnwrap(viewModel.timers.first { $0.status == .running })
 
         XCTAssertEqual(completedTimer.name, "Timer - 2s")
-        XCTAssertEqual(completedTimer.basisSummary, "Base 1/30s · 6 stops")
+        XCTAssertEqual(completedTimer.basisSummary, "Base 1/30 · 6 stops")
         XCTAssertEqual(activeTimer.name, "Timer - 8s")
         XCTAssertEqual(activeTimer.basisSummary, "Base 1s · 3 stops")
 
@@ -176,7 +176,7 @@ final class CalculatorTimerMetadataTests: XCTestCase {
         XCTAssertEqual(viewModel.timers.map(\.name), ["Timer - 1s", "Timer - 8s"])
         XCTAssertEqual(
             viewModel.timers.map(\.basisSummary),
-            ["Base 1/15s · 4 stops", "Base 1s · 3 stops"]
+            ["Base 1/15 · 4 stops", "Base 1s · 3 stops"]
         )
     }
 
@@ -199,13 +199,13 @@ final class CalculatorTimerMetadataTests: XCTestCase {
 
         let initialTimer = try XCTUnwrap(viewModel.timers.first)
         XCTAssertEqual(initialTimer.name, "Timer - 2s")
-        XCTAssertEqual(initialTimer.basisSummary, "Base 1/30s · 6 stops")
+        XCTAssertEqual(initialTimer.basisSummary, "Base 1/30 · 6 stops")
 
         viewModel.baseShutter = 1
         viewModel.ndStop = 3
 
         let timerAfterInputChange = try XCTUnwrap(viewModel.timers.first)
         XCTAssertEqual(timerAfterInputChange.name, "Timer - 2s")
-        XCTAssertEqual(timerAfterInputChange.basisSummary, "Base 1/30s · 6 stops")
+        XCTAssertEqual(timerAfterInputChange.basisSummary, "Base 1/30 · 6 stops")
     }
 }

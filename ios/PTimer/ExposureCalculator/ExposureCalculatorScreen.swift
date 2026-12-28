@@ -167,8 +167,6 @@ struct ExposureCalculatorScreen: View {
     ) {
         let viewModel = coordinator.viewModel
         let adapter = BottomSheetWorkspacePresentationAdapter(
-            formatRemaining: viewModel.formatTimerClock,
-            formatShutter: viewModel.formatShutter,
             timeContext: viewModel.timerTimeContext,
             compactCompletedSupplementaryText: viewModel.compactCompletedSupplementaryText
         )

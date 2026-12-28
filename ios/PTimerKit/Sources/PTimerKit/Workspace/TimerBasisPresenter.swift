@@ -18,6 +18,9 @@ import PTimerCore
 ///   adjusted shutter is an intermediate distinct from the final
 ///   corrected/target duration.
 ///
+/// Times use the short form (EXPOSURE-065); the base keeps the label it
+/// has on the wheel.
+///
 /// Templates are positional `String(format:)` strings so number/label
 /// placement can move when localized.
 public enum TimerBasisPresenter {
@@ -26,8 +29,7 @@ public enum TimerBasisPresenter {
         baseShutterSeconds: TimeInterval?,
         adjustedShutterSeconds: TimeInterval?,
         exposureSource: ExposureTimerSource?,
-        notationMode: NDNotationMode,
-        formatShutter: (TimeInterval) -> String
+        notationMode: NDNotationMode
     ) -> String? {
         guard let ndStops, let baseShutterSeconds else {
             return nil
@@ -36,8 +38,7 @@ public enum TimerBasisPresenter {
             ndText: NDNotationFormatter.display(forStops: ndStops, mode: notationMode).inline,
             baseShutterSeconds: baseShutterSeconds,
             adjustedShutterSeconds: adjustedShutterSeconds,
-            exposureSource: exposureSource,
-            formatShutter: formatShutter
+            exposureSource: exposureSource
         )
     }
 
@@ -45,10 +46,9 @@ public enum TimerBasisPresenter {
         ndText: String,
         baseShutterSeconds: TimeInterval,
         adjustedShutterSeconds: TimeInterval?,
-        exposureSource: ExposureTimerSource?,
-        formatShutter: (TimeInterval) -> String
+        exposureSource: ExposureTimerSource?
     ) -> String {
-        let baseText = formatShutter(baseShutterSeconds)
+        let baseText = ExposureTimeNotation.selectedShutterText(seconds: baseShutterSeconds)
 
         if includesAdjustedSegment(for: exposureSource),
            let adjustedShutterSeconds {
@@ -56,7 +56,7 @@ public enum TimerBasisPresenter {
                 format: Template.baseNDAdjusted,
                 baseText,
                 ndText,
-                formatShutter(adjustedShutterSeconds)
+                ExposureTimeNotation(seconds: adjustedShutterSeconds).shortText
             )
         }
 
@@ -65,8 +65,7 @@ public enum TimerBasisPresenter {
 
     public static func basisText(
         for timer: RunningTimerItem,
-        notationMode: NDNotationMode,
-        formatShutter: (TimeInterval) -> String
+        notationMode: NDNotationMode
     ) -> String? {
         // A mixed Filter Stack's primary filter value is the captured
         // canonical total in plain decimal stops (FILTER-PERSIST-003):
@@ -78,8 +77,7 @@ public enum TimerBasisPresenter {
                 ndText: FilterWheelPresenter.stopsText(ndStops),
                 baseShutterSeconds: baseShutterSeconds,
                 adjustedShutterSeconds: timer.adjustedShutterSeconds,
-                exposureSource: timer.exposureSource,
-                formatShutter: formatShutter
+                exposureSource: timer.exposureSource
             )
         }
         return basisText(
@@ -87,8 +85,7 @@ public enum TimerBasisPresenter {
             baseShutterSeconds: timer.baseShutterSeconds,
             adjustedShutterSeconds: timer.adjustedShutterSeconds,
             exposureSource: timer.exposureSource,
-            notationMode: notationMode,
-            formatShutter: formatShutter
+            notationMode: notationMode
         )
     }
 

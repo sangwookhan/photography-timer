@@ -10,6 +10,72 @@ import XCTest
 final class TimerExposureTimeNotationTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_000)
 
+    // MARK: Exposure time
+
+    @MainActor
+    func testTimerSurfacesUseOneNotation() throws {
+        for (seconds, short, full) in [(0.0687, "1/15", "1/15 (0.069s)"), (200, "03:20", "03:20 (200s)")] {
+            let item = timer(duration: seconds, base: 1.0 / 30, adjusted: seconds)
+            let snapshot = snapshot(item)
+
+            let large = try XCTUnwrap(snapshot.sections.first?.items.first)
+            XCTAssertEqual(large.exposureSourceLabel, "Reciprocity")
+            XCTAssertEqual(large.exposureNotation?.fullText, full)
+            XCTAssertEqual(large.contextText, "Base 1/30 · 3 stops · Adj \(short)")
+            XCTAssertEqual(snapshot.compactItems.first?.secondaryTotalText, short)
+        }
+    }
+
+    // MARK: Saved timers
+
+    @MainActor
+    func testEarlierSavedTimersKeepTextAndShowNewNotation() throws {
+        let film = "00000000-0000-0000-0000-000000000001"
+        let nameOnly = "00000000-0000-0000-0000-000000000002"
+        let saved = """
+        {"nextTimerOrder": 3, "timers": [
+          {"id": "\(film)", "order": 1, "name": "T-MAX 100 - 200s",
+           "basisSummary": "Base 1/30s · 3 stops · Adjusted 0.267s · T-MAX 100 · Corrected 200s",
+           "filmDisplayName": "T-MAX 100", "exposureSourceRaw": "\(ExposureTimerSource.filmCorrectedExposure.rawValue)",
+           "ndStops": 3, "baseShutterSeconds": 0.03333333333333333, "adjustedShutterSeconds": 0.26666666666666666},
+          {"id": "\(nameOnly)", "order": 2, "name": "Timer - 200s", "basisSummary": "Manual timer"}
+        ]}
+        """
+        let store = SavedMetadataStore(
+            initial: try JSONDecoder().decode(PersistentTimerMetadataCollection.self, from: Data(saved.utf8))
+        )
+        let start = now
+        let manager = RuntimeBackedTimerManaging(tickInterval: 60, dateProvider: { start })
+        for id in [film, nameOnly] {
+            _ = manager.start(id: try XCTUnwrap(UUID(uuidString: id)), duration: 200)
+        }
+        let model = TimerWorkspaceModel(
+            timerManager: manager,
+            metadataPersistenceStore: store,
+            defaultName: TimerStartComposer.defaultName(seconds:)
+        )
+        _ = model.startTimer(duration: 8, name: "New", basisSummary: "")
+
+        // Saved again with a new timer beside them: every byte they had stays.
+        let resaved = try XCTUnwrap(store.saved.last)
+        for original in try XCTUnwrap(store.loadSnapshot()).timers {
+            let copy = try XCTUnwrap(resaved.timers.first { $0.id == original.id })
+            XCTAssertEqual(try sortedJSON(copy), try sortedJSON(original))
+        }
+
+        let items = snapshot(of: model.timers).sections.flatMap(\.items)
+        let filmItem = try XCTUnwrap(items.first { $0.id.uuidString == film })
+        XCTAssertEqual(filmItem.title, "T-MAX 100")
+        XCTAssertEqual(filmItem.exposureNotation?.fullText, "03:20 (200s)")
+        XCTAssertEqual(filmItem.contextText, "Base 1/30 · 3 stops · Adj 1/4")
+
+        // Only the saved name holds this one's time, so it shows once.
+        let nameOnlyItem = try XCTUnwrap(items.first { $0.id.uuidString == nameOnly })
+        XCTAssertEqual(nameOnlyItem.title, "Timer - 200s")
+        XCTAssertNil(nameOnlyItem.exposureSourceLabel)
+        XCTAssertNil(nameOnlyItem.exposureNotation)
+    }
+
     // MARK: Time left
 
     func testTimeLeftTextIsUnchanged() throws {
@@ -44,7 +110,96 @@ final class TimerExposureTimeNotationTests: XCTestCase {
         XCTAssertEqual(canceled.sections.first?.items.first?.remainingAtCancellationText, "03:20 left")
     }
 
+    func testCompactCardDistinguishesMonthsFromMinutes() throws {
+        let days60: TimeInterval = 60 * 86_400
+        let running = try XCTUnwrap(snapshot(timer(duration: days60)).compactItems.first)
+        XCTAssertEqual(running.secondaryTotalText, "≈2mo")
+        XCTAssertEqual(running.primaryRemainingText, "2mo")
+
+        // The time left on a canceled full-screen card uses the same units.
+        let canceled = snapshot(timer(duration: days60, timeLeft: days60, status: .canceled))
+        XCTAssertEqual(canceled.sections.first?.items.first?.remainingAtCancellationText, "2mo left")
+    }
+
+    // MARK: Basis line
+
+    func testBasisLineKeepsSelectedBaseLabel() throws {
+        // The ladder's 25s entry calculates as 23.8 s.
+        let base = try XCTUnwrap(
+            zip(ExposureScale.oneThirdStop.shutterSteps, ExposureScale.oneThirdStopShutterCameraLabels)
+                .first { $0.1 == "25s" }?.0.seconds
+        )
+        let item = timer(duration: 600, base: base, adjusted: base * 8)
+        XCTAssertEqual(
+            snapshot(item).sections.first?.items.first?.contextText,
+            "Base 25s · 3 stops · Adj 03:10"
+        )
+    }
+
+    // MARK: New timers
+
+    @MainActor
+    func testNewTimerNameUsesFullNotation() throws {
+        let viewModel = makeViewModel()
+        viewModel.baseShutter = 25 * 8
+        viewModel.ndStop = 0
+        viewModel.startTimer()
+        XCTAssertEqual(viewModel.timers.first?.name, "Timer - 03:20 (200s)")
+
+        viewModel.selectPresetFilm(try tMax100())
+        viewModel.startFilmAdjustedShutterTimer()
+        XCTAssertEqual(viewModel.timers.first?.name, "Timer - 03:20 (200s)")
+
+        viewModel.startTimer()
+        let corrected = try XCTUnwrap(viewModel.timers.first)
+        let duration = ExposureTimeNotation(seconds: corrected.duration).fullText
+        XCTAssertEqual(corrected.name, "T-MAX 100 - \(duration)")
+        XCTAssertEqual(
+            corrected.basisSummary,
+            "Base 03:20 · 0 stops · Adjusted 03:20 (200s) · T-MAX 100 · Corrected \(duration)"
+        )
+
+        viewModel.setTargetShutter(200)
+        viewModel.startTargetShutterTimer()
+        XCTAssertEqual(viewModel.timers.first?.name, "T-MAX 100 · Target - 03:20 (200s)")
+
+        viewModel.startTimer(from: 0.0687)
+        XCTAssertEqual(viewModel.timers.first?.name, "Timer - 1/15 (0.069s)")
+
+        // Repeating a timer copies its saved name, whatever notation it holds.
+        let earlier = timer(name: "T-MAX 100 - 0.069s", duration: 0.0687)
+        let id = try XCTUnwrap(viewModel.cloneTimer(from: earlier))
+        XCTAssertEqual(viewModel.timers.first { $0.id == id }?.name, "T-MAX 100 - 0.069s")
+    }
+
+    @MainActor
+    func testSubsecondTimerKeepsPreciseDuration() throws {
+        let viewModel = makeViewModel()
+        viewModel.baseShutter = 1.0 / 125
+        viewModel.ndStop = 3
+        let result = try viewModel.calculationResult.get().resultShutterSeconds
+        XCTAssertLessThan(result, 1)
+        viewModel.startTimer()
+
+        let started = try XCTUnwrap(viewModel.timers.first)
+        XCTAssertEqual(started.duration, result)
+        XCTAssertEqual(started.name, "Timer - \(ExposureTimeNotation(seconds: result).fullText)")
+    }
+
     // MARK: Helpers
+
+    @MainActor
+    private func makeViewModel() -> ExposureCalculatorViewModel {
+        let start = now
+        return ExposureCalculatorViewModel(
+            calculator: ExposureCalculator(),
+            timerManager: RuntimeBackedTimerManaging(tickInterval: 60, dateProvider: { start })
+        )
+    }
+
+    private func tMax100() throws -> FilmIdentity {
+        try XCTUnwrap(LaunchPresetFilmCatalogV2.films.first { $0.canonicalStockName == "T-MAX 100" })
+    }
 
     private func timer(
         name: String = "Timer - 8s",
@@ -81,13 +236,34 @@ final class TimerExposureTimeNotationTests: XCTestCase {
     }
 
     private func snapshot(_ timers: RunningTimerItem...) -> BottomSheetWorkspaceSnapshot {
+        snapshot(of: timers)
+    }
+
+    private func snapshot(of timers: [RunningTimerItem]) -> BottomSheetWorkspaceSnapshot {
         BottomSheetWorkspaceSnapshot.make(
             from: timers,
-            formatRemaining: ExposureCalculator().formatExtendedClock,
-            formatShutter: ExposureCalculator().formatShutter,
             ndNotationMode: .stops,
             timeContext: { _ in nil },
             compactCompletedSupplementaryText: { _ in nil }
         )
     }
+
+    private func sortedJSON(_ snapshot: PersistentTimerMetadataSnapshot) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return String(decoding: try encoder.encode(snapshot), as: UTF8.self)
+    }
+}
+
+private final class SavedMetadataStore: TimerMetadataPersistenceStoring {
+    private let initial: PersistentTimerMetadataCollection
+    private(set) var saved: [PersistentTimerMetadataCollection] = []
+
+    init(initial: PersistentTimerMetadataCollection) {
+        self.initial = initial
+    }
+
+    func loadSnapshot() -> PersistentTimerMetadataCollection? { initial }
+    func saveSnapshot(_ snapshot: PersistentTimerMetadataCollection) { saved.append(snapshot) }
+    func clearSnapshot() {}
 }

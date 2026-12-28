@@ -265,7 +265,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// captured-identity metadata. Re-instantiated per call so the
     /// shutter formatter always reflects the live `calculator`.
     private var timerStartComposer: TimerStartComposer {
-        TimerStartComposer(formatShutter: calculator.formatShutter)
+        TimerStartComposer()
     }
 
     /// Stateless projection helper for per-camera-slot page state.
@@ -285,9 +285,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         let timerWorkspaceModel = TimerWorkspaceModel(
             timerManager: dependencies.timerManager,
             metadataPersistenceStore: dependencies.metadataPersistenceStore,
-            defaultName: { duration in
-                String(localized: "Timer - \(calculatorModel.calculator.formatShutter(duration))")
-            },
+            defaultName: TimerStartComposer.defaultName(seconds:),
             sessionStore: dependencies.shootingSessionStore,
             timingStore: dependencies.shootingSessionTimingStore,
             noteStore: dependencies.shootingSessionNoteStore
@@ -421,9 +419,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         self.timerWorkspaceModel = TimerWorkspaceModel(
             timerManager: timerManager,
             metadataPersistenceStore: metadataPersistenceStore,
-            defaultName: { duration in
-                String(localized: "Timer - \(calculator.formatShutter(duration))")
-            }
+            defaultName: TimerStartComposer.defaultName(seconds:)
         )
         self.filmSelectionModel = FilmSelectionModel(
             presetFilms: presetFilms,
@@ -1744,10 +1740,6 @@ public final class ExposureCalculatorViewModel: ObservableObject {
 
     public func formatShutter(_ seconds: TimeInterval) -> String {
         calculator.formatShutter(seconds)
-    }
-
-    public func formatTimerClock(_ seconds: TimeInterval) -> String {
-        calculator.formatExtendedClock(seconds)
     }
 
     public func formatDateTime(_ date: Date) -> String {

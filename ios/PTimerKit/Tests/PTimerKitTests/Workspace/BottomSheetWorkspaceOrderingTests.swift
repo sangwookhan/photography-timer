@@ -274,19 +274,6 @@ final class BottomSheetWorkspaceOrderingTests: XCTestCase {
 
         return BottomSheetWorkspaceSnapshot.make(
             from: timers,
-            formatRemaining: { seconds in
-                let remaining = Int(seconds.rounded(.down))
-                if remaining >= 3_600 {
-                    let hours = remaining / 3_600
-                    let minutes = (remaining % 3_600) / 60
-                    let secs = remaining % 60
-                    return String(format: "%02d:%02d:%02d", hours, minutes, secs)
-                }
-                let minutes = remaining / 60
-                let secs = remaining % 60
-                return String(format: "%02d:%02d", minutes, secs)
-            },
-            formatShutter: { "\(Int($0))s" },
             ndNotationMode: .stops,
             timeContext: { timer in
                 switch timer.status {

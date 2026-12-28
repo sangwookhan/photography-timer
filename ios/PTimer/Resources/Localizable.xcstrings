@@ -319,13 +319,13 @@
         }
       }
     },
-    "%@ · Target - %@" : {
+    "%@ · Target" : {
       "extractionState" : "stale",
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · 목표 - %@"
+            "value" : "%@ · 목표"
           }
         }
       }
@@ -420,14 +420,14 @@
         }
       }
     },
-    "%1$@ left" : {
-      "comment" : "Remaining-time suffix on a running timer card. %1$@ = duration.",
+    "%@ left" : {
+      "comment" : "Remaining-time suffix on a running timer card. %@ = duration.",
       "extractionState" : "stale",
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ 남음"
+            "value" : "%@ 남음"
           }
         }
       }
@@ -5049,13 +5049,13 @@
         }
       }
     },
-    "Target - %@" : {
+    "Target" : {
       "extractionState" : "stale",
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "목표 - %@"
+            "value" : "목표"
           }
         }
       }
@@ -5363,13 +5363,13 @@
         }
       }
     },
-    "Timer - %@" : {
+    "Timer" : {
       "extractionState" : "stale",
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "타이머 - %@"
+            "value" : "타이머"
           }
         }
       }

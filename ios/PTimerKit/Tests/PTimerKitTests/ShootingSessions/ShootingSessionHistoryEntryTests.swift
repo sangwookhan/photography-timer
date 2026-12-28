@@ -256,7 +256,7 @@ private struct FixedSessionStore: ShootingSessionStoring {
 private extension NoteRig {
     var snapshot: BottomSheetWorkspaceSnapshot {
         .make(
-            from: model.timers, formatRemaining: { String($0) }, formatShutter: { String($0) },
+            from: model.timers,
             ndNotationMode: .stops, timeContext: { _ in nil }, compactCompletedSupplementaryText: { _ in nil }
         )
     }

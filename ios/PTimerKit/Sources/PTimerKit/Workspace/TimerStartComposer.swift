@@ -7,8 +7,7 @@ import PTimerCore
 /// Pure value composer for a timer start event. Produces the
 /// display name, basis summary, and captured-identity metadata
 /// that flow into `TimerWorkspaceModel.startTimer(...)`. Holds no
-/// child model references; receives every fact through `Input`
-/// and a `formatShutter` closure.
+/// child model references; receives every fact through `Input`.
 public struct TimerStartComposer {
 
     public enum Source {
@@ -120,7 +119,7 @@ public struct TimerStartComposer {
         }
     }
 
-    public let formatShutter: (TimeInterval) -> String
+    public init() {}
 
     public func compose(_ input: Input) -> Payload {
         let name = makeName(input)
@@ -321,27 +320,43 @@ public struct TimerStartComposer {
     /// It stays a duration-tagged fallback used only by surfaces
     /// without an identity snapshot (e.g. VoiceOver / the legacy dock).
     private func makeName(_ input: Input) -> String {
-        let targetLabel = formatShutter(input.targetDuration)
-        guard input.result != nil else {
-            return String(localized: "Timer - \(targetLabel)")
-        }
+        // Without a quantified result there is nothing to name but the time.
+        let namesIdentity = input.result != nil
+            && (input.source != .filmCorrectedExposure
+                || input.filmModeResult?.hasQuantifiedCorrectedExposure == true)
+        return Self.name(
+            source: namesIdentity ? input.source.timerExposureSource : nil,
+            filmName: input.selectedPresetFilm?.canonicalStockName,
+            seconds: input.targetDuration
+        )
+    }
 
-        switch input.source {
-        case .filmCorrectedExposure:
-            guard input.filmModeResult?.hasQuantifiedCorrectedExposure == true,
-                  let film = input.selectedPresetFilm else {
-                return String(localized: "Timer - \(targetLabel)")
-            }
-            return "\(film.canonicalStockName) - \(targetLabel)"
-        case .targetShutter:
-            // When a film is selected the film name precedes the
-            // `Target` segment, matching the corrected-exposure shape.
-            if let film = input.selectedPresetFilm {
-                return String(localized: "\(film.canonicalStockName) · Target - \(targetLabel)")
-            }
-            return String(localized: "Target - \(targetLabel)")
-        case .digitalResult, .filmAdjustedShutter, .manual:
-            return String(localized: "Timer - \(targetLabel)")
+    /// Name of a timer started without a calculation.
+    public static func defaultName(seconds: TimeInterval) -> String {
+        name(source: nil, filmName: nil, seconds: seconds)
+    }
+
+    private static func name(
+        source: ExposureTimerSource?,
+        filmName: String?,
+        seconds: TimeInterval
+    ) -> String {
+        "\(identityText(source: source, filmName: filmName)) - \(ExposureTimeNotation(seconds: seconds).fullText)"
+    }
+
+    /// The part of a timer's name before its time: `T-MAX 100`,
+    /// `T-MAX 100 · Target`, `Target` or `Timer`. The Lock Screen shows it
+    /// beside a time of its own.
+    static func identityText(source: ExposureTimerSource?, filmName: String?) -> String {
+        switch (source, filmName) {
+        case (.filmCorrectedExposure, let filmName?):
+            return filmName
+        case (.targetShutter, let filmName?):
+            return String(localized: "\(filmName) · Target")
+        case (.targetShutter, nil):
+            return String(localized: "Target")
+        case (.filmCorrectedExposure, nil), (.digitalResult, _), (.filmAdjustedShutter, _), (nil, _):
+            return String(localized: "Timer")
         }
     }
 
@@ -352,18 +367,18 @@ public struct TimerStartComposer {
             return String(localized: "Manual timer")
         }
 
-        let adjustedShutter = formatShutter(result.resultShutterSeconds)
-        let baseSummary = String(localized: "Base \(formatShutter(result.baseShutterSeconds)) · \(ndStopLabel(for: result.ndStep))")
+        let adjustedShutter = ExposureTimeNotation(seconds: result.resultShutterSeconds).fullText
+        let baseSummary = String(localized: "Base \(ExposureTimeNotation.selectedShutterText(seconds: result.baseShutterSeconds)) · \(ndStopLabel(for: result.ndStep))")
 
         // Target Shutter timers append a `Target <duration>` segment
-        // so the dock subtitle reads e.g. `Base 1/30s · 6 stops ·
-        // Target 20m` even in the digital workflow. The film-mode
+        // so the dock subtitle reads e.g. `Base 1/30 · 6 stops ·
+        // Target 20:00 (1200s)` even in the digital workflow. The film-mode
         // block below still adds Adjusted / film-name segments when
         // relevant.
         var targetSegment: String?
         if input.source == .targetShutter,
            let target = input.targetShutterSeconds {
-            targetSegment = String(localized: "Target \(formatShutter(target))")
+            targetSegment = String(localized: "Target \(ExposureTimeNotation(seconds: target).fullText)")
         }
 
         guard let filmModeResult = input.filmModeResult else {
@@ -384,7 +399,7 @@ public struct TimerStartComposer {
 
         if input.source == .filmCorrectedExposure,
            let correctedExposureSeconds = filmModeResult.correctedExposure.correctedExposureSeconds {
-            segments.append(String(localized: "Corrected \(formatShutter(correctedExposureSeconds))"))
+            segments.append(String(localized: "Corrected \(ExposureTimeNotation(seconds: correctedExposureSeconds).fullText)"))
         }
 
         if let targetSegment {
@@ -422,8 +437,5 @@ public struct TimerStartComposer {
         // here because `wholeStops == nil` implies a fractional
         // component).
         return String(localized: "\(valueText) stops")
-    }
-    public init(formatShutter: @escaping (TimeInterval) -> String) {
-        self.formatShutter = formatShutter
     }
 }

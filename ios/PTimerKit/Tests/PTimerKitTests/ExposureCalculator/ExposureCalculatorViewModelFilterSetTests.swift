@@ -889,8 +889,8 @@ final class ExposureCalculatorFilterSetTests: XCTestCase {
         XCTAssertEqual(entry.originalUnit, .filterFactor)
         XCTAssertEqual(timer.filterReferenceText, "Lee: Big Stopper ND1000 · Standard 2 stops")
         XCTAssertEqual(
-            TimerBasisPresenter.basisText(for: timer, notationMode: .filterFactor, formatShutter: { _ in "1/30s" }),
-            "Base 1/30s · 12 stops"
+            TimerBasisPresenter.basisText(for: timer, notationMode: .filterFactor),
+            "Base 1/30 · 12 stops"
         )
     }
 

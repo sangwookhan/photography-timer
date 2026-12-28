@@ -232,21 +232,6 @@ extension XCTestCase {
 
         return BottomSheetWorkspaceSnapshot.make(
             from: timers,
-            formatRemaining: { seconds in
-                let remaining = Int(seconds.rounded(.down))
-                if remaining >= 3_600 {
-                    let hours = remaining / 3_600
-                    let minutes = (remaining % 3_600) / 60
-                    let secs = remaining % 60
-                    return String(format: "%02d:%02d:%02d", hours, minutes, secs)
-                }
-                let minutes = remaining / 60
-                let secs = remaining % 60
-                return String(format: "%02d:%02d", minutes, secs)
-            },
-            formatShutter: { seconds in
-                seconds < 1 ? "1/\(Int((1 / seconds).rounded()))s" : "\(Int(seconds.rounded()))s"
-            },
             ndNotationMode: .stops,
             timeContext: { timer in
                 switch timer.status {

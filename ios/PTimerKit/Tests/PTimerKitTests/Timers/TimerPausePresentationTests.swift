@@ -64,8 +64,6 @@ final class TimerPausePresentationTests: XCTestCase {
     private func snapshot(_ timers: [RunningTimerItem]) -> BottomSheetWorkspaceSnapshot {
         .make(
             from: timers,
-            formatRemaining: { BottomSheetWorkspaceSnapshot.compactDurationText($0) },
-            formatShutter: { String($0) },
             ndNotationMode: .stops,
             timeContext: { _ in "Canceled recently" },
             compactCompletedSupplementaryText: { _ in nil }

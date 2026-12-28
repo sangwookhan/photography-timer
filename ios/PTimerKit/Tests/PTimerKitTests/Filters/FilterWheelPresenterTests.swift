@@ -303,17 +303,16 @@ final class FilterWheelPresenterTests: XCTestCase {
                 exposureSource: .digitalResult, ndStops: 12, baseShutterSeconds: 1.0 / 30.0, filterSummary: summary
             )
         }
-        let format: (TimeInterval) -> String = { _ in "1/30s" }
         let mixed = timer(summary: [FilterSummaryEntry(sourceKind: .filterSet, canonicalStops: 12, calculationMode: .fixed, contributedStops: 12)])
-        XCTAssertEqual(TimerBasisPresenter.basisText(for: mixed, notationMode: .filterFactor, formatShutter: format), "Base 1/30s · 12 stops")
+        XCTAssertEqual(TimerBasisPresenter.basisText(for: mixed, notationMode: .filterFactor), "Base 1/30 · 12 stops")
         // A decimal total renders as plain stops, never as a ladder fraction.
         let halfStop = RunningTimerItem(
             id: UUID(), order: 1, name: "t", basisSummary: "", duration: 10, startDate: now, endDate: now, pausedRemainingTime: nil, pausedAt: nil, status: .running, referenceDate: now,
             exposureSource: .digitalResult, ndStops: 6.5, baseShutterSeconds: 1.0 / 30.0,
             filterSummary: [FilterSummaryEntry(sourceKind: .filterSet, canonicalStops: 1.5, calculationMode: .cplLoss, contributedStops: 1.5)]
         )
-        XCTAssertEqual(TimerBasisPresenter.basisText(for: halfStop, notationMode: .stops, formatShutter: format), "Base 1/30s · 6.5 stops")
+        XCTAssertEqual(TimerBasisPresenter.basisText(for: halfStop, notationMode: .stops), "Base 1/30 · 6.5 stops")
         let standardOnly = timer(summary: [FilterSummaryEntry(sourceKind: .standard, canonicalStops: 12, contributedStops: 12)])
-        XCTAssertEqual(TimerBasisPresenter.basisText(for: standardOnly, notationMode: .filterFactor, formatShutter: format), "Base 1/30s · ND4000")
+        XCTAssertEqual(TimerBasisPresenter.basisText(for: standardOnly, notationMode: .filterFactor), "Base 1/30 · ND4000")
     }
 }

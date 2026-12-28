@@ -43,6 +43,13 @@ public struct ExposureTimeNotation: Equatable, Hashable, Sendable {
             : ExposureTimeNotation(seconds: seconds)
     }
 
+    /// A Base Shutter the photographer picked: its ladder label (`25s`, whose
+    /// exact time is 23.8 s), or the short form off the ladder.
+    public static func selectedShutterText(seconds: Double) -> String {
+        ExposureScale.oneThirdStopShutterCameraLabel(forSeconds: seconds)
+            ?? ExposureTimeNotation(seconds: seconds).shortText
+    }
+
     private init(primaryText: String, secondsText: String?) {
         self.primaryText = primaryText
         self.secondsText = secondsText

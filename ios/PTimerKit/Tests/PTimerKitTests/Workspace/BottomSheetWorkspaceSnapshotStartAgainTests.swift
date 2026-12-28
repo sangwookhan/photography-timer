@@ -368,12 +368,12 @@ final class BottomSheetStartAgainTests: XCTestCase {
         let largeItem = try XCTUnwrap(harness.snapshotStore.snapshot.sections.first?.items.first)
 
         XCTAssertEqual(timer.name, "Timer - 4s")
-        XCTAssertEqual(timer.basisSummary, "Base 1/15s · 6 stops")
+        XCTAssertEqual(timer.basisSummary, "Base 1/15 · 6 stops")
         XCTAssertEqual(timer.duration, 4, accuracy: 0.0001)
         XCTAssertEqual(compactItem.id, timer.id)
         XCTAssertEqual(largeItem.id, timer.id)
         XCTAssertEqual(largeItem.contextText, timer.basisSummary)
-        XCTAssertEqual(largeItem.remainingText, harness.viewModel.formatTimerClock(4) + " left")
+        XCTAssertEqual(largeItem.remainingText, ExposureTimeNotation.timeLeftText(seconds: 4) + " left")
         XCTAssertFalse(harness.stateStore.isExpanded)
         XCTAssertEqual(harness.stateStore.detent, .compact)
     }
@@ -455,19 +455,6 @@ final class BottomSheetStartAgainTests: XCTestCase {
 
         return BottomSheetWorkspaceSnapshot.make(
             from: timers,
-            formatRemaining: { seconds in
-                let remaining = Int(seconds.rounded(.down))
-                if remaining >= 3_600 {
-                    let hours = remaining / 3_600
-                    let minutes = (remaining % 3_600) / 60
-                    let secs = remaining % 60
-                    return String(format: "%02d:%02d:%02d", hours, minutes, secs)
-                }
-                let minutes = remaining / 60
-                let secs = remaining % 60
-                return String(format: "%02d:%02d", minutes, secs)
-            },
-            formatShutter: { "\(Int($0))s" },
             ndNotationMode: .stops,
             timeContext: { timer in
                 switch timer.status {
@@ -512,8 +499,6 @@ final class BottomSheetStartAgainTests: XCTestCase {
         )
         viewModel.scaleMode = .fullStop
         let adapter = BottomSheetWorkspacePresentationAdapter(
-            formatRemaining: viewModel.formatTimerClock,
-            formatShutter: viewModel.formatShutter,
             timeContext: viewModel.timerTimeContext,
             compactCompletedSupplementaryText: viewModel.compactCompletedSupplementaryText
         )

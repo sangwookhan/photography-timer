@@ -141,7 +141,8 @@ final class BottomSheetIdentityPaletteTests: XCTestCase {
             let row = try XCTUnwrap(snapshot.sections.first?.items.first)
 
             XCTAssertEqual(row.title, "Camera 2 · CHS 100 II")
-            XCTAssertEqual(row.identitySubtitle, "Adjusted Exposure 01:00")
+            XCTAssertEqual(row.exposureSourceLabel, "Adjusted Exposure")
+            XCTAssertEqual(row.exposureNotation?.fullText, "01:00 (60s)")
         }
 
         // Large VoiceOver label
@@ -352,19 +353,6 @@ final class BottomSheetIdentityPaletteTests: XCTestCase {
 
         return BottomSheetWorkspaceSnapshot.make(
             from: timers,
-            formatRemaining: { seconds in
-                let remaining = Int(seconds.rounded(.down))
-                if remaining >= 3_600 {
-                    let hours = remaining / 3_600
-                    let minutes = (remaining % 3_600) / 60
-                    let secs = remaining % 60
-                    return String(format: "%02d:%02d:%02d", hours, minutes, secs)
-                }
-                let minutes = remaining / 60
-                let secs = remaining % 60
-                return String(format: "%02d:%02d", minutes, secs)
-            },
-            formatShutter: { "\(Int($0))s" },
             ndNotationMode: .stops,
             timeContext: { timer in
                 switch timer.status {

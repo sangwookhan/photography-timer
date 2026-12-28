@@ -27,16 +27,16 @@ final class ExposureCalculatorViewModelFormatTests: XCTestCase {
         )
         viewModel.scaleMode = .fullStop
 
-        XCTAssertEqual(viewModel.formatTimerClock(0), "0s")
-        XCTAssertEqual(viewModel.formatTimerClock(5), "5s")
-        XCTAssertEqual(viewModel.formatTimerClock(59), "59s")
-        XCTAssertEqual(viewModel.formatTimerClock(60), "01:00")
-        XCTAssertEqual(viewModel.formatTimerClock(65), "01:05")
-        XCTAssertEqual(viewModel.formatTimerClock(3599), "59:59")
-        XCTAssertEqual(viewModel.formatTimerClock(3600), "01:00:00")
-        XCTAssertEqual(viewModel.formatTimerClock(90_000), "1d 01:00:00")
-        XCTAssertEqual(viewModel.formatTimerClock(2_592_000), "1mo 00:00:00")
-        XCTAssertEqual(viewModel.formatTimerClock(31_536_000), "1y 00:00:00")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 0), "0s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 5), "5s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 59), "59s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 60), "01:00")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 65), "01:05")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 3599), "59:59")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 3600), "01:00:00")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 90_000), "1d 01:00:00")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 2_592_000), "1mo 00:00:00")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 31_536_000), "1y 00:00:00")
     }
 
     @MainActor
@@ -47,8 +47,8 @@ final class ExposureCalculatorViewModelFormatTests: XCTestCase {
         )
         viewModel.scaleMode = .fullStop
 
-        XCTAssertEqual(viewModel.formatTimerClock(0.9), "0.9s")
-        XCTAssertEqual(viewModel.formatTimerClock(-3), "0s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 0.9), "0.9s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: -3), "0s")
     }
 
     @MainActor

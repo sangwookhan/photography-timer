@@ -65,10 +65,7 @@ private struct LockScreenTimerTargetView: View {
                     .monospacedDigit()
                     .lineLimit(1)
 
-                Text(target.timerName)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                LockScreenTimerNameLine(target: target, font: .caption, secondsFont: .caption2)
             } else {
                 Text("No active timer")
                     .font(.system(size: 28, weight: .semibold, design: .rounded))
@@ -107,10 +104,7 @@ private struct LockScreenTimerTargetIslandView: View {
                 .font(.caption)
             VStack(alignment: .leading, spacing: 2) {
                 if let target {
-                    Text(target.timerName)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    LockScreenTimerNameLine(target: target, font: .caption2, secondsFont: .system(size: 9))
                     Text(target.endDate, style: .time)
                         .font(.headline.monospacedDigit())
                 } else {
@@ -124,6 +118,54 @@ private struct LockScreenTimerTargetIslandView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
+    }
+}
+
+/// The name truncates before the time does, and the seconds in parentheses
+/// move below rather than being cut (EXPOSURE-067). The widget cannot link
+/// PTimerKit, so it draws the notation's two parts itself.
+private struct LockScreenTimerNameLine: View {
+    let target: ScheduledTimerTarget
+    let font: Font
+    let secondsFont: Font
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(target.timerName)
+                .font(font)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            if let exposureSeconds = target.exposureSeconds {
+                time(ExposureTimeNotation(seconds: exposureSeconds))
+                    .layoutPriority(1)
+            }
+        }
+    }
+
+    private func time(_ notation: ExposureTimeNotation) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) { parts(notation) }
+            VStack(alignment: .leading, spacing: 0) { parts(notation) }
+        }
+        .monospacedDigit()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: notation.fullText))
+    }
+
+    @ViewBuilder
+    private func parts(_ notation: ExposureTimeNotation) -> some View {
+        Text(verbatim: notation.primaryText)
+            .font(font)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize()
+        if let secondsText = notation.secondsText {
+            Text(verbatim: secondsText)
+                .font(secondsFont)
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
+                .fixedSize()
+        }
     }
 }
 

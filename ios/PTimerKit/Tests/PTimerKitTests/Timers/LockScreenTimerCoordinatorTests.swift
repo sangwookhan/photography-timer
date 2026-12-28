@@ -147,8 +147,7 @@ final class LockScreenTimerCoordinatorTests: XCTestCase {
     func testExposedNamesCarrySelectedModelLabelOnlyForNonDefaultModels() throws {
         // Two running timers from the same film: a non-default
         // "App formula" model and the default model. The lock-screen
-        // names must distinguish them while keeping the default
-        // timer's name byte-for-byte unchanged.
+        // names must distinguish them; the time travels beside the name.
         let appFormulaTimer = makeRunningTimer(
             order: 2,
             name: "Tri-X 400 - 20m",
@@ -171,13 +170,13 @@ final class LockScreenTimerCoordinatorTests: XCTestCase {
 
         XCTAssertEqual(
             target.representativeTimerName,
-            "Tri-X 400 - 20m · App formula",
+            "Tri-X 400 · App formula",
             "The representative name must expose the non-default model label."
         )
         XCTAssertEqual(
             target.scheduledTargets.map(\.timerName),
-            ["Tri-X 400 - 20m · App formula", "Tri-X 400 - 30m"],
-            "Scheduled targets must distinguish the models; default names stay unchanged."
+            ["Tri-X 400 · App formula", "Tri-X 400"],
+            "Scheduled targets must distinguish the models."
         )
     }
 

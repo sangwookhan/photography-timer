@@ -34,4 +34,27 @@ final class LockScreenLiveActivityContentStateTests: XCTestCase {
         XCTAssertEqual(state.displayTarget(at: Date(timeIntervalSince1970: 120))?.timerName, "30s timer")
         XCTAssertEqual(state.displayTarget(at: Date(timeIntervalSince1970: 131))?.timerName, "2m timer")
     }
+
+    /// ActivityKit drops a state above 4 KB without an error the app shows.
+    func testTwentyTimersWithLongestNamesFitTheActivityStateLimit() throws {
+        let film = try XCTUnwrap(
+            LaunchPresetFilmCatalogV2.films.map(\.canonicalStockName).max { $0.utf8.count < $1.utf8.count }
+        )
+        let start = Date(timeIntervalSince1970: 1_798_000_000.123_456)
+        let targets = (1...20).map { index in
+            ScheduledTimerTarget(
+                timerID: UUID(),
+                timerName: "\(film) · 목표 · App formula",
+                exposureSeconds: 57_622.123_456_789 + Double(index),
+                endDate: start.addingTimeInterval(57_622.123_456_789 + Double(index))
+            )
+        }
+        let state = TimerTargetLiveActivityAttributes.ContentState(
+            representativeTimerName: targets[0].timerName,
+            representativeEndDate: targets[0].endDate,
+            scheduledTargets: targets
+        )
+        let size = try JSONEncoder().encode(state).count
+        XCTAssertLessThanOrEqual(size, 4_096, "\(film): \(size) bytes")
+    }
 }

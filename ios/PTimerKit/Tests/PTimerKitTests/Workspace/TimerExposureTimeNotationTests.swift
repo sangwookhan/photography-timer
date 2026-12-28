@@ -23,7 +23,41 @@ final class TimerExposureTimeNotationTests: XCTestCase {
             XCTAssertEqual(large.exposureNotation?.fullText, full)
             XCTAssertEqual(large.contextText, "Base 1/30 · 3 stops · Adj \(short)")
             XCTAssertEqual(snapshot.compactItems.first?.secondaryTotalText, short)
+
+            let target = try XCTUnwrap(lockScreenTarget(item))
+            XCTAssertEqual(target.timerName, "T-MAX 100")
+            XCTAssertEqual(target.exposureSeconds, seconds)
         }
+    }
+
+    /// The name keeps the shape it has in a saved timer, less its time.
+    @MainActor
+    func testLockScreenNameLeavesTimeToItsOwnField() throws {
+        let cases: [(ExposureTimerSource?, String?, String?, String)] = [
+            (.filmCorrectedExposure, "T-MAX 100", nil, "T-MAX 100"),
+            (.filmCorrectedExposure, "T-MAX 100", "App formula", "T-MAX 100 · App formula"),
+            (.filmCorrectedExposure, nil, nil, "Timer"),
+            (.filmAdjustedShutter, "T-MAX 100", nil, "Timer"),
+            (.digitalResult, nil, nil, "Timer"),
+            (.targetShutter, "T-MAX 100", nil, "T-MAX 100 · Target"),
+            (.targetShutter, nil, nil, "Target"),
+            (nil, nil, nil, "Timer - 8s"),
+        ]
+        for (source, film, model, name) in cases {
+            let item = timer(name: "Timer - 8s", duration: 8, source: source, film: film, model: model)
+            let target = try XCTUnwrap(lockScreenTarget(item))
+            XCTAssertEqual(target.timerName, name)
+            XCTAssertEqual(target.exposureSeconds, source == nil ? nil : 8)
+        }
+    }
+
+    func testLockScreenTargetFromEarlierVersionDecodesWithoutTime() throws {
+        let json = """
+        {"timerID": "00000000-0000-0000-0000-000000000001", "timerName": "Timer - 8s", "endDate": 0}
+        """
+        let target = try JSONDecoder().decode(ScheduledTimerTarget.self, from: Data(json.utf8))
+        XCTAssertEqual(target.timerName, "Timer - 8s")
+        XCTAssertNil(target.exposureSeconds)
     }
 
     // MARK: Saved timers
@@ -68,6 +102,9 @@ final class TimerExposureTimeNotationTests: XCTestCase {
         XCTAssertEqual(filmItem.title, "T-MAX 100")
         XCTAssertEqual(filmItem.exposureNotation?.fullText, "03:20 (200s)")
         XCTAssertEqual(filmItem.contextText, "Base 1/30 · 3 stops · Adj 1/4")
+        let filmTimer = try XCTUnwrap(model.timers.first { $0.id.uuidString == film })
+        XCTAssertEqual(lockScreenTarget(filmTimer)?.timerName, "T-MAX 100")
+        XCTAssertEqual(lockScreenTarget(filmTimer)?.exposureSeconds, 200)
 
         // Only the saved name holds this one's time, so it shows once.
         let nameOnlyItem = try XCTUnwrap(items.first { $0.id.uuidString == nameOnly })
@@ -246,6 +283,11 @@ final class TimerExposureTimeNotationTests: XCTestCase {
             timeContext: { _ in nil },
             compactCompletedSupplementaryText: { _ in nil }
         )
+    }
+
+    @MainActor
+    private func lockScreenTarget(_ timer: RunningTimerItem) -> ScheduledTimerTarget? {
+        LockScreenTimerCoordinator.selectRepresentativeTarget(from: [timer])?.scheduledTargets.first
     }
 
     private func sortedJSON(_ snapshot: PersistentTimerMetadataSnapshot) throws -> String {

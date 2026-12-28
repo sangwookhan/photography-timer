@@ -60,6 +60,19 @@ final class TimerExposureTimeNotationTests: XCTestCase {
         XCTAssertNil(target.exposureSeconds)
     }
 
+    func testTargetShutterUsesFullNotation() throws {
+        guard case .available(let card) = TargetShutterPresenter.makeDisplayState(
+            targetSeconds: 200,
+            comparisonSource: .unavailable
+        ) else { return XCTFail("A set target must be available") }
+        XCTAssertEqual(card.targetNotation.fullText, "03:20 (200s)")
+
+        var sheet = TargetShutterInputState.initial(seedSeconds: 200, quickPresets: [])
+        XCTAssertEqual(sheet.displayNotation.fullText, "03:20 (200s)")
+        sheet.applyLiveFine(hours: 0, minutes: 0, seconds: 0)
+        XCTAssertEqual(sheet.displayNotation.fullText, "0s", "Zero on the wheels is a value")
+    }
+
     // MARK: Saved timers
 
     @MainActor

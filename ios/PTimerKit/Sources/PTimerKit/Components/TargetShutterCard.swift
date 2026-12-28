@@ -1,6 +1,7 @@
 // Copyright © 2026 Sangwook Han
 // SPDX-License-Identifier: Apache-2.0
 
+import PTimerCore
 import SwiftUI
 
 /// Layout metrics for the target-shutter card, injected by the host instead of
@@ -122,12 +123,12 @@ public struct TargetShutterCard: View {
                     // the play button on the right and no longer slides as the
                     // stop difference changes.
                     compactStopDifference(state)
-                    Text(targetText(state.targetSeconds))
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                    ExposureTimeText(
+                        state.targetNotation,
+                        primaryFont: .subheadline.weight(.semibold),
+                        secondsFont: .caption2,
+                        alignment: .trailing
+                    )
                         .accessibilityIdentifier("target-shutter-target-value")
                 }
                 // Broad tap target — without `.frame(maxWidth:.infinity)`
@@ -192,7 +193,7 @@ public struct TargetShutterCard: View {
     /// users still get the same information sighted users used to
     /// read on the dropped second row.
     private func activeRowAccessibilityLabel(_ state: TargetShutterAvailableState) -> String {
-        let value = "Target Shutter \(targetText(state.targetSeconds))"
+        let value = "Target Shutter \(state.targetNotation.fullText)"
         let basis: String
         if let comparison = state.comparison {
             basis = " vs \(comparison.label)"
@@ -235,32 +236,5 @@ public struct TargetShutterCard: View {
         case .shorterThanComparison:
             return theme.accentWarning
         }
-    }
-
-    private func targetText(_ seconds: TimeInterval) -> String {
-        // Compact h/m/s formatting (`3m 20s`, `2h 16m`) — same shape
-        // the input sheet's Fine Tune readout uses, so the main card
-        // and the sheet stay typographically aligned.
-        let total = max(1, Int(seconds.rounded()))
-        let h = total / 3600
-        let m = (total % 3600) / 60
-        let s = total % 60
-
-        if h > 0 {
-            if m == 0 && s == 0 {
-                return "\(h)h"
-            }
-            if s == 0 {
-                return "\(h)h \(m)m"
-            }
-            return "\(h)h \(m)m \(s)s"
-        }
-        if m > 0 {
-            if s == 0 {
-                return "\(m)m"
-            }
-            return "\(m)m \(s)s"
-        }
-        return "\(s)s"
     }
 }

@@ -612,7 +612,7 @@ final class ShootingTextSizeTests: XCTestCase {
                 let adjusted = ExposureTimeNotation(seconds: 1024)
                 let result = try XCTUnwrap(page.viewModel.filmModeExposureResultState)
                 let labels = ["Shooting setup", "Reset", "Target Shutter", "Base Shutter", "Select Filters", "Reciprocity"].map(page.localized)
-                let values = ["Tri-X 400", "+1⅓ stops", "23h 59m 59s", adjusted.primaryText, "1024s", result.correctedExposure.primaryText]
+                let values = ["Tri-X 400", "+1⅓ stops", "23:59:59", "86399s", adjusted.primaryText, "1024s", result.correctedExposure.primaryText]
                     + result.reciprocityState.badgeText.split(separator: " ").map(String.init)
                 XCTAssertEqual(try page.textsMissing(from: labels + values), [], "\(language) \(name)")
                 XCTAssertLessThanOrEqual(try page.frame("Rename camera").maxX, try page.frame("Write session note").minX, "The name gives way.")

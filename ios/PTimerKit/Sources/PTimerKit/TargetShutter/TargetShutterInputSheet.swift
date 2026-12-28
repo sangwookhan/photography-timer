@@ -1,6 +1,7 @@
 // Copyright © 2026 Sangwook Han
 // SPDX-License-Identifier: Apache-2.0
 
+import PTimerCore
 import SwiftUI
 
 // The sheet's rendering uses iOS-only SwiftUI surfaces — the wheel
@@ -118,7 +119,7 @@ public struct TargetShutterInputSheet: View {
                 // state's Confirm would *remove*, so seeing it dimmed
                 // matches the action they're about to take.
                 TargetShutterDraftReadout(
-                    text: formattedDraft,
+                    notation: state.displayNotation,
                     isCleared: state.isDraftCleared,
                     accessibilityLabel: targetNumbersAccessibilityLabel
                 )
@@ -351,7 +352,7 @@ public struct TargetShutterInputSheet: View {
     // MARK: - Target numbers + actions
 
     private var targetNumbersAccessibilityLabel: String {
-        let base = "Draft target \(formattedDraft)"
+        let base = "Draft target \(state.displayNotation.fullText)"
         return state.isDraftCleared ? "\(base), Target Shutter off" : base
     }
 
@@ -432,10 +433,6 @@ public struct TargetShutterInputSheet: View {
         state.isDraftCleared || state.displaySeconds > 0
     }
 
-    private var formattedDraft: String {
-        formattedDuration(state.displaySeconds)
-    }
-
     private var confirmButtonLabel: String {
         "Confirm"
     }
@@ -461,10 +458,12 @@ public struct TargetShutterInputSheet: View {
     }
 
     private func quickLabel(for value: TimeInterval) -> String {
-        formattedDuration(Int(value.rounded()))
+        presetLabel(Int(value.rounded()))
     }
 
-    private func formattedDuration(_ total: Int) -> String {
+    /// A preset is a choice, so it stays outside the exposure time notation
+    /// (EXPOSURE-066).
+    private func presetLabel(_ total: Int) -> String {
         let h = total / 3600
         let m = (total % 3600) / 60
         let s = total % 60
@@ -502,15 +501,18 @@ private struct TargetShutterEnabledToggleRow: View {
 /// the duration is what Confirm would remove, so seeing it dimmed
 /// previews the action.
 private struct TargetShutterDraftReadout: View {
-    let text: String
+    let notation: ExposureTimeNotation
     let isCleared: Bool
     let accessibilityLabel: String
 
     var body: some View {
-        Text(text)
-            .font(.system(size: 36, weight: .bold, design: .rounded))
-            .monospacedDigit()
-            .foregroundStyle(isCleared ? .tertiary : .primary)
+        ExposureTimeText(
+            notation,
+            primaryFont: .system(size: 36, weight: .bold, design: .rounded),
+            secondsFont: .system(size: 20, weight: .semibold, design: .rounded),
+            alignment: .center
+        )
+            .opacity(isCleared ? 0.3 : 1)
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("target-shutter-draft-readout")
             .accessibilityLabel(accessibilityLabel)

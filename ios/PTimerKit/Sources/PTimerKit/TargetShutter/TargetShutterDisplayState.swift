@@ -66,6 +66,7 @@ public enum TargetShutterDisplayState: Equatable {
 
 public struct TargetShutterAvailableState: Equatable {
     public let targetSeconds: TimeInterval
+    var targetNotation: ExposureTimeNotation { ExposureTimeNotation(seconds: targetSeconds) }
     /// `nil` when the photographer set a target but no comparison
     /// value exists for the active workflow (film limited-guidance,
     /// etc.). In that case `stopDifference` is also `nil` and the UI shows

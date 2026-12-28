@@ -96,6 +96,9 @@ public struct TargetShutterInputState: Equatable {
     /// moving, otherwise the committed draft.
     public var displaySeconds: Int { liveDraftSeconds ?? draftSeconds }
 
+    /// The entered total. Zero is a value here, not a missing result.
+    var displayNotation: ExposureTimeNotation { .entered(seconds: Double(displaySeconds)) }
+
     /// Fine components of the *displayed* value (live during a spin, otherwise
     /// the draft). Used to compose a Fine live update from one moving column
     /// against the other columns' latest live values, so spinning two wheels

@@ -99,8 +99,9 @@ acting on every timer at once.
 ### Compact dock
 
 - **WORKSPACE-030** — Compact timer cards show a primary remaining-time line (the
-  dominant signal), a status icon, total duration, and a multi-layered
-  progress indicator; they never show a destructive action.
+  dominant signal), a status icon, total duration in the short form of
+  EXPOSURE-060 (`calculator/exposure.md`), and a multi-layered progress
+  indicator; they never show a destructive action.
 - **WORKSPACE-031** — A layered progress indicator conveys footprint at
   multiple time scales so both a short and a long timer feel responsive; the
   visible layer count is gated by total duration, and only the status icon
@@ -143,15 +144,15 @@ acting on every timer at once.
 - **WORKSPACE-CARD-001** — A card's title identifies camera and film; film
   name and duration shall not repeat on the second line.
 - **WORKSPACE-CARD-002** — The second line reads "`<source label> <final
-  exposure value>`" (e.g. "Reciprocity 01:40.617"), where the source label
-  names which exposure value produced the duration (Calculated /
-  Adjusted Exposure / Reciprocity / Target Exposure). This surface's
+  exposure value>`" in the full form of EXPOSURE-060 (e.g. "Reciprocity
+  01:41 (101s)"), where the source label names which exposure value
+  produced the duration (Calculated / Adjusted Exposure / Reciprocity / Target Exposure). This surface's
   reciprocity-sourced label reads "Reciprocity," shorter than the "Corrected
   Exposure" label used on the main result card and Reciprocity Details.
 - **WORKSPACE-CARD-003** — A basis line shows calculation inputs only
   (e.g. base shutter, ND, adjusted value), rendered in the currently active
   ND notation, and does not repeat the final exposure value already shown on
-  the second line.
+  the second line. Its times use the short form of EXPOSURE-060.
 - **WORKSPACE-CARD-004** — A running or paused timer's primary value is the
   remaining time with a "left" qualifier, right-aligned; it is never shown
   as a slash-separated duration pair.

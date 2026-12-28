@@ -249,7 +249,8 @@ Typography eligibility does not determine compact timer placement.
 - **SHELL-028** — Align result labels, primary times, secondary seconds, and
   Start actions consistently. A long result may place secondary seconds on a
   separate line while retaining the primary time and action. This presentation
-  does not change time formatting, calculation, or timer behavior.
+  does not change the notation in EXPOSURE-060, calculation, or timer
+  behavior.
 
 ### Touch targets
 

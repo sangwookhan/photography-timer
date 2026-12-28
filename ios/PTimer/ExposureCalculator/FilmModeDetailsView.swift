@@ -542,7 +542,7 @@ private struct FilmModeDetailsCurrentResultBlock: View {
             // text sizes.
             let columns = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                : AnyLayout(HStackLayout(spacing: 12))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
             columns {
                 valueColumn(for: currentResult.adjustedShutter)
 

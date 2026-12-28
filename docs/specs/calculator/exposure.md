@@ -101,7 +101,8 @@ current release (see Non-goals).
   | 1 hour up to 1 day | `HH:MM:SS` | whole seconds | `09:42:00 (34920s)` | `09:42:00` |
   | 1 day and above | day scale (EXPOSURE-061) | none | `≈2mo` | `≈2mo` |
 
-  From 1 s up to 60 s, a zero decimal is dropped (`12s`, not `12.0s`). A time
+  From 1 s up to 60 s, a zero decimal is dropped (`12s`, not `12.0s`).
+  Rounding ties go up (0.0625 s reads `1/15 (0.063s)`). A time
   of 1 s or longer takes its range after rounding, so 59.97 s reads
   `01:00 (60s)`, never `60s` or `00:60`.
 - **EXPOSURE-061** — At or above 1 day, the primary value is one coarsened
@@ -146,8 +147,8 @@ current release (see Non-goals).
   card, the basis line of a timer card, and the condensed one-line summary
   shown when Reciprocity Details is scrolled. The full form applies to:
   - calculator result rows in both workflows;
-  - the Reciprocity Details current-result card, status sentences that
-    contain a calculated time, reference tables and comparison tables;
+  - the Reciprocity Details current-result card, sentences the app
+    builds around an exposure time, reference tables and comparison tables;
   - the exposure value on a full-screen timer card, and a timer's exposure
     time on the Lock Screen and in notifications;
   - Target Shutter on the main surface and the total in its input sheet;
@@ -161,22 +162,26 @@ current release (see Non-goals).
     verify the exact time left on the full-screen card. A compact card may
     omit smaller units, but shall not use the same unit text for months and
     minutes;
-  - the Base Shutter wheel, which keeps EXPOSURE-020;
+  - a selected Base Shutter value, on the wheel and wherever it is shown
+    later, which keeps its EXPOSURE-020 label (`25s`, not `23.8s`);
   - values being entered or offered as choices: editable fields, wheels,
     presets, and formula terms and equations;
-  - graph axis labels;
+  - graph axis and marker labels;
   - sentences published by a manufacturer or stored as catalog notes.
 - **EXPOSURE-067** — Where text can be styled, the seconds and their
   parentheses are smaller and more subdued than the primary value and follow
   it. When both do not fit on one line, the whole parenthesized part moves to
-  the next line; it is never split, truncated or dropped. A surface that
+  the next line; it is never split, truncated or dropped. Where a name and
+  a time share one line, such as on the Lock Screen, the name truncates
+  before the time does. A surface that
   shows only plain text, such as a notification, uses the same characters
   without the size difference.
 - **EXPOSURE-068** — An `≈` that marks a time as approximate for another
   reason (e.g. DETAILS-002 or a result outside published guidance) appears
   once, before the primary value, and covers the whole notation:
   `≈1/3 (0.315s)`. It is not repeated inside the parentheses or added to an
-  `≈` from EXPOSURE-061.
+  `≈` from EXPOSURE-061. The same result carries the same marker on the
+  calculator result rows and in Reciprocity Details.
 - **EXPOSURE-069** — The notation is display only. Changing it does not
   rewrite saved records. A timer saved earlier shows the current notation
   wherever its exact saved time is available; text that was saved without a

@@ -33,22 +33,22 @@ final class TimerExposureTimeNotationTests: XCTestCase {
     /// The name keeps the shape it has in a saved timer, less its time.
     @MainActor
     func testLockScreenNameLeavesTimeToItsOwnField() throws {
-        let cases: [(ExposureTimerSource?, String?, String?, String)] = [
-            (.filmCorrectedExposure, "T-MAX 100", nil, "T-MAX 100"),
-            (.filmCorrectedExposure, "T-MAX 100", "App formula", "T-MAX 100 · App formula"),
-            (.filmCorrectedExposure, nil, nil, "Timer"),
-            (.filmAdjustedShutter, "T-MAX 100", nil, "Timer"),
-            (.digitalResult, nil, nil, "Timer"),
-            (.targetShutter, "T-MAX 100", nil, "T-MAX 100 · Target"),
-            (.targetShutter, nil, nil, "Target"),
-            (nil, nil, nil, "Timer - 8s"),
-        ]
-        for (source, film, model, name) in cases {
+        func check(
+            _ source: ExposureTimerSource?, film: String? = nil, model: String? = nil, is name: String
+        ) throws {
             let item = timer(name: "Timer - 8s", duration: 8, source: source, film: film, model: model)
             let target = try XCTUnwrap(lockScreenTarget(item))
             XCTAssertEqual(target.timerName, name)
             XCTAssertEqual(target.exposureSeconds, source == nil ? nil : 8)
         }
+        try check(.filmCorrectedExposure, film: "T-MAX 100", is: "T-MAX 100")
+        try check(.filmCorrectedExposure, film: "T-MAX 100", model: "App formula", is: "T-MAX 100 · App formula")
+        try check(.filmCorrectedExposure, is: "Timer")
+        try check(.filmAdjustedShutter, film: "T-MAX 100", is: "Timer")
+        try check(.digitalResult, is: "Timer")
+        try check(.targetShutter, film: "T-MAX 100", is: "T-MAX 100 · Target")
+        try check(.targetShutter, is: "Target")
+        try check(nil, is: "Timer - 8s")
     }
 
     func testLockScreenTargetFromEarlierVersionDecodesWithoutTime() throws {
@@ -130,23 +130,20 @@ final class TimerExposureTimeNotationTests: XCTestCase {
 
     func testTimeLeftTextIsUnchanged() throws {
         let day: TimeInterval = 86_400
-        // (time left, full-screen card, compact card)
-        let cases: [(TimeInterval, String, String)] = [
-            (0.069, "0.069s left", "0.1s"),
-            (0.25, "0.25s left", "0.3s"),
-            (9.64, "9.64s left", "9.6s"),
-            (45, "45s left", "45s"),
-            (200, "03:20 left", "03:20"),
-            (100.617, "01:40.617 left", "01:40"),
-            (3_661, "01:01:01 left", "1h 1m"),
-            (4 * day + 6 * 3_600, "4d 06:00:00 left", "4d 6h"),
-            (388 * day, "1y 23d 00:00:00 left", "1y 23d"),
-        ]
-        for (timeLeft, large, compact) in cases {
+        func check(_ timeLeft: TimeInterval, large: String, compact: String) {
             let snapshot = snapshot(timer(duration: 400 * day, timeLeft: timeLeft))
             XCTAssertEqual(snapshot.sections.first?.items.first?.remainingText, large)
             XCTAssertEqual(snapshot.compactItems.first?.primaryRemainingText, compact)
         }
+        check(0.069, large: "0.069s left", compact: "0.1s")
+        check(0.25, large: "0.25s left", compact: "0.3s")
+        check(9.64, large: "9.64s left", compact: "9.6s")
+        check(45, large: "45s left", compact: "45s")
+        check(200, large: "03:20 left", compact: "03:20")
+        check(100.617, large: "01:40.617 left", compact: "01:40")
+        check(3_661, large: "01:01:01 left", compact: "1h 1m")
+        check(4 * day + 6 * 3_600, large: "4d 06:00:00 left", compact: "4d 6h")
+        check(388 * day, large: "1y 23d 00:00:00 left", compact: "1y 23d")
 
         let paused = snapshot(timer(duration: 200, timeLeft: 45, status: .paused))
         let pausedItem = try XCTUnwrap(paused.sections.first?.items.first)
@@ -303,10 +300,10 @@ final class TimerExposureTimeNotationTests: XCTestCase {
         LockScreenTimerCoordinator.selectRepresentativeTarget(from: [timer])?.scheduledTargets.first
     }
 
-    private func sortedJSON(_ snapshot: PersistentTimerMetadataSnapshot) throws -> String {
+    private func sortedJSON(_ snapshot: PersistentTimerMetadataSnapshot) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        return String(decoding: try encoder.encode(snapshot), as: UTF8.self)
+        return try encoder.encode(snapshot)
     }
 }
 

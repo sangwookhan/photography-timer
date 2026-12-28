@@ -90,15 +90,13 @@ the items below must not break.
 
 ### 2.2 View-layer helpers hold testable logic in view files
 
-- **Evidence**: `rowDurationDisplayValue(...)` (a pure formatting
-  free function) lives in `CustomFilmEditorView.swift`, and the
-  `customFilmEditorCommonISOs` constant lives in
-  `CustomFilmEditorFieldSheets.swift`. Both are pure values with their
-  own tests, and they are the only reason
-  `CustomFilmEditorPolishTests` keeps a 2-test app-hosted residual.
-- **Direction**: Relocate both into PTimerKit `CustomFilm/` (pure
-  formatting helper + constant; call sites unchanged). Unlocks the
-  residual tests moving off-simulator as a side effect.
+- **Evidence**: the `customFilmEditorCommonISOs` constant lives in
+  `CustomFilmEditorFieldSheets.swift`. It is a pure value with its own
+  test, and it is the only reason `CustomFilmEditorPolishTests` keeps a
+  1-test app-hosted residual.
+- **Direction**: Relocate it into PTimerKit `CustomFilm/` (call sites
+  unchanged). Unlocks the residual test moving off-simulator as a side
+  effect.
 - **Effort/risk**: Trivial / Low. File-move discipline applies
   (task-level approval per AGENTS.md).
 

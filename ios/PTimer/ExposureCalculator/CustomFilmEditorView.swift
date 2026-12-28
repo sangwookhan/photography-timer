@@ -1266,16 +1266,30 @@ struct CustomFilmEditorTableColumn<Content: View>: View {
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
-                Text(title).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-                content.fixedSize(horizontal: false, vertical: true)
+            // The value goes below its name when both do not fit on a line,
+            // so neither is cut.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 14) {
+                    name
+                    Spacer(minLength: 0)
+                    content
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    name
+                    content
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
         } else if let width {
             content.frame(width: width, alignment: alignment)
         } else {
             content.frame(maxWidth: .infinity, alignment: alignment)
         }
+    }
+
+    private var name: some View {
+        Text(title).foregroundStyle(.secondary)
     }
 }
 
@@ -1397,7 +1411,8 @@ private struct CustomFilmEditorPreviewTable: View {
     }
 
     private func errorLabel(for row: CustomFilmEditorPreviewPresenter.ReferencePointRow) -> String {
-        guard let stops = row.stopError else { return "" }
+        // A stacked cell shows its name, so it needs a value beside it.
+        guard let stops = row.stopError else { return dynamicTypeSize.isAccessibilitySize ? "—" : "" }
         return String(format: "%+.2f st", stops)
     }
 

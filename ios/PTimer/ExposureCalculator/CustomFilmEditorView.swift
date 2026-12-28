@@ -1123,15 +1123,26 @@ struct CustomFilmEditorRangeRow: View {
     let inlineError: String?
     let accessibilityID: String
     let field: CustomFilmEditorEditField
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// At the accessibility text sizes a time beside its label would break
+    /// the label inside a word.
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+    }
 
     var body: some View {
         NavigationLink(value: field) {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                layout {
                     Text(LocalizedStringKey(label))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Spacer(minLength: 8)
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Spacer(minLength: 8)
+                    }
                     CustomFilmEditorRowValueText(
                         value: value,
                         font: .caption.monospacedDigit(),
@@ -1213,10 +1224,11 @@ struct CustomFilmEditorDurationCell: View {
     var font: Font = .footnote
     var secondsFont: Font = .caption2
     var tone: ExposureTimeTone = .primary
+    var alignment: HorizontalAlignment = .leading
 
     var body: some View {
         if let time {
-            ExposureTimeText(time, primaryFont: font, secondsFont: secondsFont, tone: tone)
+            ExposureTimeText(time, primaryFont: font, secondsFont: secondsFont, tone: tone, alignment: alignment)
         } else {
             Text("—")
                 .font(font)
@@ -1347,13 +1359,17 @@ private struct CustomFilmEditorPreviewTable: View {
             ForEach(referenceRows, id: \.meteredSeconds) { row in
                 layout {
                     CustomFilmEditorTableColumn(title: "Metered", width: 88) {
-                        CustomFilmEditorDurationCell(time: row.meteredTime)
+                        CustomFilmEditorDurationCell(time: row.meteredTime, alignment: timeAlignment)
                     }
                     CustomFilmEditorTableColumn(title: "Formula") {
-                        CustomFilmEditorDurationCell(time: row.formulaTime)
+                        CustomFilmEditorDurationCell(time: row.formulaTime, alignment: timeAlignment)
                     }
                     CustomFilmEditorTableColumn(title: "Reference") {
-                        CustomFilmEditorDurationCell(time: row.referenceTime, tone: .secondary)
+                        CustomFilmEditorDurationCell(
+                            time: row.referenceTime,
+                            tone: .secondary,
+                            alignment: timeAlignment
+                        )
                     }
                     CustomFilmEditorTableColumn(title: "Error", width: 72, alignment: .trailing) {
                         Text(errorLabel(for: row))
@@ -1366,6 +1382,11 @@ private struct CustomFilmEditorPreviewTable: View {
             }
         }
         .accessibilityIdentifier("custom-film-editor-reference-points")
+    }
+
+    /// A stacked cell sits at the trailing edge.
+    private var timeAlignment: HorizontalAlignment {
+        dynamicTypeSize.isAccessibilitySize ? .trailing : .leading
     }
 
     private func errorLabel(for row: CustomFilmEditorPreviewPresenter.ReferencePointRow) -> String {

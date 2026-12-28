@@ -156,7 +156,8 @@ struct CustomTableFittedFormulaPreviewContent: View {
         CustomFilmEditorDurationCell(
             time: time,
             font: .caption2,
-            secondsFont: .system(size: comparisonSecondsSize)
+            secondsFont: .system(size: comparisonSecondsSize),
+            alignment: dynamicTypeSize.isAccessibilitySize ? .trailing : .leading
         )
     }
 

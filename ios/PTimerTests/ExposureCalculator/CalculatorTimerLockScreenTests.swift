@@ -67,13 +67,19 @@ final class LockScreenLiveActivityContentStateTests: XCTestCase {
         // English text is the key itself, so a bundle without strings gives it.
         let english = Bundle(for: Self.self)
         let film = "T-MAX 100"
-        let cases: [(source: ExposureTimerSource, film: String?, english: String, korean: String)] = [
-            (.filmCorrectedExposure, film, "T-MAX 100", "T-MAX 100"),
-            (.filmCorrectedExposure, nil, "Timer", "타이머"),
-            (.filmAdjustedShutter, film, "Timer", "타이머"),
-            (.digitalResult, nil, "Timer", "타이머"),
-            (.targetShutter, film, "T-MAX 100 · Target", "T-MAX 100 · 목표"),
-            (.targetShutter, nil, "Target", "목표"),
+        struct Case {
+            let source: ExposureTimerSource
+            let film: String?
+            let english: String
+            let korean: String
+        }
+        let cases = [
+            Case(source: .filmCorrectedExposure, film: film, english: "T-MAX 100", korean: "T-MAX 100"),
+            Case(source: .filmCorrectedExposure, film: nil, english: "Timer", korean: "타이머"),
+            Case(source: .filmAdjustedShutter, film: film, english: "Timer", korean: "타이머"),
+            Case(source: .digitalResult, film: nil, english: "Timer", korean: "타이머"),
+            Case(source: .targetShutter, film: film, english: "T-MAX 100 · Target", korean: "T-MAX 100 · 목표"),
+            Case(source: .targetShutter, film: nil, english: "Target", korean: "목표"),
         ]
         for item in cases {
             let name = "\(item.source), \(item.film ?? "no film")"

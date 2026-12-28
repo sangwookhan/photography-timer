@@ -609,10 +609,10 @@ final class ShootingTextSizeTests: XCTestCase {
                 page.viewModel.setNDFilterStep(NDStep(stops: 10), at: 0)
                 page.viewModel.setTargetShutter(23 * 3600 + 59 * 60 + 59)
                 page.settle(0.8)
-                let adjusted = page.viewModel.resultDurationDisplay(1024)
+                let adjusted = ExposureTimeNotation(seconds: 1024)
                 let result = try XCTUnwrap(page.viewModel.filmModeExposureResultState)
                 let labels = ["Shooting setup", "Reset", "Target Shutter", "Base Shutter", "Select Filters", "Reciprocity"].map(page.localized)
-                let values = ["Tri-X 400", "+1⅓ stops", "23h 59m 59s", adjusted.primary, adjusted.secondary, result.correctedExposure.primaryText]
+                let values = ["Tri-X 400", "+1⅓ stops", "23h 59m 59s", adjusted.primaryText, "1024s", result.correctedExposure.primaryText]
                     + result.reciprocityState.badgeText.split(separator: " ").map(String.init)
                 XCTAssertEqual(try page.textsMissing(from: labels + values), [], "\(language) \(name)")
                 XCTAssertLessThanOrEqual(try page.frame("Rename camera").maxX, try page.frame("Write session note").minX, "The name gives way.")
@@ -630,8 +630,8 @@ final class ShootingTextSizeTests: XCTestCase {
             for key in ["Adjusted\nShutter", "Corrected\nExposure"] {
                 let title = strings.localizedString(forKey: key, value: nil, table: nil)
                 let row = ResultValueRow(
-                    title: title, value: .duration(primary: "≈09:19:43", seconds: "≈33583s", color: .primary),
-                    valueAccessibilityIdentifier: "", secondaryAccessibilityIdentifier: "", canStartTimer: true, onStartTimer: {},
+                    title: title, value: .duration(ExposureTimeNotation(seconds: 33_583, isApproximate: true), color: .primary),
+                    valueAccessibilityIdentifier: "", canStartTimer: true, onStartTimer: {},
                     timerAccessibilityIdentifier: "", timerAccessibilityLabel: "", timerAccessibilityHint: "",
                     layout: ResultRowLayout(
                         labelColumnWidth: style.resultLabelColumnWidth, primaryFont: style.unifiedResultPrimaryFont,

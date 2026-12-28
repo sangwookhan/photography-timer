@@ -1,6 +1,7 @@
 // Copyright © 2026 Sangwook Han
 // SPDX-License-Identifier: Apache-2.0
 
+import PTimerCore
 import SwiftUI
 
 /// Layout metrics for a result row, injected by the host instead of the app's
@@ -11,7 +12,7 @@ public struct ResultRowLayout: Sendable {
     public var labelColumnWidth: CGFloat
     /// Font for the dominant primary duration.
     public var primaryFont: Font
-    /// Fixed width of the trailing subdued seconds column.
+    /// Room kept for the subdued seconds, shown or not.
     public var secondsColumnWidth: CGFloat
     /// Minimum row height.
     public var rowMinHeight: CGFloat
@@ -59,30 +60,27 @@ private struct ResultRowLabel: View {
 ///
 ///   [ label column ] [ primary duration ] [ seconds ] [ play ]
 ///
-/// - The label column and seconds column have fixed widths; the primary
-///   fills the flexible middle and is right-aligned, so its right edge is
-///   anchored at the seconds column regardless of whether a seconds value
-///   is currently shown — the value no longer jumps as wheel values cross
-///   the 60 s / 1 d thresholds.
-/// - The seconds column is reserved even when empty and renders subdued,
-///   smaller, and lighter than the primary; it shrinks/truncates within
-///   its own column and never competes with or dominates the primary.
+/// - The label column has a fixed width; the value fills the flexible
+///   middle and is right-aligned.
+/// - Room for the seconds is kept even when there are none, so the primary
+///   does not jump as wheel values cross the ranges that show them.
+/// - Where the row is too narrow for both, the seconds move below the
+///   primary (`ExposureTimeText`); neither is cut.
 /// - The host supplies the value color (and so the kit stays free of any
 ///   app-specific status palette) plus a `ResultRowLayout`.
 public struct ResultValueRow: View {
     /// The value area of the row. `duration` renders the dominant
-    /// right-aligned primary plus the subdued seconds column; `status`
+    /// right-aligned primary plus the subdued seconds; `status`
     /// (non-quantified corrected exposure) renders a short status that
     /// spans the value area, with no seconds column.
     public enum Value: Equatable {
-        case duration(primary: String, seconds: String, color: Color)
+        case duration(ExposureTimeNotation, color: Color)
         case status(text: String, color: Color)
     }
 
     private let title: String
     private let value: Value
     private let valueAccessibilityIdentifier: String
-    private let secondaryAccessibilityIdentifier: String
     private let canStartTimer: Bool
     private let onStartTimer: () -> Void
     private let timerAccessibilityIdentifier: String
@@ -92,14 +90,11 @@ public struct ResultValueRow: View {
 
     /// Space between the row's columns.
     public static let columnSpacing: CGFloat = 8
-    /// The smallest scale the primary duration may shrink to.
-    public static let primaryMinimumScaleFactor: CGFloat = 0.75
 
     public init(
         title: String,
         value: Value,
         valueAccessibilityIdentifier: String,
-        secondaryAccessibilityIdentifier: String,
         canStartTimer: Bool,
         onStartTimer: @escaping () -> Void,
         timerAccessibilityIdentifier: String,
@@ -110,7 +105,6 @@ public struct ResultValueRow: View {
         self.title = title
         self.value = value
         self.valueAccessibilityIdentifier = valueAccessibilityIdentifier
-        self.secondaryAccessibilityIdentifier = secondaryAccessibilityIdentifier
         self.canStartTimer = canStartTimer
         self.onStartTimer = onStartTimer
         self.timerAccessibilityIdentifier = timerAccessibilityIdentifier
@@ -124,29 +118,17 @@ public struct ResultValueRow: View {
             ResultRowLabel(title: title, labelColumnWidth: layout.labelColumnWidth)
 
             switch value {
-            case let .duration(primary, seconds, color):
-                Text(primary)
-                    .font(layout.primaryFont)
-                    .foregroundStyle(color)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(Self.primaryMinimumScaleFactor)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .accessibilityIdentifier(valueAccessibilityIdentifier)
-
-                // Subdued seconds column, reserved even when empty so the
-                // primary's right edge stays anchored as wheel values
-                // cross the 60 s / 1 d thresholds. Hidden when empty or
-                // identical to the primary; shrinks/truncates within its
-                // own column and never competes with the primary.
-                Text(showsSeconds(primary: primary, seconds: seconds) ? seconds : "")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .frame(width: layout.secondsColumnWidth, alignment: .trailing)
-                    .accessibilityIdentifier(secondaryAccessibilityIdentifier)
+            case let .duration(notation, color):
+                ExposureTimeText(
+                    notation,
+                    primaryFont: layout.primaryFont,
+                    secondsFont: .caption,
+                    tone: .color(color),
+                    alignment: .trailing,
+                    reservedSecondsWidth: layout.secondsColumnWidth
+                )
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityIdentifier(valueAccessibilityIdentifier)
 
             case let .status(text, color):
                 // Short status spans the full value area (no seconds
@@ -173,9 +155,5 @@ public struct ResultValueRow: View {
             )
         }
         .frame(minHeight: layout.rowMinHeight, alignment: .center)
-    }
-
-    private func showsSeconds(primary: String, seconds: String) -> Bool {
-        !seconds.isEmpty && seconds != primary
     }
 }

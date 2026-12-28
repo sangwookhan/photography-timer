@@ -298,11 +298,8 @@ final class ReciprocityModelTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(corrected, 60, "Scenario precondition: corrected value in the clock band")
         XCTAssertLessThan(corrected, 86_400)
         XCTAssertTrue(state.usesNumericExposure)
-        // PTIMER-172: clock-band primary carries a matching whole-seconds
-        // secondary; the approximation marker tracks the primary.
-        let rounded = Int(corrected.rounded())
-        let expectedSecondary = state.primaryText.hasPrefix("≈") ? "≈\(rounded)s" : "\(rounded)s"
-        XCTAssertEqual(state.secondaryText, expectedSecondary)
+        // The seconds never repeat the approximation marker (EXPOSURE-068).
+        XCTAssertEqual(state.secondaryText, "(\(Int(corrected.rounded()))s)")
     }
 
     // MARK: - Corrected-exposure action state

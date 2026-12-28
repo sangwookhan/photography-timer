@@ -1172,7 +1172,6 @@ private struct CameraSlotCalculatorPage: View {
                 calculationResult: viewModel.calculationResult(forPage: pageState),
                 filmModeExposureResultState: viewModel.filmModeExposureResultState(forPage: pageState),
                 canShowFilmDetails: pageState.isActive && viewModel.canShowFilmDetails,
-                resultDurationDisplay: viewModel.resultDurationDisplay,
                 canStartTimer: pageState.isActive && viewModel.canStartTimer,
                 onStartTimer: pageState.isActive ? viewModel.startTimer : {},
                 onStartFilmAdjustedShutterTimer: pageState.isActive

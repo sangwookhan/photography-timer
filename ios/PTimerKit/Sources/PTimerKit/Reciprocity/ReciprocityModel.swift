@@ -233,7 +233,7 @@ public final class ReciprocityModel {
     /// film is selected / calculation has no success result), produce
     /// the corrected-exposure card display state. Branches on the
     /// reciprocity result form: quantified produces a numeric primary
-    /// text via `formatReciprocityDurationCoarse`; limited-guidance
+    /// text via `ExposureTimeNotation`; limited-guidance
     /// and unsupported forms fall back to guidance text drawn from the
     /// confidence presentation's supporting notes.
     public func correctedExposureDisplayState(
@@ -252,35 +252,17 @@ public final class ReciprocityModel {
         if let correctedExposureSeconds = bindingState.policyResult.correctedExposureSeconds {
             // Outside-guidance numeric results render as approximate
             // ("≈") so the user reads them differently from published
-            // manufacturer guidance. The coarse formatter may have
-            // already prefixed the value with "≈" (month/year
-            // coarsening), so guard against doubling the marker.
-            let isOutsideManufacturerGuidance = bindingState.presentation.category == .unsupported
-            let formattedDuration = formatReciprocityDurationCoarse(correctedExposureSeconds)
-            let primaryText: String
-            if isOutsideManufacturerGuidance, !formattedDuration.hasPrefix("≈") {
-                primaryText = "≈\(formattedDuration)"
-            } else {
-                primaryText = formattedDuration
-            }
-            // PTIMER-172: when the primary reads as a clock value
-            // (one minute up to one day), the result row carries the
-            // matching whole-seconds value as a subdued same-row seconds
-            // comparison so the exposure can be compared against
-            // source-table rows written in seconds. Below one minute the
-            // primary already
-            // reads as concise seconds and the helper returns `nil`, so
-            // `secondaryText` stays empty. The approximation marker
-            // tracks the primary so an `≈01:47:03` reads `≈6423s`.
-            let secondaryText = formatReciprocitySecondsComparison(
-                correctedExposureSeconds,
-                approximate: primaryText.hasPrefix("≈")
-            ) ?? ""
+            // manufacturer guidance.
+            let notation = ExposureTimeNotation(
+                seconds: correctedExposureSeconds,
+                isApproximate: bindingState.presentation.category == .unsupported
+            )
             return FilmModeCorrectedExposureDisplayState(
                 kind: .quantified,
                 correctedExposureSeconds: correctedExposureSeconds,
-                primaryText: primaryText,
-                secondaryText: secondaryText,
+                notation: notation,
+                primaryText: notation.primaryText,
+                secondaryText: notation.secondsText ?? "",
                 usesNumericExposure: true
             )
         }

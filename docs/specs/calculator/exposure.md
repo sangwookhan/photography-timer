@@ -136,7 +136,10 @@ current release (see Non-goals).
   `1s`. A fraction carries no "s" suffix, and this rounding alone adds no
   `≈` marker. A value faster than the ladder's fastest entry and more than
   one-sixth stop from it shows `1/N`, with N rounded to a whole number,
-  rather than being shown as that entry. Examples:
+  rather than being shown as that entry. When the card condenses into a
+  one-line summary on scroll, that summary uses the same primary value
+  without the comparison. Status sentences keep their existing format.
+  Examples:
 
   | Calculated value | Primary | Seconds comparison |
   | --- | --- | --- |

@@ -22,7 +22,6 @@
 		A000000000000000000000BF /* ExposureCalculatorViewModelContextPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000000CE /* ExposureCalculatorViewModelContextPersistenceTests.swift */; };
 		A000000000000000000000D2 /* BottomSheetWorkspaceShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000000D1 /* BottomSheetWorkspaceShell.swift */; };
 		A00000000000000000000102 /* ExposureCalculatorLayoutMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000101 /* ExposureCalculatorLayoutMetrics.swift */; };
-		A00000000000000000000104 /* RunningTimerPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000103 /* RunningTimerPanelView.swift */; };
 		A00000000000000000000105 /* ViewModelDependencyFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000106 /* ViewModelDependencyFactory.swift */; };
 		A00000000000000000000116 /* RecordReplayTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000115 /* RecordReplayTrace.swift */; };
 		A00000000000000000000118 /* RecordReplayBaseline.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000117 /* RecordReplayBaseline.swift */; };
@@ -158,7 +157,6 @@
 		A000000000000000000000CE /* ExposureCalculatorViewModelContextPersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExposureCalculatorViewModelContextPersistenceTests.swift; sourceTree = "<group>"; };
 		A000000000000000000000D1 /* BottomSheetWorkspaceShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BottomSheetWorkspaceShell.swift; sourceTree = "<group>"; };
 		A00000000000000000000101 /* ExposureCalculatorLayoutMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExposureCalculatorLayoutMetrics.swift; sourceTree = "<group>"; };
-		A00000000000000000000103 /* RunningTimerPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunningTimerPanelView.swift; sourceTree = "<group>"; };
 		A00000000000000000000106 /* ViewModelDependencyFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModelDependencyFactory.swift; sourceTree = "<group>"; };
 		A00000000000000000000115 /* RecordReplayTrace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordReplayTrace.swift; sourceTree = "<group>"; };
 		A00000000000000000000117 /* RecordReplayBaseline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordReplayBaseline.swift; sourceTree = "<group>"; };
@@ -352,7 +350,6 @@
 				A00000000000000000000209 /* CameraSlot */,
 				A000000000000000000000F0 /* FilmContext */,
 				A00000000000000000000127 /* Models */,
-				A00000000000000000000103 /* RunningTimerPanelView.swift */,
 				A00000000000000000000227 /* TargetShutterSectionView.swift */,
 				F2217D2F87BE218285DF72B3 /* FilterSourcePlusControl.swift */,
 				F221520C175BD2765DF70B50 /* FilterSetManagementView.swift */,
@@ -701,7 +698,6 @@
 				B3C1FFC9B64BE426D19A513E /* SheetCloseButton.swift in Sources */,
 				A00000000000000000000003 /* ExposureCalculatorScreen.swift in Sources */,
 				A00000000000000000000102 /* ExposureCalculatorLayoutMetrics.swift in Sources */,
-				A00000000000000000000104 /* RunningTimerPanelView.swift in Sources */,
 				A00000000000000000000005 /* TimerManager.swift in Sources */,
 				62A729D51315057B729D2E98 /* TimerStartFailureModifier.swift in Sources */,
 				A0F5964B2EB3B92D2691704C /* ShootingSessionDetailView.swift in Sources */,

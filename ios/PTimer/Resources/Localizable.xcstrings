@@ -3353,16 +3353,6 @@
         }
       }
     },
-    "No active timers" : {
-      "localizations" : {
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "실행 중인 타이머 없음"
-          }
-        }
-      }
-    },
     "No auxiliary filters selected" : {
       "comment" : "Filter Sets (PTIMER-221).",
       "localizations" : {

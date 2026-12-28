@@ -64,11 +64,7 @@ final class CalculatorTimerMetadataTests: XCTestCase {
         XCTAssertEqual(timer.remainingTime, 2, accuracy: 0.0001)
         XCTAssertEqual(timer.duration, 2, accuracy: 0.0001)
         XCTAssertEqual(timer.basisSummary, "Base 1/30 · 6 stops")
-        XCTAssertEqual(
-            viewModel.formatTimeDisplay(timer.remainingTime),
-            TimeDisplay(primary: "2s", secondary: "2s")
-        )
-        XCTAssertEqual(viewModel.timerTargetContext(for: timer), "2s · 2s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: timer.remainingTime), "2s")
         XCTAssertEqual(
             viewModel.timerTimeContext(for: timer),
             "Ends \(viewModel.formatDateTime(try XCTUnwrap(timer.endDate)))"

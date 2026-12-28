@@ -1068,7 +1068,7 @@ private struct CameraSlotCalculatorPage: View {
                 },
                 filterSetColor: { viewModel.filterSetColor(for: $0) },
                 filterSourceName: { viewModel.filterSourceName($0) },
-                formatShutter: viewModel.formatShutterStepLabel,
+                formatShutterStepLabel: viewModel.formatShutterStepLabel,
                 ndNotationMode: viewModel.ndNotationMode,
                 onSelectNotationMode: { viewModel.ndNotationMode = $0 },
                 onBaseShutterInteractionBegin: {

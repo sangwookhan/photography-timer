@@ -43,16 +43,6 @@ public struct ExposureCalculationResult: Equatable {
     }
 }
 
-public struct TimeDisplay: Equatable {
-    public let primary: String
-    public let secondary: String
-
-    public init(primary: String, secondary: String) {
-        self.primary = primary
-        self.secondary = secondary
-    }
-}
-
 public enum ExposureCalculatorError: LocalizedError, Equatable {
     case emptyBaseShutter
     case invalidBaseShutter
@@ -170,57 +160,6 @@ public struct ExposureCalculator {
         return snapAllowed ? snapToFullStop(result) : result
     }
 
-    public func formatShutter(_ seconds: Double) -> String {
-        guard seconds.isFinite, seconds > 0 else {
-            return "-"
-        }
-
-        return formatRawSeconds(seconds)
-    }
-
-    public func formatTimeDisplay(_ seconds: Double) -> TimeDisplay {
-        let safeSeconds = normalizeDuration(seconds)
-        return TimeDisplay(
-            primary: formatExtendedClock(safeSeconds),
-            secondary: formatRawDurationSeconds(safeSeconds)
-        )
-    }
-
-    public func formatExtendedClock(_ seconds: Double) -> String {
-        ExposureTimeNotation.timeLeftText(seconds: seconds)
-    }
-
-    private func formatRawSeconds(_ seconds: Double) -> String {
-        guard seconds.isFinite, seconds > 0 else {
-            return "-"
-        }
-
-        if seconds >= 1 {
-            if abs(seconds.rounded() - seconds) < 0.0001 {
-                return "\(Int(seconds.rounded()))s"
-            }
-
-            return String(format: "%.1fs", seconds)
-        }
-
-        let reciprocal = 1 / seconds
-        if abs(reciprocal.rounded() - reciprocal) < 0.05 {
-            return "1/\(Int(reciprocal.rounded()))s"
-        }
-
-        return String(format: "%.3fs", seconds)
-    }
-
-    private func formatRawDurationSeconds(_ seconds: Double) -> String {
-        let normalized = normalizeDuration(seconds)
-
-        if isEffectivelyInteger(normalized) {
-            return "\(Int(normalized.rounded()))s"
-        }
-
-        return "\(ExposureTimeNotation.trimmedMilliseconds(normalized))s"
-    }
-
     private func normalizeDuration(_ seconds: Double) -> Double {
         guard seconds.isFinite else {
             return 0
@@ -301,16 +240,5 @@ public struct ExposureCalculator {
         }
 
         return bestStop
-    }
-
-    private func roundedTenthsText(_ value: Double) -> String {
-        let scaled = value * 10
-        let rounded = floor(scaled + 0.5 - Self.stabilityEpsilon) / 10
-        let text = String(format: "%.1f", rounded)
-        return text.replacingOccurrences(of: ".0", with: "")
-    }
-
-    private func isEffectivelyInteger(_ value: Double) -> Bool {
-        abs(value.rounded() - value) < Self.stabilityEpsilon
     }
 }

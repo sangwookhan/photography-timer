@@ -96,7 +96,7 @@ extension ExposureTimeNotation {
         return clamped < ExposureCalculator.stabilityEpsilon ? 0 : clamped
     }
 
-    static func trimmedMilliseconds(_ seconds: Double) -> String {
+    private static func trimmedMilliseconds(_ seconds: Double) -> String {
         let raw = String(format: "%.3f", (seconds * 1_000).rounded() / 1_000)
         return raw.replacingOccurrences(
             of: #"(\.\d*?[1-9])0+$|\.0+$"#,

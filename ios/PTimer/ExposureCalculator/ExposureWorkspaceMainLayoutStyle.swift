@@ -949,7 +949,7 @@ struct VariableSectionView: View {
     let rowOptionsForWheel: (Int) -> [FilterWheelRowOption]
     let filterSetColor: (FilterSource) -> FilterSetColor?
     let filterSourceName: (FilterSource) -> String
-    let formatShutter: (TimeInterval) -> String
+    let formatShutterStepLabel: (TimeInterval) -> String
     let ndNotationMode: NDNotationMode
     let onSelectNotationMode: (NDNotationMode) -> Void
     let onBaseShutterInteractionBegin: () -> Void
@@ -1049,7 +1049,7 @@ struct VariableSectionView: View {
                 ShutterSelectionRow(
                     baseShutter: $baseShutter,
                     shutterSpeeds: shutterSpeeds,
-                    formatShutter: formatShutter,
+                    formatShutterStepLabel: formatShutterStepLabel,
                     onInteractionBegin: onBaseShutterInteractionBegin,
                     onInteractionRelease: onBaseShutterInteractionRelease,
                     onContinuousSelectionChange: onContinuousBaseShutterChange,
@@ -2189,7 +2189,7 @@ private struct ShutterSelectionRow: View {
     @Binding var baseShutter: Double
     @State private var isMoving = false
     let shutterSpeeds: [Double]
-    let formatShutter: (TimeInterval) -> String
+    let formatShutterStepLabel: (TimeInterval) -> String
     let onInteractionBegin: () -> Void
     let onInteractionRelease: () -> Void
     let onContinuousSelectionChange: (Double) -> Void
@@ -2271,7 +2271,7 @@ private struct ShutterSelectionRow: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Base Shutter"))
                 .accessibilityIdentifier("base-shutter-picker")
-                .accessibilityValue(Text(formatShutter(baseShutter)))
+                .accessibilityValue(Text(formatShutterStepLabel(baseShutter)))
                 .accessibilityAdjustableAction { direction in
                     guard let index = shutterSpeeds.firstIndex(of: baseShutter) else { return }
                     let next = direction == .increment ? index + 1 : index - 1
@@ -2299,7 +2299,7 @@ private struct ShutterSelectionRow: View {
     }
 
     private func shutterValueText(for speed: TimeInterval) -> String {
-        formatShutter(speed)
+        formatShutterStepLabel(speed)
             .replacingOccurrences(of: "s", with: "")
     }
 }

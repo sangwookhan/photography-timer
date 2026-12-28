@@ -8,7 +8,7 @@ import PTimerCore
 final class ExposureCalculatorViewModelTests: XCTestCase {
 
     @MainActor
-    func testTimerDurationDoesNotUseForbiddenCharacters() throws {
+    func testTimeLeftDoesNotUseForbiddenCharacters() throws {
         let startDate = Date(timeIntervalSince1970: 100)
 
         let viewModel = ExposureCalculatorViewModel(
@@ -24,10 +24,9 @@ final class ExposureCalculatorViewModelTests: XCTestCase {
 
         let timer = try XCTUnwrap(viewModel.timers.first)
 
-        let duration = viewModel.formatTimeDisplay(timer.duration)
+        let duration = ExposureTimeNotation.timeLeftText(seconds: timer.duration)
         let forbiddenCharacters = CharacterSet(charactersIn: "/()")
 
-        XCTAssertNil(duration.primary.rangeOfCharacter(from: forbiddenCharacters))
-        XCTAssertNil(duration.secondary.rangeOfCharacter(from: forbiddenCharacters))
+        XCTAssertNil(duration.rangeOfCharacter(from: forbiddenCharacters))
     }
 }

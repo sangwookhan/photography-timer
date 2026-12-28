@@ -1726,20 +1726,8 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         timerWorkspaceModel.clearCompletedTimers()
     }
 
-    public func formatDuration(_ seconds: TimeInterval) -> String {
-        calculator.formatShutter(seconds)
-    }
-
-    public func formatTimeDisplay(_ seconds: TimeInterval) -> TimeDisplay {
-        calculator.formatTimeDisplay(seconds)
-    }
-
     public func formatReciprocityAxisDuration(_ seconds: TimeInterval) -> String {
         reciprocityModel.formatReciprocityAxisDuration(seconds)
-    }
-
-    public func formatShutter(_ seconds: TimeInterval) -> String {
-        calculator.formatShutter(seconds)
     }
 
     public func formatDateTime(_ date: Date) -> String {
@@ -1753,17 +1741,6 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         date.formatted(
             Date.FormatStyle(date: .numeric, time: .standard, locale: locale, timeZone: .autoupdatingCurrent)
         )
-    }
-
-    public func timerTargetContext(for timer: RunningTimerItem) -> String? {
-        let targetDisplay = formatTimeDisplay(timer.duration)
-
-        switch timer.status {
-        case .running, .paused:
-            return "\(targetDisplay.primary) · \(targetDisplay.secondary)"
-        case .completed, .canceled:
-            return nil
-        }
     }
 
     public func timerTimeContext(for timer: RunningTimerItem) -> String? {
@@ -2874,18 +2851,12 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         NDNotationFormatter.display(forStops: ndStep.stops, mode: .stops).value
     }
 
-    /// Picker label for a shutter value in the active scale. In
-    /// `.oneThirdStop` mode the canonical seconds (e.g.,
-    /// `(1/30) · 2^(2/3) ≈ 0.0529`) are mapped to camera-facing labels
-    /// (`"1/20"`) so the picker shows what the photographer can find
-    /// on the camera dial. In `.fullStop` mode the existing
-    /// `formatShutter` rendering is preserved byte-for-byte.
+    /// Picker label for a shutter value: the canonical seconds (e.g.,
+    /// `(1/30) · 2^(2/3) ≈ 0.0529`) map to camera-facing labels (`"1/20"`)
+    /// so the picker shows what the photographer can find on the camera
+    /// dial.
     public func formatShutterStepLabel(_ seconds: TimeInterval) -> String {
-        if scaleMode == .oneThirdStop,
-           let cameraLabel = ExposureScale.oneThirdStopShutterCameraLabel(forSeconds: seconds) {
-            return cameraLabel
-        }
-        return calculator.formatShutter(seconds)
+        ExposureTimeNotation.selectedShutterText(seconds: seconds)
     }
 
     private func restorePersistedCalculatorContext() {

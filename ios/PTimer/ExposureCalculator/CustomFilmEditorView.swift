@@ -884,6 +884,7 @@ private struct CustomFilmEditorRowValueText: View {
     let value: CustomFilmEditorRowDisplayValue
     let font: Font
     let secondsFont: Font
+    var alignment: HorizontalAlignment = .trailing
 
     var body: some View {
         switch value.content {
@@ -891,14 +892,14 @@ private struct CustomFilmEditorRowValueText: View {
             Text(text)
                 .font(font)
                 .foregroundStyle(value.isPlaceholder ? Color.secondary : Color.primary)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
         case .time(let time):
             ExposureTimeText(
                 time,
                 primaryFont: font,
                 secondsFont: secondsFont,
                 tone: value.isPlaceholder ? .secondary : .primary,
-                alignment: .trailing
+                alignment: alignment
             )
         }
     }
@@ -1125,28 +1126,19 @@ struct CustomFilmEditorRangeRow: View {
     let field: CustomFilmEditorEditField
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// At the accessibility text sizes a time beside its label would break
-    /// the label inside a word.
-    private var layout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-    }
-
     var body: some View {
         NavigationLink(value: field) {
             VStack(alignment: .leading, spacing: 2) {
-                layout {
+                CustomFilmEditorRangeRowLayout {
                     Text(LocalizedStringKey(label))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    if !dynamicTypeSize.isAccessibilitySize {
-                        Spacer(minLength: 8)
-                    }
+                } value: {
                     CustomFilmEditorRowValueText(
                         value: value,
                         font: .caption.monospacedDigit(),
-                        secondsFont: .caption2
+                        secondsFont: .caption2,
+                        alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing
                     )
                 }
                 if let inlineError {
@@ -1159,6 +1151,31 @@ struct CustomFilmEditorRangeRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(accessibilityID)
+    }
+}
+
+/// The label and value of a range row. At the accessibility text sizes a
+/// time beside its label would break inside a word or the seconds, so the
+/// value goes below.
+private struct CustomFilmEditorRangeRowLayout<Label: View, Value: View>: View {
+    @ViewBuilder let label: Label
+    @ViewBuilder let value: Value
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                label
+                value
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                label
+                Spacer(minLength: 8)
+                value.multilineTextAlignment(.trailing)
+            }
+        }
     }
 }
 
@@ -1237,9 +1254,9 @@ struct CustomFilmEditorDurationCell: View {
     }
 }
 
-/// A cell of an editor table that has a header row. At the accessibility
-/// text sizes the columns are too narrow for a time, so the table hides its
-/// header, stacks the cells and names each one instead.
+/// A cell of an editor table. At the accessibility text sizes the columns
+/// are too narrow for a time, so the table hides any header, stacks the
+/// cells and names each one instead.
 struct CustomFilmEditorTableColumn<Content: View>: View {
     let title: LocalizedStringKey
     var width: CGFloat?
@@ -1252,7 +1269,7 @@ struct CustomFilmEditorTableColumn<Content: View>: View {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
                 Text(title).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
-                content
+                content.fixedSize(horizontal: false, vertical: true)
             }
         } else if let width {
             content.frame(width: width, alignment: alignment)
@@ -1267,7 +1284,7 @@ struct CustomFilmEditorTableColumn<Content: View>: View {
 func customFilmEditorTableRowLayout(for size: DynamicTypeSize) -> AnyLayout {
     size.isAccessibilitySize
         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-        : AnyLayout(HStackLayout(alignment: .top))
+        : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
 }
 
 /// Editor preview table. Renders the presenter's sample rows with
@@ -1310,33 +1327,23 @@ private struct CustomFilmEditorPreviewTable: View {
 
     private var standardTableBody: some View {
         VStack(spacing: dynamicTypeSize.isAccessibilitySize ? 20 : 4) {
+            let layout = customFilmEditorTableRowLayout(for: dynamicTypeSize)
             ForEach(rows, id: \.meteredSeconds) { row in
-                standardRowLayout {
-                    HStack(alignment: .firstTextBaseline) {
-                        CustomFilmEditorDurationCell(time: row.meteredTime)
-                            .frame(
-                                minWidth: 110,
-                                maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : 110,
-                                alignment: .leading
-                            )
-                        CustomFilmEditorDurationCell(time: row.correctedTime)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                layout {
+                    CustomFilmEditorTableColumn(title: "Tm", width: 110) {
+                        CustomFilmEditorDurationCell(time: row.meteredTime, alignment: timeAlignment)
+                    }
+                    CustomFilmEditorTableColumn(title: "Tc") {
+                        CustomFilmEditorDurationCell(time: row.correctedTime, alignment: timeAlignment)
                     }
                     Text(statusLabel(for: row))
                         .font(.caption)
                         .foregroundStyle(statusColor(for: row.status))
                 }
+                .font(.footnote)
                 .accessibilityElement(children: .combine)
             }
         }
-    }
-
-    /// At the accessibility text sizes the status takes a line of its own,
-    /// so the two times have room.
-    private var standardRowLayout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
     }
 
     /// Reference-points layout (PTIMER-180 §6): Metered · Formula Tc ·
@@ -1548,18 +1555,17 @@ private struct CustomFilmEditorTableCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("custom-film-editor-no-correction-formula-hint")
             }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            CustomFilmEditorRangeRowLayout {
                 Text("Source data")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Spacer(minLength: 8)
+            } value: {
                 ExposureTimeSentence(
                     formState.tableSourceRangeText,
                     secondsFont: .caption2,
                     tone: .secondary
                 )
                 .font(.caption)
-                .multilineTextAlignment(.trailing)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("custom-film-editor-table-source-range")

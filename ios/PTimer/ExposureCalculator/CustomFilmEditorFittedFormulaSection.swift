@@ -99,6 +99,7 @@ struct CustomTableFittedFormulaPreviewContent: View {
             Text(key)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             ExposureTimeText(time, primaryFont: .caption, secondsFont: .caption2, alignment: .trailing)
         }

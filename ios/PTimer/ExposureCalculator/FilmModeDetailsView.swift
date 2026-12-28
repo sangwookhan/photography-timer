@@ -239,11 +239,27 @@ private extension ExposureTimeTone {
 }
 
 /// Reference and comparison tables. Cells wrap on their own, so a long time
-/// never breaks the columns.
+/// never breaks the columns. At the accessibility text sizes the comparison
+/// table's four columns are too narrow for a time, so each of its rows is
+/// listed as heading and value pairs instead.
 private struct FilmModeDetailsTable: View {
     let rows: [FilmModeDetailsTableRow]
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
+        if dynamicTypeSize.isAccessibilitySize, let header = rows.first, header.cells.count > 2 {
+            VStack(alignment: .leading, spacing: 20) {
+                ForEach(Array(rows.dropFirst().enumerated()), id: \.offset) { _, row in
+                    grid(zip(header.cells, row.cells).map { FilmModeDetailsTableRow(cells: [$0, $1]) })
+                }
+            }
+        } else {
+            grid(rows)
+        }
+    }
+
+    private func grid(_ rows: [FilmModeDetailsTableRow]) -> some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 6) {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                 GridRow {
@@ -480,6 +496,8 @@ private struct FilmModeDetailsCurrentResultBlock: View {
     let currentResult: FilmModeDetailsCurrentResultState
     let summary: FilmModeDetailsSummaryState
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         comparisonBody
     }
@@ -520,7 +538,12 @@ private struct FilmModeDetailsCurrentResultBlock: View {
 
     private var comparisonBody: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
+            // Half the card is too narrow for a time at the accessibility
+            // text sizes.
+            let columns = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                : AnyLayout(HStackLayout(spacing: 12))
+            columns {
                 valueColumn(for: currentResult.adjustedShutter)
 
                 Divider()

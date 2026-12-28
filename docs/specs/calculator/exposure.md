@@ -167,6 +167,8 @@ current release (see Non-goals).
   - values being entered or offered as choices: editable fields, wheels,
     presets, and formula terms and equations;
   - graph axis and marker labels;
+  - guidance notes that explain why a reciprocity result has its status,
+    such as `Source table ends at 100 sec.`;
   - sentences published by a manufacturer or stored as catalog notes.
 - **EXPOSURE-067** — Where text can be styled, the seconds and their
   parentheses are smaller and more subdued than the primary value and follow

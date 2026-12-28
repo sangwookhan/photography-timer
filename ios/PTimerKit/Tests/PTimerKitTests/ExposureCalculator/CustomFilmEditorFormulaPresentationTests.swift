@@ -8,8 +8,8 @@ import PTimerCore
 /// Custom-film editor formula presentation: form-state summary vs
 /// Calculation Basis agreement, neutral/offset formatter output, the
 /// exponent-scope splitter, and preview gating. Pure Kit form-state /
-/// formatter logic, so it runs off-simulator. The app-view row-duration
-/// and ISO-chip helpers stay in `CustomFilmEditorPolishTests`.
+/// formatter logic, so it runs off-simulator. The app-view ISO-chip
+/// list stays in `CustomFilmEditorPolishTests`.
 final class CustomFilmEditorFormulaPresentationTests: XCTestCase {
 
     // MARK: - Formula card top summary ↔ Calculation Basis agreement
@@ -182,13 +182,13 @@ final class CustomFilmEditorFormulaPresentationTests: XCTestCase {
 
         // The cross-field recovery message reads as a compact
         // formula constraint (`Tc₀ must be ≥ Tm₀`) plus the
-        // current values (`Current: 0.01s < 1s`). See
+        // current values (`Current: 1/100 (0.010s) < 1s`). See
         // `CustomFilmEditorSaveDisabledReasonTests` for the
         // wording contract.
         let reason = form.saveDisabledReason(isEditing: false)
         XCTAssertNotNil(reason)
         XCTAssertTrue(reason?.contains("Tc₀ must be ≥ Tm₀") == true)
-        XCTAssertTrue(reason?.contains("Current: 0.01s < 1s") == true)
+        XCTAssertTrue(reason?.contains("Current: 1/100 (0.010s) < 1s") == true)
 
         // Sanity: the helper does not vanish for the identity-only
         // failure case (Save disabled but formula portion is fine).

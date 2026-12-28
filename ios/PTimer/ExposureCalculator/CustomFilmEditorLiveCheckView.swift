@@ -56,29 +56,7 @@ struct CustomFilmEditorLiveCheckView: View {
     static func text(
         for row: CustomFilmEditorPreviewPresenter.Row
     ) -> String {
-        let tm = label(seconds: row.meteredSeconds)
-        let tc = row.correctedSeconds.map(label(seconds:)) ?? "—"
-        return "\(tm) → \(tc)"
-    }
-
-    /// Mirrors the Preview table's `metricLabel` policy:
-    /// - whole-minute durations render as `Nm`
-    /// - fractional minutes render with one decimal (`3.4m`)
-    /// - sub-second durations render with two decimals (`0.50s`)
-    /// - whole seconds render as `Ns`; fractional seconds as `N.Ns`
-    static func label(seconds: Double) -> String {
-        if seconds >= 60 {
-            let minutes = seconds / 60
-            return minutes == minutes.rounded()
-                ? "\(Int(minutes))m"
-                : String(format: "%.1fm", minutes)
-        }
-        if seconds < 1 {
-            return String(format: "%.2fs", seconds)
-        }
-        return seconds == seconds.rounded()
-            ? "\(Int(seconds))s"
-            : String(format: "%.1fs", seconds)
+        "\(row.meteredTime.fullText) → \(row.correctedTime?.fullText ?? "—")"
     }
 
     /// No-correction rows render muted (the metered value passes

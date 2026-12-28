@@ -5,7 +5,7 @@ import PTimerCore
 import SwiftUI
 
 /// Color of an exposure time's primary value. The seconds in parentheses
-/// are always one step more subdued (EXPOSURE-067).
+/// are always more subdued (EXPOSURE-067).
 public enum ExposureTimeTone: Equatable {
     case primary
     /// For a line that is already subdued as a whole.
@@ -20,8 +20,10 @@ public enum ExposureTimeTone: Equatable {
         }
     }
 
+    /// Beside secondary text, `.tertiary` is too faint to read at these
+    /// sizes. `LockScreenTimerNameLine` draws the same color.
     var secondsStyle: AnyShapeStyle {
-        self == .secondary ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary)
+        self == .secondary ? AnyShapeStyle(.secondary.opacity(0.8)) : AnyShapeStyle(.secondary)
     }
 }
 

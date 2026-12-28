@@ -123,7 +123,8 @@ private struct LockScreenTimerTargetIslandView: View {
 
 /// The name truncates before the time does, and the seconds in parentheses
 /// move below rather than being cut (EXPOSURE-067). The widget cannot link
-/// PTimerKit, so it draws the notation's two parts itself.
+/// PTimerKit, so it draws the notation's two parts itself, in the colors
+/// of `ExposureTimeTone.secondary`.
 private struct LockScreenTimerNameLine: View {
     let target: ScheduledTimerTarget
     let font: Font
@@ -162,7 +163,7 @@ private struct LockScreenTimerNameLine: View {
         if let secondsText = notation.secondsText {
             Text(verbatim: secondsText)
                 .font(secondsFont)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary.opacity(0.8))
                 .lineLimit(1)
                 .fixedSize()
         }

@@ -109,7 +109,7 @@ current release (see Non-goals).
   bucket, not a raw day count, so it isn't dominated by sub-day noise: 1–29
   days shows a plain day count (e.g. `29d`); 30–364 days coarsens to whole
   months, with a remainder-day suffix when non-zero (e.g. `≈1mo`,
-  `≈12mo 25d`); 365 days and above coarsens to whole years only, with no
+  `≈11mo 25d`); 365 days and above coarsens to whole years only, with no
   day-level remainder (e.g. `≈68y`). Month/year buckets use fixed
   30-day/365-day approximations and are marked with a leading `≈` since they
   don't align to calendar months.

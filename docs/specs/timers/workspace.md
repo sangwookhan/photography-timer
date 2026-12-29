@@ -159,8 +159,8 @@ acting on every timer at once.
 - **WORKSPACE-CARD-005** — A canceled timer's primary value is the plain
   terminal label "Canceled" — never combined with the remaining-at-cancel
   duration into one string (e.g. not "Canceled · 51s left"). The
-  remaining-at-cancel duration is shown separately, as secondary/meta
-  information on its own line; both pieces of information remain visible,
+  remaining-at-cancel duration is shown separately, in the form of
+  WORKSPACE-MINI-008, as secondary/meta information on its own line; both pieces of information remain visible,
   they are just not merged into a single field. The exact typography/layout
   of the secondary line is a presentation design choice, not specified
   further here.
@@ -239,6 +239,24 @@ acting on every timer at once.
   overflow), even where concrete icon glyphs differ between platforms —
   that glyph difference is an accepted, intentional divergence, not a
   parity gap.
+- **WORKSPACE-MINI-008** — The time left on a compact card uses one form on
+  iOS and Android:
+
+  | Time left | Form | Example |
+  | --- | --- | --- |
+  | Under 10 s | seconds, rounded to one decimal | `9.6s` |
+  | 10 s up to 1 minute | whole seconds | `25s` |
+  | 1 minute up to 1 hour | `MM:SS` | `03:07` |
+  | 1 hour up to 1 day | `HH:MM:SS` | `02:39:04` |
+  | 1 day and above | the two largest non-zero units | `4d 6h`, `1mo 27d` |
+
+  From 10 s, smaller parts are dropped rather than rounded up, so 2 h 39 min
+  4.557 s reads `02:39:04`. Months read `mo` and minutes `m`, never the same
+  text. A time just under 10 s may round to `10.0s`. At device-default font
+  size the value is shown whole on one line in the bottom strip and the side
+  rail; it is never cut, with or without an ellipsis. Android enlargement
+  follows SHELL-023 in `cross-cutting/presentation.md`. The full-screen
+  card keeps the exact time left of a running or paused timer.
 
 ## Non-goals
 

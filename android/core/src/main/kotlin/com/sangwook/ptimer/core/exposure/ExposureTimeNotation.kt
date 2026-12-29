@@ -143,5 +143,95 @@ data class ExposureTimeNotation private constructor(
             val months = "${whole(floor(days / 30))}mo"
             return Parts(if (remainder == 0.0) months else "$months ${whole(remainder)}d", isCoarsened = true)
         }
+
+        // Time left
+
+        /**
+         * A running or stopped timer's time left, down to the millisecond
+         * (EXPOSURE-066). It is not an exposure time: no fractions, `≈` or
+         * parentheses.
+         */
+        fun timeLeftText(seconds: Double): String {
+            val safeSeconds = nonNegative(seconds)
+
+            if (safeSeconds < 1) return "${trimmedMilliseconds(safeSeconds)}s"
+            if (safeSeconds < 60) return shortSecondsText(safeSeconds)
+
+            val secondsPerMinute = 60L
+            val secondsPerHour = 60 * secondsPerMinute
+            val secondsPerDay = 24 * secondsPerHour
+            val secondsPerMonth = 30 * secondsPerDay
+            val secondsPerYear = 365 * secondsPerDay
+
+            val years = (safeSeconds / secondsPerYear).toLong()
+            var remainder = safeSeconds - years * secondsPerYear
+            val months = (remainder / secondsPerMonth).toLong()
+            remainder -= months * secondsPerMonth
+            val days = (remainder / secondsPerDay).toLong()
+            remainder -= days * secondsPerDay
+            val hours = (remainder / secondsPerHour).toLong()
+            remainder -= hours * secondsPerHour
+            val minutes = (remainder / secondsPerMinute).toLong()
+            remainder -= minutes * secondsPerMinute
+            val secondText = formattedClockSeconds(remainder)
+
+            if (years > 0) {
+                return formatDatePrefix(years, months, days, String.format(Locale.ROOT, "%02d:%02d:%s", hours, minutes, secondText))
+            }
+            if (months > 0) {
+                return formatDatePrefix(0, months, days, String.format(Locale.ROOT, "%02d:%02d:%s", hours, minutes, secondText))
+            }
+            if (days > 0) {
+                return formatDatePrefix(0, 0, days, String.format(Locale.ROOT, "%02d:%02d:%s", hours, minutes, secondText))
+            }
+            if (safeSeconds >= secondsPerHour) {
+                val totalHours = (safeSeconds / secondsPerHour).toLong()
+                return String.format(Locale.ROOT, "%02d:%02d:%s", totalHours, minutes, secondText)
+            }
+            if (safeSeconds >= secondsPerMinute) {
+                return String.format(Locale.ROOT, "%02d:%s", minutes, secondText)
+            }
+            return "00:$secondText"
+        }
+
+        private const val TIME_LEFT_TOLERANCE = 0.000_001
+
+        private fun nonNegative(seconds: Double): Double =
+            if (!seconds.isFinite() || seconds < TIME_LEFT_TOLERANCE) 0.0 else seconds
+
+        private fun formattedClockSeconds(seconds: Double): String {
+            if (abs(seconds.swiftRounded() - seconds) < 0.0001) {
+                return String.format(Locale.ROOT, "%02d", seconds.swiftRounded().toLong())
+            }
+
+            val wholeSeconds = seconds.toLong()
+            val milliseconds = ((seconds - wholeSeconds) * 1_000).swiftRounded().toLong()
+
+            if (milliseconds == 1_000L) {
+                return String.format(Locale.ROOT, "%02d", wholeSeconds + 1)
+            }
+            return String.format(Locale.ROOT, "%02d.%03d", wholeSeconds, milliseconds)
+        }
+
+        private fun trimmedMilliseconds(seconds: Double): String {
+            val raw = String.format(Locale.ROOT, "%.3f", (seconds * 1_000).swiftRounded() / 1_000)
+            return raw.replace(Regex("(\\.\\d*?[1-9])0+$|\\.0+$"), "$1")
+        }
+
+        private fun shortSecondsText(seconds: Double): String {
+            if (abs(seconds.swiftRounded() - seconds) < TIME_LEFT_TOLERANCE) {
+                return "${seconds.swiftRounded().toLong()}s"
+            }
+            return "${trimmedMilliseconds(seconds)}s"
+        }
+
+        private fun formatDatePrefix(years: Long, months: Long, days: Long, timeText: String): String {
+            val prefixParts = ArrayList<String>()
+            if (years > 0) prefixParts.add("${years}y")
+            if (months > 0) prefixParts.add("${months}mo")
+            if (days > 0) prefixParts.add("${days}d")
+            val prefix = prefixParts.joinToString(" ")
+            return if (prefix.isEmpty()) timeText else "$prefix $timeText"
+        }
     }
 }

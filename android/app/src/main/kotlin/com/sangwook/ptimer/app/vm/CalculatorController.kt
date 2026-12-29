@@ -6,6 +6,7 @@ package com.sangwook.ptimer.app.vm
 import androidx.annotation.VisibleForTesting
 import com.sangwook.ptimer.app.calc.ShootingCalculator
 import com.sangwook.ptimer.app.calc.ShootingResult
+import com.sangwook.ptimer.app.timer.TimerExposureLine
 import com.sangwook.ptimer.core.customfilm.CustomFormulaFilmInput
 import com.sangwook.ptimer.core.customfilm.CustomTableFilmInput
 import com.sangwook.ptimer.core.exposure.ExposureCalculator
@@ -185,7 +186,6 @@ data class CalculatorUiState(
 class CalculatorController(
     films: List<FilmIdentity>,
     private val calculator: ShootingCalculator = ShootingCalculator(),
-    private val exposure: ExposureCalculator = ExposureCalculator(),
     private val onStart: (duration: Double, identity: TimerIdentity) -> Unit = { _, _ -> },
     /** Legacy four-slot session, migrated into the managed list (test and
      *  compatibility input); [initialCameraList] takes precedence. */
@@ -1656,7 +1656,7 @@ class CalculatorController(
         val summary = FilterSummaryEntry.summary(stack, inventory)
         return TimerIdentity(
             title = "${slot.displayName} · $filmName",
-            subtitle = "$source ${exposure.formatExtendedClock(finalSeconds)}",
+            subtitle = TimerExposureLine(source, ExposureTimeNotation.of(finalSeconds)).plainText,
             slotLabel = CameraNaming.compactLabel(slot.id, slot.displayName),
             cameraId = slot.id.raw,
             cameraName = slot.displayName,

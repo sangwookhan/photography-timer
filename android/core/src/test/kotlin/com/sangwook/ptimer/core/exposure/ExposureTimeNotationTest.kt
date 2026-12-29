@@ -117,4 +117,36 @@ class ExposureTimeNotationTest {
         val bound = ExposureTimePhrase(ExposureTimePhrase.Part.Words("< "), time)
         assertEquals(listOf(bound), bound.unbrokenPieces)
     }
+
+    /** EXPOSURE-066: the time left keeps its own text, without fractions or parentheses. */
+    @Test
+    fun timeLeftTextIsUnchanged() {
+        fun text(seconds: Double) = ExposureTimeNotation.timeLeftText(seconds)
+
+        for ((seconds, expected) in listOf(
+            0.0 to "0s",
+            -1.0 to "0s",
+            Double.NaN to "0s",
+            0.0000005 to "0s",
+            0.069 to "0.069s",
+            12.345 to "12.345s",
+            59.9996 to "60s",
+            200.0 to "03:20",
+            128.25 to "02:08.250",
+            3_728.0 to "01:02:08",
+            388 * 86_400.0 to "1y 23d 00:00:00",
+        )) {
+            assertEquals("$seconds", expected, text(seconds))
+        }
+
+        val cases = SharedFixture.load("exposure-golden.json")["timeDisplayCases"]!!.jsonArray.map { it.jsonObject }
+        assertTrue(cases.isNotEmpty())
+        for (case in cases) {
+            assertEquals(
+                case["description"]!!.jsonPrimitive.content,
+                case["expectedPrimary"]!!.jsonPrimitive.content,
+                text(case["inputSeconds"]!!.jsonPrimitive.double),
+            )
+        }
+    }
 }

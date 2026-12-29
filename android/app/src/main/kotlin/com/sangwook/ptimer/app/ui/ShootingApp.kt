@@ -103,6 +103,7 @@ import com.sangwook.ptimer.app.ui.timer.FullTimerList
 import com.sangwook.ptimer.app.ui.timer.MiniTimerBar
 import com.sangwook.ptimer.app.ui.timer.MiniTimerBarHeight
 import com.sangwook.ptimer.app.ui.timer.MiniTimerRail
+import com.sangwook.ptimer.app.timer.exposureText
 import com.sangwook.ptimer.app.vm.FilterInventorySamples
 import com.sangwook.ptimer.app.vm.ShootingAppViewModel
 import com.sangwook.ptimer.core.catalog.LaunchPresetFilmCatalogV2
@@ -163,7 +164,7 @@ fun ShootingApp(
                     context,
                     card.id.toString(),
                     card.identity.title,
-                    card.identity.subtitle,
+                    card.exposureText(),
                 )
             },
         )

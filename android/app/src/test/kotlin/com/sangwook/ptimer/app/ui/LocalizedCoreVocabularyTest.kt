@@ -67,16 +67,6 @@ class LocalizedCoreVocabularyTest {
     }
 
     @Test
-    fun timerSubtitleSourceExtractsCanonicalTokensOnly() {
-        assertEquals("Adjusted Exposure", timerSubtitleSource("Adjusted Exposure 34.133s"))
-        assertEquals("Corrected Exposure", timerSubtitleSource("Corrected Exposure 02:39:14.557"))
-        assertEquals("Target Exposure", timerSubtitleSource("Target Exposure 1m"))
-        assertEquals("Calculated", timerSubtitleSource("Calculated 30s"))
-        assertNull(timerSubtitleSource("Adjusted Exposure"))
-        assertNull(timerSubtitleSource("Legacy free-form subtitle"))
-    }
-
-    @Test
     fun timerSourceLabelsFollowIosParity() {
         // The corrected-exposure timer row reads "Reciprocity" (iOS PTIMER-183).
         assertEquals(R.string.shooting_reciprocity, timerSourceRes("Corrected Exposure"))

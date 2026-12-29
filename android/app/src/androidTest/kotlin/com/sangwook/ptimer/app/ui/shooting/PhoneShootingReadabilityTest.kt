@@ -38,6 +38,7 @@ import com.sangwook.ptimer.app.vm.CalculatorController
 import com.sangwook.ptimer.app.vm.FilterInventoryModel
 import com.sangwook.ptimer.core.catalog.LaunchPresetFilmCatalogV2
 import com.sangwook.ptimer.core.exposure.*
+import com.sangwook.ptimer.core.target.TargetShutterDisplayState
 import com.sangwook.ptimer.ui.component.LocalWheelRenderProbe
 import com.sangwook.ptimer.ui.component.WheelRenderProbe
 import com.sangwook.ptimer.ui.theme.PTimerTheme
@@ -287,5 +288,44 @@ class PhoneShootingReadabilityTest {
         }
         rule.onNodeWithContentDescription("Start").assertIsNotEnabled()
         assertEquals(with(rule.density) { 52.dp.toPx() }, row.height, 1f)
+    }
+
+    /** The name, stops, time and start button all fit; the seconds may move below the value. */
+    @Test fun targetRowShowsEverythingWithoutGrowing() {
+        fun display(target: Double, long: Boolean) = CalculatorController(LaunchPresetFilmCatalogV2.films).run {
+            if (long) setShutterIndex(state.value.shutterLabels.lastIndex) else setShutterIndex(0)
+            setTargetShutter(target)
+            state.value.targetDisplay as TargetShutterDisplayState.Available
+        }
+        val shown = mutableStateOf(display(30.0, long = true))
+        rule.setContent {
+            PTimerTheme {
+                PhoneShootingPresentation(enabled = true) {
+                    Box(Modifier.width(340.dp).testTag("row")) { TargetShutterRow(shown.value, {}, {}) }
+                }
+            }
+        }
+        val height = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInRoot.height
+        for ((target, long) in listOf(200.0 to true, 200.0 to false, 46_799.0 to true, 46_799.0 to false)) {
+            val display = display(target, long)
+            rule.runOnIdle { shown.value = display }
+            rule.waitForIdle()
+            val row = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInRoot
+            assertEquals("$target", height, row.height, 1f)
+            val time = ExposureTimeNotation.of(target)
+            val bounds = listOf("Target Shutter", display.state.stopDifference!!.formattedText, time.primaryText, time.secondsText!!).map { text ->
+                val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+                println("ROWW $target $long [$text] need=${layouts.single().multiParagraph.maxIntrinsicWidth} has=${layouts.single().size.width} at=${node.boundsInRoot}")
+                assertEquals(text, 1, layouts.single().lineCount)
+                assertTrue("$text ${node.boundsInRoot} leaves $row", node.boundsInRoot.top >= row.top && node.boundsInRoot.bottom <= row.bottom)
+                node.boundsInRoot
+            }
+            val start = rule.onNodeWithContentDescription("Start target shutter timer").fetchSemanticsNode().boundsInRoot
+            assertTrue(bounds[0].right <= bounds[1].left && bounds[1].right <= bounds[2].left)
+            assertTrue(maxOf(bounds[2].right, bounds[3].right) <= start.left + 1 && start.right <= row.right)
+            assertEquals(with(rule.density) { 36.dp.toPx() }, start.width, 1f)
+        }
     }
 }

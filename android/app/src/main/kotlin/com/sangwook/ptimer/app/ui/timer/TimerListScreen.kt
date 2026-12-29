@@ -72,34 +72,37 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.annotation.StringRes
 import com.sangwook.ptimer.R
 import com.sangwook.ptimer.app.ui.CappedFontScale
 import com.sangwook.ptimer.app.ui.localizedFilmName
-import com.sangwook.ptimer.app.ui.localizedTimerSubtitle
 import com.sangwook.ptimer.app.ui.localizedTimerTitle
 import com.sangwook.ptimer.app.ui.shooting.localizedFilterReferenceText
+import com.sangwook.ptimer.app.ui.timerSourceRes
+import com.sangwook.ptimer.app.timer.TimerExposureLine
+import com.sangwook.ptimer.app.timer.exposureLine
+import com.sangwook.ptimer.app.timer.totalTime
 import com.sangwook.ptimer.app.vm.ShootingIntent
 import com.sangwook.ptimer.app.vm.ShootingUiState
 import com.sangwook.ptimer.app.vm.TimerCardState
-import com.sangwook.ptimer.core.exposure.ExposureCalculator
-import com.sangwook.ptimer.core.exposure.ExposureScale
+import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
 import com.sangwook.ptimer.core.exposure.FilterSummaryEntry
 import com.sangwook.ptimer.core.exposure.NDNotationMode
 import com.sangwook.ptimer.app.ui.shooting.filterNotationText
 import com.sangwook.ptimer.app.ui.shooting.filterStopsText
 import com.sangwook.ptimer.core.timer.TimerBasisPresenter
 import com.sangwook.ptimer.core.timer.TimerStatus
+import com.sangwook.ptimer.ui.component.ExposureTimeText
+import com.sangwook.ptimer.ui.component.subduedSecondsColor
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.UUID
-
-private val calc = ExposureCalculator()
 
 /** Fixed bottom-strip height: tall enough to show one mini card without clipping. */
 val MiniTimerBarHeight = 128.dp
@@ -437,7 +440,7 @@ private fun MiniTimerCard(
     val primaryText = when (card.status) {
         TimerStatus.completed -> stringResource(R.string.status_done)
         TimerStatus.canceled -> stringResource(R.string.status_canceled)
-        else -> calc.formatExtendedClock(card.remainingSeconds)
+        else -> ExposureTimeNotation.timeLeftText(card.remainingSeconds)
     }
     val primaryStyle = MaterialTheme.typography.titleMedium.copy(
         fontSize = if (readablePhoneText) 18.sp else MaterialTheme.typography.titleMedium.fontSize,
@@ -448,7 +451,7 @@ private fun MiniTimerCard(
     val density = LocalDensity.current
     // Keep full precision. Widen only the phone strip's card, never the existing side rail.
     val cardWidth = if (readablePhoneText) {
-        val widest = maxOf(primaryText.length, calc.formatExtendedClock(card.durationSeconds).length)
+        val widest = maxOf(primaryText.length, ExposureTimeNotation.timeLeftText(card.durationSeconds).length)
         val measured = measurer.measure("8".repeat(widest), primaryStyle, maxLines = 1, softWrap = false).size.width
         maxOf(96.dp, with(density) { measured.toDp() } + 22.dp)
     } else 96.dp
@@ -506,9 +509,9 @@ private fun MiniTimerCard(
                     modifier = Modifier.size(14.dp),
                 )
                 Spacer(Modifier.weight(1f))
-                if (card.durationSeconds > 0.0) {
+                card.totalTime()?.let { total ->
                     Text(
-                        calc.formatCoarse(card.durationSeconds),
+                        total.shortText,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -650,13 +653,30 @@ private fun MiniOverflowTile(count: Int, onClick: () -> Unit) {
     }
 }
 
-/**
- * Formats a basis shutter value for the timer card: the camera-dial label
- * (`1/30`) for on-ladder base shutters, falling back to the coarse clock for
- * off-ladder values like the reciprocity-adjusted shutter (`8s`).
- */
-private fun basisShutterLabel(seconds: Double): String =
-    ExposureScale.oneThirdStopShutterCameraLabel(seconds) ?: calc.formatCoarse(seconds)
+/** The card's second line. A long name gives way first, so the line stays single. */
+@Composable
+private fun ExposureLine(line: TimerExposureLine) {
+    val style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            timerSourceRes(line.source)?.let { stringResource(it) } ?: line.source,
+            style = style,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
+        )
+        ExposureTimeText(
+            line.notation,
+            primaryStyle = style,
+            // No line height of its own, so the line is as tall as the name.
+            secondsStyle = MaterialTheme.typography.labelSmall.copy(lineHeight = TextUnit.Unspecified),
+            modifier = Modifier.alignByBaseline(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            secondsColor = subduedSecondsColor,
+        )
+    }
+}
 
 @Composable
 private fun TimerCard(
@@ -721,9 +741,13 @@ private fun TimerCard(
                 Spacer(Modifier.width(8.dp))
                 StatusBadge(card.status)
             }
-            if (card.identity.subtitle.isNotEmpty()) {
+            val exposureLine = card.exposureLine()
+            if (exposureLine != null) {
+                ExposureLine(exposureLine)
+            } else if (card.identity.subtitle.isNotEmpty()) {
+                // A record with no known source or duration keeps its stored text.
                 Text(
-                    localizedTimerSubtitle(card.identity.subtitle),
+                    card.identity.subtitle,
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -750,7 +774,7 @@ private fun TimerCard(
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         Text(
-                            calc.formatExtendedClock(card.remainingSeconds),
+                            ExposureTimeNotation.timeLeftText(card.remainingSeconds),
                             style = MaterialTheme.typography.headlineSmall,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
@@ -795,7 +819,7 @@ private fun TimerCard(
                     if (leftSeconds != null) {
                         stringResource(
                             R.string.timer_canceled_left,
-                            time, rel, calc.formatExtendedClock(leftSeconds),
+                            time, rel, ExposureTimeNotation.timeLeftText(leftSeconds),
                         )
                     } else {
                         stringResource(R.string.timer_canceled, time, rel)
@@ -822,7 +846,6 @@ private fun TimerCard(
                 adjustedShutterSeconds = card.identity.adjustedShutterSeconds,
                 includesAdjusted = card.identity.basisIncludesAdjusted,
                 mode = ndNotationMode,
-                formatShutter = ::basisShutterLabel,
                 baseNdFormat = stringResource(R.string.timer_basis_base_nd),
                 baseNdAdjustedFormat = stringResource(R.string.timer_basis_base_nd_adj),
                 // FILTER-PERSIST-003: a mixed Filter Stack's primary value is

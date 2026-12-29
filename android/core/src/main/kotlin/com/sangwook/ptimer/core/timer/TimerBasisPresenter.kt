@@ -3,6 +3,7 @@
 
 package com.sangwook.ptimer.core.timer
 
+import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
 import com.sangwook.ptimer.core.exposure.NDNotationFormatter
 import com.sangwook.ptimer.core.exposure.NDNotationMode
 
@@ -28,7 +29,6 @@ object TimerBasisPresenter {
         adjustedShutterSeconds: Double?,
         includesAdjusted: Boolean,
         mode: NDNotationMode,
-        formatShutter: (Double) -> String,
         baseNdFormat: String = "Base %1\$s · %2\$s",
         baseNdAdjustedFormat: String = "Base %1\$s · %2\$s · Adj %3\$s",
         /**
@@ -45,9 +45,12 @@ object TimerBasisPresenter {
     ): String? {
         if (ndStops == null || baseShutterSeconds == null) return null
         val nd = formatNotation(ndStops, mode)
-        val base = formatShutter(baseShutterSeconds)
+        // The base is a value the photographer picked; the adjusted shutter is a
+        // calculated time even when it lands on the ladder (EXPOSURE-066).
+        val base = ExposureTimeNotation.selectedShutterText(baseShutterSeconds)
         return if (includesAdjusted && adjustedShutterSeconds != null) {
-            String.format(baseNdAdjustedFormat, base, nd, formatShutter(adjustedShutterSeconds))
+            val adjusted = ExposureTimeNotation.of(adjustedShutterSeconds).shortText
+            String.format(baseNdAdjustedFormat, base, nd, adjusted)
         } else {
             String.format(baseNdFormat, base, nd)
         }

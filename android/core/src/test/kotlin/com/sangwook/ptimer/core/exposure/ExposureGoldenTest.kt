@@ -57,20 +57,6 @@ class ExposureGoldenTest {
     }
 
     @Test
-    fun timeDisplayCasesMatch() {
-        for (case in fixture["timeDisplayCases"]!!.jsonArray.map { it.jsonObject }) {
-            val desc = case["description"]!!.jsonPrimitive.content
-            val input = case["inputSeconds"]!!.jsonPrimitive.double
-            val expectedPrimary = case["expectedPrimary"]!!.jsonPrimitive.content
-            val expectedSecondary = case["expectedSecondary"]!!.jsonPrimitive.content
-
-            val display = calc.formatTimeDisplay(input)
-            assertEquals("[$desc] primary", expectedPrimary, display.primary)
-            assertEquals("[$desc] secondary", expectedSecondary, display.secondary)
-        }
-    }
-
-    @Test
     fun errorCasesMatch() {
         for (case in fixture["errorCases"]!!.jsonArray.map { it.jsonObject }) {
             val desc = case["description"]!!.jsonPrimitive.content

@@ -80,16 +80,6 @@ internal fun localizedDetailsSubtitle(subtitle: String): String {
     return subtitle.substring(0, idx) + sep + stringResource(res)
 }
 
-// Canonical exposure-source tokens captured in TimerIdentity.subtitle
-// (CalculatorController.identity). Display-only labels; the stored subtitle
-// stays canonical so old and new records render alike.
-private val TIMER_SOURCE_TOKENS =
-    listOf("Calculated", "Adjusted Exposure", "Corrected Exposure", "Target Exposure")
-
-/** The canonical source token a timer subtitle starts with, or null. */
-internal fun timerSubtitleSource(subtitle: String): String? =
-    TIMER_SOURCE_TOKENS.firstOrNull { subtitle.startsWith("$it ") }
-
 /** Display label for a canonical timer exposure-source token; null → unmapped. */
 @StringRes
 internal fun timerSourceRes(source: String): Int? = when (source) {
@@ -99,14 +89,6 @@ internal fun timerSourceRes(source: String): Int? = when (source) {
     "Corrected Exposure" -> R.string.shooting_reciprocity
     "Target Exposure" -> R.string.timer_source_target
     else -> null
-}
-
-/** Timer subtitle ("source value") with the leading source token localized. */
-@Composable
-internal fun localizedTimerSubtitle(subtitle: String): String {
-    val source = timerSubtitleSource(subtitle) ?: return subtitle
-    val res = timerSourceRes(source) ?: return subtitle
-    return stringResource(res) + subtitle.removePrefix(source)
 }
 
 /** Canonical no-film cue captured in TimerIdentity (CalculatorController.identity). */

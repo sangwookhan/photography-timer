@@ -3,6 +3,7 @@
 
 package com.sangwook.ptimer.app.vm
 
+import com.sangwook.ptimer.app.calc.ShootingCalculator
 import com.sangwook.ptimer.core.catalog.LaunchPresetFilmCatalogV2
 import com.sangwook.ptimer.core.customfilm.CustomFilmBuilder
 import com.sangwook.ptimer.core.customfilm.CustomTableFilmInput
@@ -334,10 +335,54 @@ class CalculatorControllerTest {
         c.startFromCorrected()
         assertEquals(2, starts.size)
         // Second line is "<source> <final value>" (PTIMER-187).
-        assertTrue(starts[0].second.subtitle.startsWith("Adjusted Exposure "))
+        assertEquals("Adjusted Exposure 2.1s", starts[0].second.subtitle)
         assertTrue(starts[1].second.subtitle.startsWith("Corrected Exposure "))
         // The two timers have different durations (correction lengthened it).
         assertTrue(starts[0].first < starts[1].first)
+    }
+
+    @Test
+    fun newTimerSubtitleUsesFullNotation() {
+        val subtitles = mutableListOf<String>()
+        val c = controller { _, id -> subtitles += id.subtitle }
+        c.setNdIndex(3)
+        c.start()
+        c.selectFilm("kodak-tmax-100")
+        c.selectProfile("kodak-tmax-100-app-formula")
+        c.startFromAdjusted()
+        c.startFromCorrected()
+        c.setTargetShutter(200.0)
+        c.startFromTarget()
+        assertEquals(
+            listOf(
+                "Calculated 1/4 (0.267s)",
+                "Adjusted Exposure 1/4 (0.267s)",
+                "Corrected Exposure 1/3 (0.289s)",
+                "Target Exposure 03:20 (200s)",
+            ),
+            subtitles,
+        )
+    }
+
+    /** EXPOSURE-063: the timer runs the exact time, not the one shown. */
+    @Test
+    fun subsecondTimerKeepsPreciseDuration() {
+        val starts = mutableListOf<Double>()
+        val c = controller { d, _ -> starts += d }
+        c.selectFilm("kodak-tmax-100")
+        c.setShutterIndex(c.state.value.shutterLabels.indexOf("1/30"))
+        c.setNdIndex(3)
+
+        c.startFromAdjusted()
+        c.startFromCorrected()
+        // The film formula runs on the unrounded adjusted time.
+        val base = ExposureScale.oneThirdStop.shutterSteps[c.state.value.shutterLabels.indexOf("1/30")].seconds
+        val result = ShootingCalculator().result(
+            c.state.value.shutterLabels.indexOf("1/30"), 3.0,
+            films.first { it.id == "kodak-tmax-100" }.profiles.first(),
+        )
+        assertEquals(listOf(base * 8, result.correctedSeconds!!), starts)
+        starts.forEach { assertTrue("$it", it < 1 && it != Math.round(it * 1_000) / 1_000.0) }
     }
 
     @Test
@@ -501,7 +546,7 @@ class CalculatorControllerTest {
         c.selectSlot(CameraSlotId.camera1)
         c.startFromTarget()
         assertEquals(30.0, duration!!, 0.0)
-        assertTrue(identity!!.subtitle.startsWith("Target Exposure "))
+        assertEquals("Target Exposure 30s", identity!!.subtitle)
     }
 
     @Test

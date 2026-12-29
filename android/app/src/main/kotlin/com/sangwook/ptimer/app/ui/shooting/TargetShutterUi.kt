@@ -107,10 +107,22 @@ internal fun TargetShutterRow(
                     // The label keeps its own width; the rest shares what is
                     // left, and the time gives way first by moving its seconds
                     // below the value.
+                    val isPhone = LocalPhoneShooting.current
+                    // From an hour on, the usual sizes and gaps do not fit beside
+                    // the longest stop difference in the narrowest column.
+                    val isLong = display.state.targetSeconds >= 3_600
+                    val isTight = isPhone || isLong
+                    val stopsStyle = when {
+                        isPhone && isLong -> MaterialTheme.typography.labelSmall
+                        isTight -> MaterialTheme.typography.labelMedium
+                        else -> MaterialTheme.typography.bodyMedium
+                    }
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(if (LocalPhoneShooting.current) 2.dp else 8.dp, Alignment.End),
+                        // A tight row has no room to spare: its texts carry their
+                        // own gaps, and the start button's touch target adds one.
+                        horizontalArrangement = Arrangement.spacedBy(if (isTight) 0.dp else 8.dp, Alignment.End),
                     ) {
                         // Stop-difference first so the variable-width arrow + text
                         // floats on the LEFT; the target value stays pinned next to
@@ -133,7 +145,7 @@ internal fun TargetShutterRow(
                             }
                             Text(
                                 arrow,
-                                style = if (LocalPhoneShooting.current) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium,
+                                style = stopsStyle,
                                 fontWeight = FontWeight.SemiBold,
                                 color = tint,
                             )
@@ -150,14 +162,13 @@ internal fun TargetShutterRow(
                                         diff.signedMagnitudeText,
                                     )
                                 },
-                                style = if (LocalPhoneShooting.current) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(start = if (isTight) 2.dp else 0.dp),
+                                style = stopsStyle,
                                 color = tint,
                             )
                         }
-                        val valueStyle = if (LocalPhoneShooting.current) {
-                            // From an hour on, 20sp does not fit beside the
-                            // longest stop difference on a 360dp phone.
-                            val size = if (display.state.targetSeconds < 3_600) 20.sp else 18.sp
+                        val valueStyle = if (isPhone) {
+                            val size = if (isLong) 16.sp else 20.sp
                             MaterialTheme.typography.titleMedium.copy(fontSize = size, lineHeight = 26.sp)
                         } else {
                             MaterialTheme.typography.bodyLarge
@@ -166,7 +177,9 @@ internal fun TargetShutterRow(
                             targetNotation(display.state.targetSeconds),
                             primaryStyle = valueStyle.copy(fontWeight = FontWeight.SemiBold),
                             secondsStyle = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.weight(1f, fill = false),
+                            // Keeps the stop difference and the time apart.
+                            modifier = Modifier.weight(1f, fill = false)
+                                .padding(start = if (isTight) 6.dp else 0.dp),
                             horizontalAlignment = Alignment.End,
                         )
                         StartButton(

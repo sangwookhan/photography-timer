@@ -317,7 +317,6 @@ class PhoneShootingReadabilityTest {
                 val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
                 val layouts = mutableListOf<TextLayoutResult>()
                 node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
-                println("ROWW $target $long [$text] need=${layouts.single().multiParagraph.maxIntrinsicWidth} has=${layouts.single().size.width} at=${node.boundsInRoot}")
                 assertEquals(text, 1, layouts.single().lineCount)
                 assertTrue("$text ${node.boundsInRoot} leaves $row", node.boundsInRoot.top >= row.top && node.boundsInRoot.bottom <= row.bottom)
                 node.boundsInRoot
@@ -326,6 +325,52 @@ class PhoneShootingReadabilityTest {
             assertTrue(bounds[0].right <= bounds[1].left && bounds[1].right <= bounds[2].left)
             assertTrue(maxOf(bounds[2].right, bounds[3].right) <= start.left + 1 && start.right <= row.right)
             assertEquals(with(rule.density) { 36.dp.toPx() }, start.width, 1f)
+        }
+    }
+
+    /** The narrowest shooting column with the longest stop difference and time together. */
+    @Test fun targetRowFitsTheLongestTextsInTheNarrowestColumn() {
+        val display = CalculatorController(LaunchPresetFilmCatalogV2.films).run {
+            setShutterIndex(state.value.shutterLabels.indexOf("1/3"))
+            setTargetShutter(46_799.0)
+            state.value.targetDisplay as TargetShutterDisplayState.Available
+        }
+        val stops = display.state.stopDifference!!.formattedText
+        assertEquals("+17 1/3 stops", stops)
+        val shown = mutableStateOf(display)
+        val phone = mutableStateOf(true)
+        rule.setContent {
+            PTimerTheme {
+                PhoneShootingPresentation(enabled = phone.value) {
+                    Box(Modifier.width(MinShootingColumnWidth).testTag("row")) { TargetShutterRow(shown.value, {}, {}) }
+                }
+            }
+        }
+        for (isPhone in listOf(true, false)) for (target in listOf(200.0, 46_799.0)) {
+            val time = ExposureTimeNotation.of(target)
+            rule.runOnIdle { phone.value = isPhone; shown.value = display.copy(state = display.state.copy(targetSeconds = target)) }
+            rule.waitForIdle()
+            val row = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInRoot
+            val bounds = listOf("Target Shutter", stops, time.primaryText, time.secondsText!!).map { text ->
+                val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+                val layout = layouts.single()
+                val needed = ceil(layout.multiParagraph.maxIntrinsicWidth)
+                assertTrue("phone=$isPhone $text is cut: needs $needed, has ${layout.size.width}", needed <= layout.size.width)
+                assertEquals(text, 1, layout.lineCount)
+                assertTrue("$text ${node.boundsInRoot} leaves $row", node.boundsInRoot.top >= row.top && node.boundsInRoot.bottom <= row.bottom)
+                node.boundsInRoot
+            }
+            val gap = with(rule.density) { 6.dp.toPx() }
+            val timeLeft = minOf(bounds[2].left, bounds[3].left)
+            assertTrue("phone=$isPhone the stops touch the time: $bounds", timeLeft - bounds[1].right >= gap - 1)
+            assertTrue(bounds[0].right <= bounds[1].left)
+            val start = rule.onNodeWithContentDescription("Start target shutter timer").fetchSemanticsNode().boundsInRoot
+            assertTrue(maxOf(bounds[2].right, bounds[3].right) <= start.left + 1 && start.right <= row.right)
+            assertEquals(with(rule.density) { 36.dp.toPx() }, start.width, 1f)
+            // The 48dp start target and the card padding set the height.
+            assertEquals(with(rule.density) { (if (isPhone) 56.dp else 64.dp).toPx() }, row.height, 1f)
         }
     }
 }

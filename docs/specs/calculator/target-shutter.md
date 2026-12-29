@@ -63,8 +63,9 @@ selected reciprocity evaluation without changing its forward rules.
 
 - **TARGET-030** — The main shooting surface shall present an inactive or
   active Target Shutter row. Inactive indicates no committed target and
-  opens the input sheet on tap; active shows the target duration, the
-  comparison (when available), and a Start Timer action for the target.
+  opens the input sheet on tap; active shows the target duration
+  (EXPOSURE-060 in `calculator/exposure.md`), the comparison (when
+  available), and a Start Timer action for the target.
 - **TARGET-031** — The main row shall not present a destructive Clear
   affordance or an enable/disable switch; removal and disabling live only in
   the input sheet.

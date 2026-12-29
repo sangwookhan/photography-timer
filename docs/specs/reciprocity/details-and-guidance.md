@@ -21,7 +21,7 @@ corrected exposure came from, without cluttering the primary result.
 - **DETAILS-001** — A source-evidence row that carries both a stop
   correction (or multiplier) and an adjusted/corrected time shall surface
   both facts, combined into one compact cell when both exist (e.g. `+0.5
-  stops · 15s`).
+  stops · 15s`). Times follow EXPOSURE-060 in `calculator/exposure.md`.
 - **DETAILS-002** — A corrected-time value the catalog marks as
   approximate (a rounded display of a fractional-stop-derived conversion)
   shall be visually distinguished (e.g. a leading "≈"); a multiplier-derived

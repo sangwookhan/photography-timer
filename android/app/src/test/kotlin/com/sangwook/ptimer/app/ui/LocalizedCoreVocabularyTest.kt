@@ -25,7 +25,6 @@ class LocalizedCoreVocabularyTest {
         assertEquals(R.string.recip_value_limited_guidance, coreVocabularyRes("Limited guidance"))
         assertEquals(R.string.recip_value_user_defined, coreVocabularyRes("User-defined"))
         assertEquals(R.string.recip_details_title, coreVocabularyRes("Reciprocity Details"))
-        assertEquals(R.string.shooting_no_corrected_value, coreVocabularyRes("No corrected value"))
         assertEquals(
             R.string.recip_detail_no_official_beyond_range,
             coreVocabularyRes("No official quantified prediction is available beyond this range."),

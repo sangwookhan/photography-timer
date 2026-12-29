@@ -4,6 +4,8 @@
 package com.sangwook.ptimer.app.vm
 
 import com.sangwook.ptimer.core.catalog.LaunchPresetFilmCatalogV2
+import com.sangwook.ptimer.core.customfilm.CustomFilmBuilder
+import com.sangwook.ptimer.core.customfilm.CustomTableFilmInput
 import com.sangwook.ptimer.core.exposure.ExposureScale
 import com.sangwook.ptimer.core.persistence.PersistentSlotSession
 import com.sangwook.ptimer.core.reciprocity.FilmColor
@@ -12,6 +14,7 @@ import com.sangwook.ptimer.core.slots.CameraSlotId
 import com.sangwook.ptimer.core.slots.SlotCalculatorSnapshot
 import com.sangwook.ptimer.core.slots.canonicalNdStackStops
 import com.sangwook.ptimer.core.timer.TimerIdentity
+import java.io.File
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,8 +35,8 @@ class CalculatorControllerTest {
         val s = controller().state.value
         assertEquals("No film", s.selectedFilmName)
         assertTrue(s.startEnabled)
-        assertNull(s.correctedText)
-        assertTrue(s.adjustedText.isNotEmpty())
+        assertNull(s.correctedNotation)
+        assertEquals("1/30 (0.033s)", s.adjustedNotation.fullText)
         assertTrue(s.modelOptions.isEmpty())
     }
 
@@ -74,7 +77,7 @@ class CalculatorControllerTest {
         c.setNdIndex(6) // 1/30 + 6 stops on the 1/3 ladder → long metered
         val s = c.state.value
         assertEquals("Pan F Plus", s.selectedFilmName)
-        assertNotNull(s.correctedText)
+        assertNotNull(s.correctedNotation)
         assertTrue(s.startEnabled)
     }
 
@@ -115,9 +118,9 @@ class CalculatorControllerTest {
     @Test
     fun ndIndexChangesAdjustedShutter() {
         val c = controller()
-        val before = c.state.value.adjustedText
+        val before = c.state.value.adjustedNotation
         c.setNdIndex(10)
-        assertTrue(c.state.value.adjustedText != before)
+        assertTrue(c.state.value.adjustedNotation != before)
     }
 
     @Test
@@ -325,7 +328,7 @@ class CalculatorControllerTest {
         val c = controller { d, id -> starts += d to id }
         c.selectFilm("ilford-pan-f-plus-50")
         c.setNdIndex(6)
-        assertNotNull(c.state.value.correctedText)
+        assertNotNull(c.state.value.correctedNotation)
 
         c.startFromAdjusted()
         c.startFromCorrected()
@@ -349,7 +352,94 @@ class CalculatorControllerTest {
         c.setNdIndex(10) // push well beyond the 100s source range
         val s = c.state.value
         // Either quantified or outside-guidance, but a value must be shown.
-        assertTrue(s.correctedText != null && s.correctedText != "No corrected value")
+        assertNotNull(s.correctedNotation)
+    }
+
+    // Exposure time notation (EXPOSURE-060 … 068)
+
+    /** The reported case: base 1/30 s with a 3-stop filter on T-MAX 100. */
+    @Test
+    fun reportedFilmScenarioMatchesOnMainAndDetails() {
+        val c = controller()
+        c.selectFilm("kodak-tmax-100")
+        val corrected = listOf(
+            "kodak-tmax-100-app-formula" to "1/3 (0.289s)",
+            "kodak-tmax-100-official-table" to "1/3 (0.294s)",
+        )
+
+        c.setNdIndex(3)
+        for ((profileId, text) in corrected) {
+            c.selectProfile(profileId)
+            val main = c.state.value
+            val details = c.detailsState()!!
+            assertEquals(profileId, details.selectedModelId)
+            assertEquals(profileId, "1/4 (0.267s)", main.adjustedNotation.fullText)
+            assertEquals(profileId, text, main.correctedNotation?.fullText)
+            assertEquals(profileId, main.adjustedNotation, details.adjustedNotation)
+            assertEquals(profileId, main.correctedNotation, details.correctedNotation)
+        }
+
+        // Outside the source range both surfaces mark the time once.
+        c.setNdIndex(14)
+        for ((profileId, _) in corrected) {
+            c.selectProfile(profileId)
+            val main = c.state.value.correctedNotation!!
+            assertTrue("$profileId $main", main.primaryText.startsWith("≈"))
+            assertEquals(profileId, 1, main.fullText.count { it == '≈' })
+            assertEquals(profileId, main, c.detailsState()!!.correctedNotation)
+        }
+    }
+
+    /** PTIMER-275: results from one minute up. */
+    @Test
+    fun longResultsFollowTheNotation() {
+        val day = 86_400.0
+        val expected = listOf(
+            Triple("1s", 200.0, "03:20 (200s)"),
+            Triple("2s", 34_920.0, "09:42:00 (34920s)"),
+            Triple("4s", 60 * day, "≈2mo"),
+            Triple("8s", 2 * 365 * day, "≈2y"),
+        )
+        // A table film whose anchors return exactly these corrected times.
+        val film = CustomFilmBuilder.buildTableFilm(
+            CustomTableFilmInput("Long", "Long", 100, listOf(1.0, 2.0, 4.0, 8.0).zip(expected.map { it.second }), 0.5),
+            "long", "long-profile",
+        )!!
+        var started: Double? = null
+        val c = CalculatorController(films = listOf(film), onStart = { seconds, _ -> started = seconds })
+        c.selectFilm(film.id)
+        for ((shutter, seconds, text) in expected) {
+            c.setShutterIndex(c.state.value.shutterLabels.indexOf(shutter))
+            assertEquals(text, c.state.value.correctedNotation?.fullText)
+            assertEquals(text, c.detailsState()!!.correctedNotation?.fullText)
+            // The timer keeps the exact time (EXPOSURE-063).
+            c.startFromCorrected()
+            assertEquals(seconds, started!!, seconds * 1e-9)
+        }
+
+        // Adjusted Shutter in the digital workflow: 1 s and 12 stops.
+        c.selectFilm(null)
+        c.setShutterIndex(c.state.value.shutterLabels.indexOf("1s"))
+        c.setNdIndex(12)
+        assertEquals("01:08:16 (4096s)", c.state.value.adjustedNotation.fullText)
+    }
+
+    @Test
+    fun noCorrectedValueKeepsItsTextAndStartState() {
+        val c = controller()
+        c.selectFilm("kodak-portra-400")
+        c.setShutterIndex(c.state.value.shutterLabels.indexOf("15s"))
+        val s = c.state.value
+        assertNull(s.correctedNotation)
+        assertFalse(s.correctedStartEnabled)
+        assertTrue(s.adjustedStartEnabled)
+        assertNull(c.detailsState()!!.correctedNotation)
+
+        // Both surfaces draw this one string for a missing number.
+        fun text(folder: String) = Regex("""name="shooting_no_corrected_value">([^<]*)<""")
+            .find(File("src/main/res/$folder/strings.xml").readText())!!.groupValues[1]
+        assertEquals("No corrected value", text("values"))
+        assertEquals("보정 값 없음", text("values-ko"))
     }
 
     @Test
@@ -435,7 +525,7 @@ class CalculatorControllerTest {
         val c = controller()
         c.selectFilm("ilford-pan-f-plus-50")
         c.setNdIndex(6)
-        assertNotNull(c.state.value.correctedText)
+        assertNotNull(c.state.value.correctedNotation)
 
         c.setTargetShutter(999.0)
 
@@ -456,7 +546,7 @@ class CalculatorControllerTest {
         val c = controller()
         c.selectFilm("kodak-portra-400")
         c.setShutterIndex(c.state.value.shutterLabels.indexOf("15s"))
-        assertNull(c.state.value.correctedText)
+        assertNull(c.state.value.correctedNotation)
 
         c.setTargetShutter(60.0)
 
@@ -499,7 +589,7 @@ class CalculatorControllerTest {
         c.setNdIndex(6)
         val s = c.state.value
         assertEquals("My Film", s.selectedFilmName)
-        assertNotNull(s.correctedText)
+        assertNotNull(s.correctedNotation)
     }
 
     @Test

@@ -57,7 +57,6 @@ internal fun coreVocabularyRes(text: String): Int? = when (text) {
     "Unofficial practical" -> R.string.recip_value_unofficial_practical
     // Details values
     "Reciprocity Details" -> R.string.recip_details_title
-    "No corrected value" -> R.string.shooting_no_corrected_value
     "No official quantified prediction is available beyond this range." ->
         R.string.recip_detail_no_official_beyond_range
     else -> null

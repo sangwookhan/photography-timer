@@ -46,7 +46,6 @@ class ExposureGoldenTest {
             val base = case["baseShutterSeconds"]!!.jsonPrimitive.double
             val ndStops = case["ndStops"]!!.jsonPrimitive.int
             val expectedSeconds = case["expectedCalculatedSeconds"]!!.jsonPrimitive.double
-            val expectedFormatted = case["expectedFormattedResult"]!!.jsonPrimitive.content
             val tolerance = case["tolerance"]!!.jsonPrimitive.double
 
             val actual = calc.calculate(base, ndStops)
@@ -54,7 +53,6 @@ class ExposureGoldenTest {
                 "[$desc] calc expected $expectedSeconds got $actual (tol $tolerance)",
                 abs(actual - expectedSeconds) <= tolerance,
             )
-            assertEquals("[$desc] formatted", expectedFormatted, calc.formatShutter(actual))
         }
     }
 
@@ -69,15 +67,6 @@ class ExposureGoldenTest {
             val display = calc.formatTimeDisplay(input)
             assertEquals("[$desc] primary", expectedPrimary, display.primary)
             assertEquals("[$desc] secondary", expectedSecondary, display.secondary)
-        }
-    }
-
-    @Test
-    fun shutterFormatCasesMatch() {
-        for (case in fixture["shutterFormatCases"]!!.jsonArray.map { it.jsonObject }) {
-            val input = case["inputSeconds"]!!.jsonPrimitive.double
-            val expected = case["expectedFormatted"]!!.jsonPrimitive.content
-            assertEquals("formatShutter($input)", expected, calc.formatShutter(input))
         }
     }
 

@@ -38,7 +38,7 @@ class FilmClassificationEditingTest {
         val after = controller.state.value
         assertEquals(before.selectedFilmId, after.selectedFilmId)
         assertEquals(before.shutterIndex, after.shutterIndex)
-        assertEquals(before.adjustedText, after.adjustedText)
+        assertEquals(before.adjustedNotation, after.adjustedNotation)
         val selectedOption = after.filmOptions.single { it.id == film.id }
         assertEquals(FilmPolarity.positive, selectedOption.polarity)
         assertEquals(FilmColor.color, selectedOption.color)

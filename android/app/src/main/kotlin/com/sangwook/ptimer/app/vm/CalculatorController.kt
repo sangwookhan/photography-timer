@@ -10,6 +10,7 @@ import com.sangwook.ptimer.core.customfilm.CustomFormulaFilmInput
 import com.sangwook.ptimer.core.customfilm.CustomTableFilmInput
 import com.sangwook.ptimer.core.exposure.ExposureCalculator
 import com.sangwook.ptimer.core.exposure.ExposureScale
+import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
 import com.sangwook.ptimer.core.exposure.FilterAddUnavailability
 import com.sangwook.ptimer.core.exposure.FilterInventory
 import com.sangwook.ptimer.core.exposure.FilterItem
@@ -31,6 +32,7 @@ import com.sangwook.ptimer.core.exposure.NdFilterStack
 import com.sangwook.ptimer.core.reciprocity.AlternateReciprocityModels
 import com.sangwook.ptimer.core.reciprocity.ReciprocityAuthority
 import com.sangwook.ptimer.core.reciprocity.calculatedCorrectedSeconds
+import com.sangwook.ptimer.core.reciprocity.correctedNotation
 import com.sangwook.ptimer.core.reciprocity.FilmIdentity
 import com.sangwook.ptimer.core.reciprocity.FilmIdentityKind
 import com.sangwook.ptimer.core.reciprocity.FilmColor
@@ -129,12 +131,10 @@ data class CalculatorUiState(
     val canReset: Boolean,
     /** Current ND notation display mode; drives the wheel labels + the toggle (PTIMER-187). */
     val ndNotationMode: NDNotationMode = NDNotationMode.DEFAULT,
-    val adjustedText: String,
-    /** Whole-seconds comparison (e.g. "34953s") for clock-band values; null otherwise. */
-    val adjustedSecondsText: String?,
+    val adjustedNotation: ExposureTimeNotation,
     val adjustedStartEnabled: Boolean,
-    val correctedText: String?,
-    val correctedSecondsText: String?,
+    /** Null in the digital workflow and when the result has no number to show. */
+    val correctedNotation: ExposureTimeNotation?,
     val correctedStartEnabled: Boolean,
     val confidenceLabel: String?,
     val startEnabled: Boolean,
@@ -1487,7 +1487,6 @@ class CalculatorController(
             profile = profile,
             result = recip,
             adjustedShutterSeconds = result.adjustedShutterSeconds,
-            formatDuration = exposure::formatCoarse,
         )
     }
 
@@ -1674,12 +1673,6 @@ class CalculatorController(
         )
     }
 
-    /** Whole-seconds secondary for clock-band values (1 min .. 1 day); null otherwise. */
-    private fun secondsComparison(seconds: Double): String? {
-        if (!seconds.isFinite() || seconds < 60 || seconds >= 86_400) return null
-        return "${Math.round(seconds)}s"
-    }
-
     private fun comparisonSource(result: ShootingResult): TargetShutterPresenter.ComparisonSource {
         // Compare the target against the corrected exposure when a usable number
         // exists (including an out-of-range "outside guidance" value). Digital
@@ -1838,16 +1831,12 @@ class CalculatorController(
             hasFilm = film != null,
             canReset = canReset,
             ndNotationMode = ndNotationMode,
-            adjustedText = exposure.formatCoarse(result.adjustedShutterSeconds),
-            adjustedSecondsText = secondsComparison(result.adjustedShutterSeconds),
+            adjustedNotation = ExposureTimeNotation.of(result.adjustedShutterSeconds),
             adjustedStartEnabled = result.adjustedShutterSeconds.isFinite() && result.adjustedShutterSeconds > 0,
             // Show the computed corrected value even when out of range ("outside
             // guidance") so the main matches the Details sheet; only truly-no-value
             // (limited guidance) reads "No corrected value".
-            correctedText = (result.correctedSeconds ?: result.reciprocity?.calculatedCorrectedSeconds)
-                ?.takeIf { it.isFinite() && it > 0 }?.let { exposure.formatCoarse(it) },
-            correctedSecondsText = (result.correctedSeconds ?: result.reciprocity?.calculatedCorrectedSeconds)
-                ?.let { secondsComparison(it) },
+            correctedNotation = result.reciprocity?.correctedNotation,
             correctedStartEnabled = (result.correctedSeconds ?: result.reciprocity?.calculatedCorrectedSeconds ?: 0.0)
                 .let { it.isFinite() && it > 0 },
             confidenceLabel = result.confidenceLabel,

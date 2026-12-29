@@ -118,11 +118,6 @@ class ExposureCalculator {
         return if (snapAllowed) snapToFullStop(result) else result
     }
 
-    fun formatShutter(seconds: Double): String {
-        if (!seconds.isFinite() || seconds <= 0) return "-"
-        return formatRawSeconds(seconds)
-    }
-
     fun formatTimeDisplay(seconds: Double): TimeDisplay {
         val safeSeconds = normalizeDuration(seconds)
         return TimeDisplay(
@@ -241,23 +236,6 @@ class ExposureCalculator {
     }
 
     // MARK: - Private formatting helpers (ported verbatim)
-
-    private fun formatRawSeconds(seconds: Double): String {
-        if (!seconds.isFinite() || seconds <= 0) return "-"
-
-        if (seconds >= 1) {
-            if (abs(seconds.swiftRounded() - seconds) < 0.0001) {
-                return "${seconds.swiftRounded().toLong()}s"
-            }
-            return String.format(Locale.ROOT, "%.1fs", seconds)
-        }
-
-        val reciprocal = 1 / seconds
-        if (abs(reciprocal.swiftRounded() - reciprocal) < 0.05) {
-            return "1/${reciprocal.swiftRounded().toLong()}s"
-        }
-        return String.format(Locale.ROOT, "%.3fs", seconds)
-    }
 
     private fun formatRawDurationSeconds(seconds: Double): String {
         val normalized = normalizeDuration(seconds)

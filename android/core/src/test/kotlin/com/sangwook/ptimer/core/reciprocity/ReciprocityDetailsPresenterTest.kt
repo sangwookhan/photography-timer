@@ -25,7 +25,7 @@ class ReciprocityDetailsPresenterTest {
         val f = film("ilford-pan-f-plus-50")
         val profile = f.profiles.first()
         val result = policy.evaluate(profile, 30.0)
-        val state = ReciprocityDetailsPresenter.make(f, profile, result, 30.0, { "${it}s" })
+        val state = ReciprocityDetailsPresenter.make(f, profile, result, 30.0)
 
         assertEquals("Reciprocity Details", state.title)
         assertTrue(state.subtitle.startsWith("Pan F Plus"))
@@ -44,7 +44,7 @@ class ReciprocityDetailsPresenterTest {
         // full source-page and download URLs and carries no no-data note.
         val f = film("ilford-pan-f-plus-50")
         val profile = f.profiles.first()
-        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 30.0), 30.0, { "${it}s" })
+        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 30.0), 30.0)
         assertEquals("https://www.ilfordphoto.com/technical-data/", state.sourcePageUrl)
         assertTrue(state.downloadUrl!!.startsWith("https://www.ilfordphoto.com/amfile/"))
         assertNull(state.sourceNote)
@@ -56,7 +56,7 @@ class ReciprocityDetailsPresenterTest {
         // data still link the sheet and show the explanatory note.
         val f = film("kodak-portra-400")
         val profile = f.profiles.first()
-        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 30.0), 30.0, { "${it}s" })
+        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 30.0), 30.0)
         assertNotNull(state.downloadUrl)
         assertEquals(
             "Official sheet found, but no reciprocity correction data was found.",
@@ -72,8 +72,8 @@ class ReciprocityDetailsPresenterTest {
     fun pancro400KeepsEvidenceBackedSourceReferenceAndSourceNote() {
         val f = film("bergger-pancro-400")
         val profile = f.profiles.first()
-        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 10.0), 10.0, { "${it}s" })
-        assertTrue(state.sourceReferenceRows.any { it.meteredText == "<= 1/2s" && it.valueText == "No correction range" })
+        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 10.0), 10.0)
+        assertTrue(state.sourceReferenceRows.any { it.metered.plainText == "<= 1/2 (0.500s)" && it.value.plainText == "No correction range" })
         assertNotNull(state.sourceNote)
         assertTrue(state.sourceNote!!.contains("Official source says no correction below 1 sec"))
         assertTrue(state.sourceNote!!.contains("≤1/2 sec"))
@@ -87,8 +87,8 @@ class ReciprocityDetailsPresenterTest {
         for (id in listOf("harman-phoenix-200", "harman-phoenix-ii")) {
             val f = film(id)
             val profile = f.profiles.first()
-            val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 10.0), 10.0, { "${it}s" })
-            assertEquals("$id: no-correction boundary must read <= 1s.", "<= 1s", state.sourceReferenceRows.firstOrNull()?.meteredText)
+            val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 10.0), 10.0)
+            assertEquals("$id: no-correction boundary must read <= 1s.", "<= 1s", state.sourceReferenceRows.firstOrNull()?.metered?.plainText)
         }
     }
 
@@ -98,10 +98,10 @@ class ReciprocityDetailsPresenterTest {
     fun fp4PlusShowsCompactHalfSecondNoCorrectionBoundary() {
         val f = film("ilford-fp4-plus-125")
         val profile = f.profiles.first()
-        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 8.0), 8.0, { "${it}s" })
+        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 8.0), 8.0)
         assertEquals(1, state.sourceReferenceRows.size)
-        assertEquals("<= 1/2s", state.sourceReferenceRows[0].meteredText)
-        assertEquals("No correction range", state.sourceReferenceRows[0].valueText)
+        assertEquals("<= 1/2 (0.500s)", state.sourceReferenceRows[0].metered.plainText)
+        assertEquals("No correction range", state.sourceReferenceRows[0].value.plainText)
     }
 
     // Delta 3200 has no published sourceEvidence, so it exercises the
@@ -111,8 +111,8 @@ class ReciprocityDetailsPresenterTest {
     fun delta3200ShowsCompactBoundaryAndAmbiguityNote() {
         val f = film("ilford-delta-3200")
         val profile = f.profiles.first()
-        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 10.0), 10.0, { "${it}s" })
-        assertEquals("<= 1s", state.sourceReferenceRows.firstOrNull()?.meteredText)
+        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 10.0), 10.0)
+        assertEquals("<= 1s", state.sourceReferenceRows.firstOrNull()?.metered?.plainText)
         assertNotNull(state.sourceNote)
         assertTrue(state.sourceNote!!.contains("inconsistent"))
     }
@@ -122,9 +122,10 @@ class ReciprocityDetailsPresenterTest {
         val f = film("ilford-pan-f-plus-50")
         val profile = f.profiles.first()
         val result = policy.evaluate(profile, 30.0)
-        val state = ReciprocityDetailsPresenter.make(f, profile, result, 30.0, { "${it}s" })
+        val state = ReciprocityDetailsPresenter.make(f, profile, result, 30.0)
         assertTrue(state.statusText.isNotEmpty())
-        assertTrue(state.correctedExposureText.endsWith("s"))
+        assertEquals(result.correctedNotation, state.correctedNotation)
+        assertEquals("01:32 (92s)", state.correctedNotation?.fullText)
     }
 
     @Test
@@ -140,7 +141,7 @@ class ReciprocityDetailsPresenterTest {
             filmId = "c", profileId = "cp",
         )!!
         val profile = custom.profiles.first()
-        val state = ReciprocityDetailsPresenter.make(custom, profile, policy.evaluate(profile, 30.0), 30.0, { "${it}s" })
+        val state = ReciprocityDetailsPresenter.make(custom, profile, policy.evaluate(profile, 30.0), 30.0)
 
         assertEquals("Pushed one stop", state.notesText)
         assertEquals("https://example.com/recip", state.referenceUrlText)
@@ -193,14 +194,14 @@ class ReciprocityDetailsPresenterTest {
             productionStatus = FilmProductionStatus.current,
             profiles = listOf(profile),
         )
-        val state = ReciprocityDetailsPresenter.make(film, profile, policy.evaluate(profile, 30.0), 30.0, { "${it}s" })
+        val state = ReciprocityDetailsPresenter.make(film, profile, policy.evaluate(profile, 30.0), 30.0)
 
         // The glossary derives from the profile's rule adjustments; those
         // adjustments live on the rule, not as published source-evidence
         // rows, so they don't populate the table. The table does carry the
         // profile's own no-correction boundary.
         assertEquals(1, state.sourceReferenceRows.size)
-        assertEquals("<= 1s", state.sourceReferenceRows[0].meteredText)
+        assertEquals("<= 1s", state.sourceReferenceRows[0].metered.plainText)
         assertTrue(state.legendLines.contains("Color correction: CC30M = color-compensating magenta filtration."))
         assertTrue(state.legendLines.contains("Development adjustment: Dev -10% means adjust development time by -10%."))
         assertTrue(state.legendLines.contains("Warning: Not recommended marks a manufacturer stop-signal."))
@@ -210,13 +211,13 @@ class ReciprocityDetailsPresenterTest {
     fun presetWithoutAdjustmentsHasNoReferenceTableOrLegend() {
         val f = film("ilford-pan-f-plus-50")
         val profile = f.profiles.first()
-        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 30.0), 30.0, { "${it}s" })
+        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 30.0), 30.0)
         assertTrue(state.referenceRows.isEmpty())
         // Pan F Plus has no published sourceEvidence, but its no-correction
         // boundary still surfaces as a minimal Source reference row, same
         // conceptual place table models use.
         assertEquals(1, state.sourceReferenceRows.size)
-        assertEquals("No correction range", state.sourceReferenceRows[0].valueText)
+        assertEquals("No correction range", state.sourceReferenceRows[0].value.plainText)
         assertTrue(state.guidanceBoundaryRows.isEmpty())
         assertTrue(state.legendLines.isEmpty())
     }
@@ -230,12 +231,11 @@ class ReciprocityDetailsPresenterTest {
             profile,
             policy.evaluate(profile, 120.0),
             120.0,
-            { "${it}s" },
         )
 
-        assertTrue(state.referenceRows.any { it.valueText == "No correction" })
+        assertTrue(state.referenceRows.any { it.value.plainText == "No correction" })
         val colorCorrectionRow = state.referenceRows.firstOrNull {
-            it.valueText == "Color correction CC10R"
+            it.value.plainText == "Color correction CC10R"
         }
         assertNotNull(colorCorrectionRow)
         assertEquals(
@@ -255,12 +255,11 @@ class ReciprocityDetailsPresenterTest {
             profile,
             policy.evaluate(profile, 2.0),
             2.0,
-            { "${it}s" },
         )
 
-        assertTrue(state.referenceRows.any { it.valueText == "No correction" })
-        assertTrue(state.referenceRows.any { it.valueText == "Longer exposures: test under your conditions." })
-        assertFalse(state.referenceRows.any { it.valueText.startsWith("Color correction") })
+        assertTrue(state.referenceRows.any { it.value.plainText == "No correction" })
+        assertTrue(state.referenceRows.any { it.value.plainText == "Longer exposures: test under your conditions." })
+        assertFalse(state.referenceRows.any { it.value.plainText.startsWith("Color correction") })
         assertTrue(state.legendLines.isEmpty())
     }
 
@@ -268,7 +267,7 @@ class ReciprocityDetailsPresenterTest {
     fun presetFilmHasNoUserProvenanceRows() {
         val f = film("ilford-pan-f-plus-50")
         val profile = f.profiles.first()
-        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 30.0), 30.0, { "${it}s" })
+        val state = ReciprocityDetailsPresenter.make(f, profile, policy.evaluate(profile, 30.0), 30.0)
         assertNull(state.notesText)
         assertNull(state.referenceUrlText)
     }
@@ -280,7 +279,7 @@ class ReciprocityDetailsPresenterTest {
         // "Guarded formula" used for a guarded manufacturer formula like Pan F.
         val velvia = films.first { it.canonicalStockName.contains("Velvia 50") }
         val profile = velvia.profiles.first()
-        val state = ReciprocityDetailsPresenter.make(velvia, profile, policy.evaluate(profile, 4.0), 4.0, { "${it}s" })
+        val state = ReciprocityDetailsPresenter.make(velvia, profile, policy.evaluate(profile, 4.0), 4.0)
         assertEquals("App-derived guarded formula", state.calculationText)
     }
 
@@ -290,7 +289,7 @@ class ReciprocityDetailsPresenterTest {
         // manufacturer stop-signal sentence (iOS ReciprocityDetailsVocabularyPresenter).
         val velvia = films.first { it.canonicalStockName.contains("Velvia 50") }
         val profile = velvia.profiles.first()
-        val state = ReciprocityDetailsPresenter.make(velvia, profile, policy.evaluate(profile, 100.0), 100.0, { "${it}s" })
+        val state = ReciprocityDetailsPresenter.make(velvia, profile, policy.evaluate(profile, 100.0), 100.0)
         assertNotNull(state.statusDetailText)
         assertTrue(
             state.statusDetailText!!.startsWith("Manufacturer guidance: 64 sec is not recommended."),

@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -40,6 +41,7 @@ import com.sangwook.ptimer.ui.theme.PTimerTheme
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import kotlin.math.ceil
 
 /** Real, validated shooting fixtures: text must fit, not merely have a semantics label. */
 class PhoneShootingReadabilityTest {
@@ -192,8 +194,8 @@ class PhoneShootingReadabilityTest {
             val description = "aux=$aux font=$scale mode=$mode"
             val nodes = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
                 .fetchSemanticsNodes()
-            val required = listOf("Target Shutter", "Base Shutter", "Adjusted Shutter", "Reciprocity", "Corrected Exposure",
-                c.state.value.adjustedText, c.state.value.correctedText!!)
+            val required = listOf("Target Shutter", "Base Shutter", "Adjusted Shutter", "Reciprocity", "Corrected Exposure") +
+                listOf(c.state.value.adjustedNotation, c.state.value.correctedNotation!!).flatMap { listOfNotNull(it.primaryText, it.secondsText) }
             required.forEach { text ->
                 val node = nodes.first { it.config[SemanticsProperties.Text].any { it.text == text } }
                 val results = mutableListOf<TextLayoutResult>()
@@ -210,6 +212,49 @@ class PhoneShootingReadabilityTest {
                 assertTrue("$description $wheel selected size", layout.layoutInput.style.fontSize >= 22.sp)
                 assertEquals("$description $wheel selected weight", FontWeight.SemiBold, layout.layoutInput.style.fontWeight)
             }
+        }
+    }
+
+    /** The name keeps its room; the seconds move below the value (EXPOSURE-067). */
+    @Test fun resultRowKeepsTheNameWholeBesideAClockTime() {
+        val name = "Corrected Exposure"
+        val time = mutableStateOf(ExposureTimeNotation.of(200.0))
+        rule.setContent {
+            PTimerTheme {
+                PhoneShootingPresentation(enabled = true) {
+                    // The row's room on a 360dp phone, inside the page and card padding.
+                    Box(Modifier.width(304.dp).testTag("row")) {
+                        PhoneExposureResultRow(name, time.value, {}, true, "Start")
+                    }
+                }
+            }
+        }
+        // `below`: the value itself needs the line under the name.
+        for ((notation, below) in listOf(
+            ExposureTimeNotation.of(200.0) to false,
+            ExposureTimeNotation.of(57_622.0, isApproximate = true) to true,
+        )) {
+            rule.runOnIdle { time.value = notation }
+            rule.waitForIdle()
+            val row = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInRoot
+            val bounds = listOf(name, notation.primaryText, notation.secondsText!!).map { text ->
+                val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+                assertTrue("$text is cut", ceil(layouts.single().multiParagraph.maxIntrinsicWidth) <= layouts.single().size.width)
+                assertEquals(text, 1, layouts.single().lineCount)
+                assertTrue("$text ${node.boundsInRoot} leaves $row", node.boundsInRoot.top >= row.top && node.boundsInRoot.bottom <= row.bottom)
+                node.boundsInRoot
+            }
+            val (nameBounds, value, seconds) = bounds
+            if (below) {
+                assertTrue(value.top >= nameBounds.bottom)
+                assertTrue(seconds.left >= value.right)
+            } else {
+                assertTrue(value.left >= nameBounds.right)
+                assertTrue(seconds.top >= value.bottom)
+            }
+            assertEquals(with(rule.density) { 52.dp.toPx() }, row.height, 1f)
         }
     }
 }

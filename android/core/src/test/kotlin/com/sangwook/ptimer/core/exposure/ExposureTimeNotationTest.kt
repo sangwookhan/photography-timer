@@ -107,4 +107,14 @@ class ExposureTimeNotationTest {
         assertEquals("$seconds", "-", notation.primaryText)
         assertNull("$seconds", notation.secondsText)
     }
+
+    @Test
+    fun rangesBreakOnlyBetweenTheirTimes() {
+        val time = ExposureTimePhrase.Part.Time(ExposureTimeNotation.of(120.0))
+        val range = ExposureTimePhrase(time, ExposureTimePhrase.Part.Words("-"), time)
+        assertEquals(listOf("02:00 (120s)-", "02:00 (120s)"), range.unbrokenPieces.map { it.plainText })
+
+        val bound = ExposureTimePhrase(ExposureTimePhrase.Part.Words("< "), time)
+        assertEquals(listOf(bound), bound.unbrokenPieces)
+    }
 }

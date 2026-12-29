@@ -5,6 +5,8 @@ package com.sangwook.ptimer.app.ui.details
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -311,23 +314,33 @@ private fun ReferenceTable(title: String, rows: List<ReciprocityReferenceRow>, w
     }
 }
 
-/** Holds the longest unbroken part of a range, such as `1/10000-10s` or `(120s)-16:40`. */
-private val MeteredColumnWidth = 100.dp
+/** Holds each side of a range on one line, such as `02:00 (120s)-` or `16:40 (1000s)`. */
+private val MeteredColumnWidth = 108.dp
 private val ReferenceColumnSpacing = 12.dp
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReferenceRowView(row: ReciprocityReferenceRow, warningTone: Boolean) {
     val valueColor = if (warningTone) StatusWarning else MaterialTheme.colorScheme.onSurface
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ReferenceColumnSpacing)) {
+            FlowRow(Modifier.width(MeteredColumnWidth).semantics(mergeDescendants = true) {}) {
+                row.metered.unbrokenPieces.forEach { piece ->
+                    ExposureTimeSentence(
+                        piece,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        localizedWords = { localizedCoreText(it) },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        secondsColor = subduedSecondsColor,
+                    )
+                }
+            }
             ExposureTimeSentence(
-                row.metered,
-                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                modifier = Modifier.width(MeteredColumnWidth),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                secondsColor = subduedSecondsColor,
+                row.value,
+                style = MaterialTheme.typography.bodyMedium,
+                localizedWords = { localizedCoreText(it) },
+                color = valueColor,
             )
-            ExposureTimeSentence(row.value, style = MaterialTheme.typography.bodyMedium, color = valueColor)
         }
         // Color filter / development note, indented under the value column so it
         // stays tied to this metered exposure.

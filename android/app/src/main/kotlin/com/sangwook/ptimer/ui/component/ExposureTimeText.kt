@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
-import com.sangwook.ptimer.app.ui.localizedCoreText
 import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
 import com.sangwook.ptimer.core.exposure.ExposureTimePhrase
 import kotlin.math.max
@@ -110,12 +109,13 @@ private val Placeable.baseline: Int
 /**
  * Draws a sentence or a table cell that may hold exposure times. Only the
  * seconds are restyled, and they hold no space, so word wrapping moves them
- * whole.
+ * whole. [localizedWords] translates the words between the times.
  */
 @Composable
 internal fun ExposureTimeSentence(
     phrase: ExposureTimePhrase,
     style: TextStyle,
+    localizedWords: @Composable (String) -> String,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurface,
     secondsColor: Color = normalSecondsColor,
@@ -123,7 +123,7 @@ internal fun ExposureTimeSentence(
 ) {
     val words = phrase.parts.map { part ->
         when (part) {
-            is ExposureTimePhrase.Part.Words -> localizedCoreText(part.text)
+            is ExposureTimePhrase.Part.Words -> localizedWords(part.text)
             is ExposureTimePhrase.Part.Time -> part.notation.primaryText
         }
     }

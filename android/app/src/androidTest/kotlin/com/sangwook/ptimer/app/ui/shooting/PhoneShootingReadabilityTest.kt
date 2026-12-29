@@ -16,9 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
+import com.sangwook.ptimer.R
 import com.sangwook.ptimer.app.persistence.PersistenceWriter
 import com.sangwook.ptimer.app.vm.CalculatorController
 import com.sangwook.ptimer.app.vm.FilterInventoryModel
@@ -260,5 +263,29 @@ class PhoneShootingReadabilityTest {
             }
             assertEquals(with(rule.density) { 52.dp.toPx() }, row.height, 1f)
         }
+    }
+
+    @Test fun resultRowShowsTheStatusWhenThereIsNoCorrectedValue() {
+        var status = ""
+        rule.setContent {
+            status = stringResource(R.string.shooting_no_corrected_value)
+            PTimerTheme {
+                PhoneShootingPresentation(enabled = true) {
+                    Box(Modifier.width(340.dp).testTag("row")) {
+                        PhoneExposureResultRow("Corrected Exposure", null, {}, false, "Start")
+                    }
+                }
+            }
+        }
+        val row = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInRoot
+        for (text in listOf("Corrected Exposure", status)) {
+            val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+            assertTrue("$text is cut", ceil(layouts.single().multiParagraph.maxIntrinsicWidth) <= layouts.single().size.width)
+            assertTrue("$text ${node.boundsInRoot} leaves $row", node.boundsInRoot.top >= row.top && node.boundsInRoot.bottom <= row.bottom)
+        }
+        rule.onNodeWithContentDescription("Start").assertIsNotEnabled()
+        assertEquals(with(rule.density) { 52.dp.toPx() }, row.height, 1f)
     }
 }

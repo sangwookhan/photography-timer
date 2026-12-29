@@ -125,7 +125,7 @@ class ExposureTimeTextTest {
         rule.setContent {
             PTimerTheme {
                 Box(Modifier.width(width.value)) {
-                    ExposureTimeSentence(phrase, style = MaterialTheme.typography.bodyMedium)
+                    ExposureTimeSentence(phrase, style = MaterialTheme.typography.bodyMedium, localizedWords = { it })
                 }
             }
         }

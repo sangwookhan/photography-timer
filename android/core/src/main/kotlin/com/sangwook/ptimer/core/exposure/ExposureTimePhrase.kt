@@ -18,6 +18,20 @@ data class ExposureTimePhrase(val parts: List<Part>) {
         data class Time(val notation: ExposureTimeNotation) : Part
     }
 
+    /**
+     * The phrase cut before every time but the first. Drawn piece by piece, a
+     * range such as `02:00 (120s)-16:40 (1000s)` breaks only after its `-`.
+     */
+    val unbrokenPieces: List<ExposureTimePhrase>
+        get() = parts.fold(emptyList<List<Part>>()) { pieces, part ->
+            val current = pieces.lastOrNull()
+            if (current == null || part is Part.Time && current.any { it is Part.Time }) {
+                pieces.plusElement(listOf(part))
+            } else {
+                pieces.dropLast(1).plusElement(current + part)
+            }
+        }.map { ExposureTimePhrase(it) }
+
     /** The same characters without styling. */
     val plainText: String
         get() = parts.joinToString("") { part ->

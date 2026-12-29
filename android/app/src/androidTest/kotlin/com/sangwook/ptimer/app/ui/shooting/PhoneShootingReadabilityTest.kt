@@ -219,22 +219,26 @@ class PhoneShootingReadabilityTest {
     @Test fun resultRowKeepsTheNameWholeBesideAClockTime() {
         val name = "Corrected Exposure"
         val time = mutableStateOf(ExposureTimeNotation.of(200.0))
+        val width = mutableStateOf(340.dp)
         rule.setContent {
             PTimerTheme {
                 PhoneShootingPresentation(enabled = true) {
-                    // The row's room on a 360dp phone, inside the page and card padding.
-                    Box(Modifier.width(304.dp).testTag("row")) {
+                    Box(Modifier.width(width.value).testTag("row")) {
                         PhoneExposureResultRow(name, time.value, {}, true, "Start")
                     }
                 }
             }
         }
-        // `below`: the value itself needs the line under the name.
-        for ((notation, below) in listOf(
-            ExposureTimeNotation.of(200.0) to false,
-            ExposureTimeNotation.of(57_622.0, isApproximate = true) to true,
+        val clock = ExposureTimeNotation.of(200.0)
+        val outsideRange = ExposureTimeNotation.of(57_622.0, isApproximate = true)
+        // 340dp is the row's room on a 360dp phone. In a narrower row the
+        // value itself needs the line under the name (`below`).
+        for ((rowWidth, notation, below) in listOf(
+            Triple(340.dp, clock, false),
+            Triple(340.dp, outsideRange, false),
+            Triple(300.dp, outsideRange, true),
         )) {
-            rule.runOnIdle { time.value = notation }
+            rule.runOnIdle { time.value = notation; width.value = rowWidth }
             rule.waitForIdle()
             val row = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInRoot
             val bounds = listOf(name, notation.primaryText, notation.secondsText!!).map { text ->

@@ -311,15 +311,19 @@ private fun ReferenceTable(title: String, rows: List<ReciprocityReferenceRow>, w
     }
 }
 
+/** Holds the longest unbroken part of a range, such as `1/10000-10s` or `(120s)-16:40`. */
+private val MeteredColumnWidth = 100.dp
+private val ReferenceColumnSpacing = 12.dp
+
 @Composable
 private fun ReferenceRowView(row: ReciprocityReferenceRow, warningTone: Boolean) {
     val valueColor = if (warningTone) StatusWarning else MaterialTheme.colorScheme.onSurface
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ReferenceColumnSpacing)) {
             ExposureTimeSentence(
                 row.metered,
                 style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                modifier = Modifier.width(88.dp),
+                modifier = Modifier.width(MeteredColumnWidth),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 secondsColor = subduedSecondsColor,
             )
@@ -332,7 +336,7 @@ private fun ReferenceRowView(row: ReciprocityReferenceRow, warningTone: Boolean)
                 note,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 100.dp),
+                modifier = Modifier.padding(start = MeteredColumnWidth + ReferenceColumnSpacing),
             )
         }
     }

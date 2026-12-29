@@ -11,6 +11,7 @@ import com.sangwook.ptimer.app.vm.CalculatorUiState
 import com.sangwook.ptimer.app.vm.FilterWheelAdjustmentOutcome
 import com.sangwook.ptimer.app.vm.ModelOption
 import com.sangwook.ptimer.app.vm.SlotTab
+import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
 import com.sangwook.ptimer.core.exposure.NDNotationMode
 import com.sangwook.ptimer.core.slots.CameraSlotId
 import com.sangwook.ptimer.core.target.TargetShutterDisplayState
@@ -46,11 +47,9 @@ class ShootingScreenDialogRestorationTest {
         hasFilm = false,
         canReset = false,
         ndNotationMode = NDNotationMode.DEFAULT,
-        adjustedText = "1/125",
-        adjustedSecondsText = null,
+        adjustedNotation = ExposureTimeNotation.of(1.0 / 125),
         adjustedStartEnabled = true,
-        correctedText = null,
-        correctedSecondsText = null,
+        correctedNotation = null,
         correctedStartEnabled = false,
         confidenceLabel = null,
         startEnabled = true,

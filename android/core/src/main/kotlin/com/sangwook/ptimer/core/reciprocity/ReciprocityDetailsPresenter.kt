@@ -3,7 +3,7 @@
 
 package com.sangwook.ptimer.core.reciprocity
 
-import com.sangwook.ptimer.core.exposure.ExposureCalculator
+import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
 import java.util.Locale
 
 /** Colour intent for the status line, mapped to theme colours by the view. */
@@ -29,8 +29,9 @@ data class ReciprocityDetailsDisplayState(
     /** Model toggle options (empty for single-model films); see iOS "Official table | App formula". */
     val modelOptions: List<ReciprocityModelOption>,
     val selectedModelId: String,
-    val adjustedShutterText: String,
-    val correctedExposureText: String,
+    val adjustedNotation: ExposureTimeNotation,
+    /** Null when the result has no number to show. */
+    val correctedNotation: ExposureTimeNotation?,
     val statusText: String,
     val statusTone: ReciprocityStatusTone,
     /** Explanatory sentence under the status (iOS), shown only for beyond-range / limited / warned results. */
@@ -65,18 +66,14 @@ data class ReciprocityDetailsDisplayState(
 
 /**
  * Pure transform from a resolved reciprocity result + its film/profile context
- * into the Details display-state. Duration formatting is injected so the
- * presenter stays Foundation-free. (iOS: FilmModeDetailsPresenter.)
+ * into the Details display-state. (iOS: FilmModeDetailsPresenter.)
  */
 object ReciprocityDetailsPresenter {
-    private val referenceCalculator = ExposureCalculator()
-
     fun make(
         film: FilmIdentity,
         profile: ReciprocityProfile,
         result: ReciprocityResult,
         adjustedShutterSeconds: Double,
-        formatDuration: (Double) -> String,
     ): ReciprocityDetailsDisplayState {
         val confidence = result.confidencePresentation
         val corrected = result.calculatedCorrectedSeconds
@@ -105,10 +102,7 @@ object ReciprocityDetailsPresenter {
         // guidance-boundary rows and the glossary explaining them — matching iOS
         // Film Details. The values stay tied to their metered exposure rather
         // than a context-free list.
-        // The Source reference table labels metered exposures in iOS's compact
-        // shutter form ("64s", "100s", "1/10s") — not the hms result formatter —
-        // so feed it formatShutter (iOS passes calculator.formatShutter here too).
-        val reference = ReciprocitySourceReferencePresenter.rows(profile, referenceCalculator::formatShutter)
+        val reference = ReciprocitySourceReferencePresenter.rows(profile)
         val legendLines = ReciprocityDetailsLegendPresenter.legendLines(profile)
 
         // Source citation block (iOS "Sources"): "publisher · title · Version X"
@@ -142,8 +136,8 @@ object ReciprocityDetailsPresenter {
             filmISO = film.iso,
             modelOptions = modelOptions,
             selectedModelId = profile.id,
-            adjustedShutterText = formatDuration(adjustedShutterSeconds),
-            correctedExposureText = corrected?.let(formatDuration) ?: "No corrected value",
+            adjustedNotation = ExposureTimeNotation.of(adjustedShutterSeconds),
+            correctedNotation = result.correctedNotation,
             statusText = confidence.shortLabel,
             statusTone = toneFor(confidence.category),
             statusDetailText = statusDetailText,

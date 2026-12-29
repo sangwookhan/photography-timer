@@ -68,10 +68,13 @@ import com.sangwook.ptimer.core.reciprocity.CustomProfileSourceType
 import com.sangwook.ptimer.core.customfilm.CustomFormulaFilmInput
 import com.sangwook.ptimer.core.customfilm.CustomTableFilmInput
 import com.sangwook.ptimer.core.customfilm.CustomTableFittedFormula
+import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
+import com.sangwook.ptimer.core.exposure.ExposureTimePhrase
 import com.sangwook.ptimer.core.reciprocity.ReciprocityGraph
 import com.sangwook.ptimer.core.reciprocity.FilmPolarity
 import com.sangwook.ptimer.core.reciprocity.FilmColor
 import com.sangwook.ptimer.app.vm.CustomFilmDraft
+import com.sangwook.ptimer.ui.component.phraseResource
 
 /** Saves/restores a [SnapshotStateList] of table-anchor input strings (PTIMER-218). */
 private val stringListSaver = listSaver<SnapshotStateList<String>, String>(
@@ -356,9 +359,13 @@ internal fun CustomFilmEditorDialog(
                     Text(stringResource(R.string.cf_add_row))
                 }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                val firstMetered = metered.mapNotNull { it.trim().toDoubleOrNull() }.minOrNull()
-                val noCorrPlaceholder = firstMetered?.let { stringResource(R.string.cf_no_correction_auto_fmt, trimNum(it / 10.0)) } ?: stringResource(R.string.cf_auto)
-                EditorRow(stringResource(R.string.cf_no_correction), if (noCorrection.isBlank()) noCorrPlaceholder else durationRowLabel(noCorrection), editing == EditField.NoCorrection) { toggle(EditField.NoCorrection) }
+                val firstMetered = metered.mapNotNull { it.trim().toDoubleOrNull() }.minOrNull()?.takeIf { it > 0 }
+                val noCorrectionPhrase = when {
+                    noCorrection.isNotBlank() -> durationPhrase(noCorrection)
+                    firstMetered != null -> phraseResource(R.string.cf_no_correction_auto_fmt, ExposureTimeNotation.of(firstMetered / 10.0))
+                    else -> ExposureTimePhrase(stringResource(R.string.cf_auto))
+                }
+                EditorTimeRow(stringResource(R.string.cf_no_correction), noCorrectionPhrase, editing == EditField.NoCorrection) { toggle(EditField.NoCorrection) }
                 if (editing == EditField.NoCorrection) {
                     ValueEditPanel(
                         noCorrection, { noCorrection = it }, step = 0.1, presets = NO_CORRECTION_PRESETS, onClose = { editing = null },
@@ -366,26 +373,12 @@ internal fun CustomFilmEditorDialog(
                     )
                 }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                val lastMetered = metered.mapNotNull { it.trim().toDoubleOrNull() }.maxOrNull()
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        stringResource(R.string.cf_source_data),
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Text(
-                        if (lastMetered != null) stringResource(R.string.cf_source_range, trimNum(lastMetered)) else stringResource(R.string.cf_source_last_anchor),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                val lastMetered = metered.mapNotNull { it.trim().toDoubleOrNull() }.maxOrNull()?.takeIf { it > 0 }
+                EditorTimeRow(
+                    stringResource(R.string.cf_source_data),
+                    lastMetered?.let { phraseResource(R.string.cf_source_range, ExposureTimeNotation.of(it)) }
+                        ?: ExposureTimePhrase(stringResource(R.string.cf_source_last_anchor)),
+                )
             }
             ReciprocityPreviewSection(
                 graph = parsedTable()?.let(onPreviewTable),
@@ -463,7 +456,12 @@ internal fun CustomFilmEditorDialog(
                     else -> {}
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                EditorRow(stringResource(R.string.cf_no_correction), if (noCorrection.isBlank()) stringResource(R.string.cf_no_correction_default_formula) else durationRowLabel(noCorrection), editing == EditField.NoCorrection) { toggle(EditField.NoCorrection) }
+                val noCorrectionPhrase = if (noCorrection.isBlank()) {
+                    phraseResource(R.string.cf_no_correction_auto_fmt, ExposureTimeNotation.of(parsedNoCorrection()))
+                } else {
+                    durationPhrase(noCorrection)
+                }
+                EditorTimeRow(stringResource(R.string.cf_no_correction), noCorrectionPhrase, editing == EditField.NoCorrection) { toggle(EditField.NoCorrection) }
                 if (editing == EditField.NoCorrection) {
                     ValueEditPanel(
                         noCorrection, { noCorrection = it }, step = 0.1, presets = NO_CORRECTION_PRESETS, onClose = { editing = null },
@@ -471,7 +469,7 @@ internal fun CustomFilmEditorDialog(
                     )
                 }
                 HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                EditorRow(stringResource(R.string.cf_source_data), localizedDurationRowLabel(sourceThrough.ifBlank { "Unlimited" }), editing == EditField.SourceData) { toggle(EditField.SourceData) }
+                EditorTimeRow(stringResource(R.string.cf_source_data), durationPhrase(sourceThrough.ifBlank { "Unlimited" }, stringResource(R.string.cf_unlimited)), editing == EditField.SourceData) { toggle(EditField.SourceData) }
                 if (editing == EditField.SourceData) {
                     ValueEditPanel(
                         sourceThrough, { sourceThrough = it }, step = null, presets = SOURCE_PRESETS, onClose = { editing = null },

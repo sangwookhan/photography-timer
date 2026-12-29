@@ -98,10 +98,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -1470,12 +1468,9 @@ private fun ResultCard(
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(CardRowPadding)) {
-            ResultRow(
+            PhoneExposureResultRow(
                 label = stringResource(R.string.shooting_adjusted_shutter),
-                value = state.adjustedText,
-                secondary = state.adjustedSecondsText,
-                valueColor = MaterialTheme.colorScheme.onSurface,
-                numeric = true,
+                notation = state.adjustedNotation,
                 onStart = onStartAdjusted,
                 startEnabled = state.adjustedStartEnabled,
                 startContentDescription = stringResource(R.string.start_timer_adjusted_cd),
@@ -1521,76 +1516,15 @@ private fun ResultCard(
                     }
                 }
                 HorizontalDivider(color = if (LocalPhoneShooting.current) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outlineVariant)
-                ResultRow(
+                PhoneExposureResultRow(
                     label = stringResource(R.string.shooting_corrected_exposure),
-                    value = state.correctedText ?: stringResource(R.string.shooting_no_corrected_value),
-                    secondary = state.correctedSecondsText,
-                    valueColor = if (state.correctedText == null) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
-                    numeric = state.correctedText != null,
+                    notation = state.correctedNotation,
                     onStart = onStartCorrected,
                     startEnabled = state.correctedStartEnabled,
                     startContentDescription = stringResource(R.string.start_timer_corrected_cd),
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ResultRow(
-    label: String,
-    value: String,
-    secondary: String?,
-    valueColor: androidx.compose.ui.graphics.Color,
-    numeric: Boolean,
-    onStart: () -> Unit,
-    startEnabled: Boolean,
-    startContentDescription: String,
-) {
-    if (LocalPhoneShooting.current) {
-        PhoneExposureResultRow(label, value, secondary, valueColor, numeric, onStart, startEnabled, startContentDescription)
-        return
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // The label takes the whole remaining width (no spacer competing
-        // for it), so it only ellipsizes when the value truly needs the room.
-        BoundedScaledLabel(Modifier.weight(1f), slotHeight = mainResultRowHeight, scale = false) {
-            Text(
-                label,
-                style = mainLabelStyle(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        // Value + the whole-seconds comparison sit side by side on one line so
-        // the row height never changes whether or not the seconds are shown
-        // (iOS dual-duration display).
-        secondary?.let {
-            BoundedScaledLabel(slotHeight = mainResultRowHeight, style = MaterialTheme.typography.labelSmall, scale = false) {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                )
-            }
-        }
-        Text(
-            value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            fontFamily = if (numeric) FontFamily.Monospace else FontFamily.Default,
-            color = valueColor,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-        )
-        StartButton(onClick = onStart, enabled = startEnabled, contentDescription = startContentDescription)
     }
 }
 

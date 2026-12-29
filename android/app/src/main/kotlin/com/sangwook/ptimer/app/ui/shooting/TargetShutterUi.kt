@@ -51,9 +51,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.draw.clip
 import com.sangwook.ptimer.app.ui.CappedFontScale
-import com.sangwook.ptimer.core.exposure.ExposureCalculator
+import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
 import com.sangwook.ptimer.core.target.TargetShutterDisplayState
 import com.sangwook.ptimer.core.target.TargetShutterStopDifferenceKind
+import com.sangwook.ptimer.ui.component.ExposureTimeText
 import com.sangwook.ptimer.ui.component.SnapWheel
 import com.sangwook.ptimer.ui.theme.StatusSuccess
 import com.sangwook.ptimer.ui.theme.StatusWarning
@@ -64,7 +65,8 @@ import com.sangwook.ptimer.R
 // from ShootingScreen. Same package; ShootingScreen calls TargetShutterRow
 // and TargetShutterSheet directly.
 
-private val targetClock = ExposureCalculator()
+/** The target time, on the row and as the sheet's total. Zero is a value the wheels can hold. */
+internal fun targetNotation(seconds: Double): ExposureTimeNotation = ExposureTimeNotation.entered(seconds)
 
 @Composable
 internal fun TargetShutterRow(
@@ -87,7 +89,6 @@ internal fun TargetShutterRow(
                 stringResource(R.string.target_shutter_label),
                 style = mainLabelStyle(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f, fill = false),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -103,7 +104,26 @@ internal fun TargetShutterRow(
                     }
                 }
                 is TargetShutterDisplayState.Available -> {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (LocalPhoneShooting.current) 2.dp else 8.dp)) {
+                    // The label keeps its own width; the rest shares what is
+                    // left, and the time gives way first by moving its seconds
+                    // below the value.
+                    val isPhone = LocalPhoneShooting.current
+                    // From an hour on, the usual sizes and gaps do not fit beside
+                    // the longest stop difference in the narrowest column.
+                    val isLong = display.state.targetSeconds >= 3_600
+                    val isTight = isPhone || isLong
+                    val stopsStyle = when {
+                        isPhone && isLong -> MaterialTheme.typography.labelSmall
+                        isTight -> MaterialTheme.typography.labelMedium
+                        else -> MaterialTheme.typography.bodyMedium
+                    }
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        // A tight row has no room to spare: its texts carry their
+                        // own gaps, and the start button's touch target adds one.
+                        horizontalArrangement = Arrangement.spacedBy(if (isTight) 0.dp else 8.dp, Alignment.End),
+                    ) {
                         // Stop-difference first so the variable-width arrow + text
                         // floats on the LEFT; the target value stays pinned next to
                         // ▶ on the right and no longer slides as the stops change.
@@ -125,7 +145,7 @@ internal fun TargetShutterRow(
                             }
                             Text(
                                 arrow,
-                                style = if (LocalPhoneShooting.current) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium,
+                                style = stopsStyle,
                                 fontWeight = FontWeight.SemiBold,
                                 color = tint,
                             )
@@ -142,15 +162,25 @@ internal fun TargetShutterRow(
                                         diff.signedMagnitudeText,
                                     )
                                 },
-                                style = if (LocalPhoneShooting.current) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(start = if (isTight) 2.dp else 0.dp),
+                                style = stopsStyle,
                                 color = tint,
                             )
                         }
-                        Text(
-                            targetClock.formatCoarse(display.state.targetSeconds),
-                            style = if (LocalPhoneShooting.current) MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, lineHeight = 26.sp) else MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                        val valueStyle = if (isPhone) {
+                            val size = if (isLong) 16.sp else 20.sp
+                            MaterialTheme.typography.titleMedium.copy(fontSize = size, lineHeight = 26.sp)
+                        } else {
+                            MaterialTheme.typography.bodyLarge
+                        }
+                        ExposureTimeText(
+                            targetNotation(display.state.targetSeconds),
+                            primaryStyle = valueStyle.copy(fontWeight = FontWeight.SemiBold),
+                            secondsStyle = MaterialTheme.typography.labelMedium,
+                            // Keeps the stop difference and the time apart.
+                            modifier = Modifier.weight(1f, fill = false)
+                                .padding(start = if (isTight) 6.dp else 0.dp),
+                            horizontalAlignment = Alignment.End,
                         )
                         StartButton(
                             onClick = onStartTarget,
@@ -187,11 +217,8 @@ internal fun TargetShutterSheet(
     // Quick mode: a single wheel of photographer-friendly presets (iOS Quick
     // page). Fine mode keeps the h/m/s wheels. Both edit the same total; Quick
     // parks on the nearest preset to the current value.
-    val quickPresets = remember {
-        listOf(1, 2, 4, 8, 15, 30, 60, 120, 240, 480, 900, 1800, 3600, 7200, 14_400, 28_800)
-    }
-    val quickLabels = remember { quickPresets.map { formatHms(it) } }
-    val quickIndex = quickPresets.indices.minByOrNull { kotlin.math.abs(quickPresets[it] - total) } ?: 0
+    val quickLabels = remember { QuickPresets.map { presetLabel(it) } }
+    val quickIndex = QuickPresets.indices.minByOrNull { kotlin.math.abs(QuickPresets[it] - total) } ?: 0
     fun applyPreset(sec: Int) {
         hours = sec / 3600; minutes = (sec % 3600) / 60; seconds = sec % 60
     }
@@ -233,13 +260,23 @@ internal fun TargetShutterSheet(
             }
 
             Spacer(Modifier.height(12.dp))
-            Text(
-                if (useTarget) formatHms(total) else stringResource(R.string.common_off),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-            )
+            val totalStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
+            if (useTarget) {
+                ExposureTimeText(
+                    targetNotation(total.toDouble()),
+                    primaryStyle = totalStyle,
+                    secondsStyle = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                )
+            } else {
+                Text(
+                    stringResource(R.string.common_off),
+                    style = totalStyle,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+            }
             Spacer(Modifier.height(12.dp))
 
             if (useTarget) {
@@ -248,7 +285,7 @@ internal fun TargetShutterSheet(
                 // label sits above; page dots below. Quick parks on the nearest
                 // preset; both pages edit the same value.
                 val modePager = rememberPagerState(
-                    initialPage = if (quickPresets.contains(initial.toInt())) 0 else 1,
+                    initialPage = if (QuickPresets.contains(initial.toInt())) 0 else 1,
                 ) { 2 }
                 Text(
                     stringResource(if (modePager.currentPage == 0) R.string.target_mode_quick else R.string.target_mode_fine),
@@ -265,7 +302,7 @@ internal fun TargetShutterSheet(
                                 SnapWheel(
                                     quickLabels,
                                     quickIndex,
-                                    { applyPreset(quickPresets[it]) },
+                                    { applyPreset(QuickPresets[it]) },
                                     modifier = Modifier.fillMaxWidth(),
                                     visibleCount = 3,
                                     itemHeight = 44.dp,
@@ -362,8 +399,11 @@ private fun androidx.compose.foundation.layout.RowScope.HmsWheel(
     }
 }
 
-/** Compact h/m/s rendering: drops zero parts; "0s" when empty. */
-private fun formatHms(total: Int): String {
+/** The Quick page's choices, in seconds. */
+internal val QuickPresets = listOf(1, 2, 4, 8, 15, 30, 60, 120, 240, 480, 900, 1800, 3600, 7200, 14_400, 28_800)
+
+/** Quick preset label in h/m/s: drops zero parts; "0s" when empty. */
+internal fun presetLabel(total: Int): String {
     if (total <= 0) return "0s"
     val h = total / 3600
     val m = (total % 3600) / 60

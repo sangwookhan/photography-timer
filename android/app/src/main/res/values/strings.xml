@@ -325,7 +325,6 @@
     <string name="cf_label">Label</string>
     <string name="cf_no_correction">No correction</string>
     <string name="cf_source_data">Source data</string>
-    <string name="cf_no_correction_default_formula">1s (auto)</string>
     <string name="cf_no_correction_hint_formula">Exposures at or below this metered time need no correction.</string>
     <string name="cf_source_hint_formula">The longest metered time the formula is backed by. Past it the result still computes but reads as \"beyond source range\". Use Unlimited if there\'s no published limit.</string>
     <string name="cf_tc0_label">Tc₀ — corrected point (s)</string>
@@ -337,7 +336,7 @@
     <string name="cf_add_row">Add row</string>
     <string name="cf_remove_row">Remove row</string>
     <string name="cf_no_correction_hint_table">Metered times at or below this stay uncorrected. Leave blank to auto-set it just below the first anchor.</string>
-    <string name="cf_source_range">Through %1$ss · last anchor</string>
+    <string name="cf_source_range">Through %1$s · last anchor</string>
     <string name="cf_source_last_anchor">Last anchor</string>
     <string name="cf_details">Details</string>
     <string name="cf_notes">Notes</string>
@@ -385,7 +384,7 @@
     <string name="cf_validation_table_order">Each row\'s metered time and its correction must increase down the list, and a correction can\'t be shorter than its metered time.</string>
     <string name="cf_validation_formula_name">Add a film name (other fields fall back to defaults).</string>
     <string name="cf_validation_formula_shorten">This formula would shorten exposure in its range. Raise Tc₀ or p, or lower b.</string>
-    <string name="cf_no_correction_auto_fmt">%1$ss (auto)</string>
+    <string name="cf_no_correction_auto_fmt">%1$s · auto</string>
     <string name="cf_auto">auto</string>
     <string name="cf_show_formula_help">Show formula help</string>
     <string name="cf_hide_formula_help">Hide formula help</string>

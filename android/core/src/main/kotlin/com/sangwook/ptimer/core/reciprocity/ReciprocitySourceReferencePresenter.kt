@@ -3,6 +3,9 @@
 
 package com.sangwook.ptimer.core.reciprocity
 
+import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
+import com.sangwook.ptimer.core.exposure.ExposureTimePhrase
+import com.sangwook.ptimer.core.exposure.ExposureTimePhrase.Part
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -15,8 +18,8 @@ import kotlin.math.ceil
  * context-free flat list.
  */
 data class ReciprocityReferenceRow(
-    val meteredText: String,
-    val valueText: String,
+    val metered: ExposureTimePhrase,
+    val value: ExposureTimePhrase,
     val belowNote: String? = null,
 )
 
@@ -39,10 +42,10 @@ object ReciprocitySourceReferencePresenter {
         val guidanceBoundary: List<ReciprocityReferenceRow>,
     )
 
-    fun rows(profile: ReciprocityProfile, formatDuration: (Double) -> String): Result {
+    fun rows(profile: ReciprocityProfile): Result {
         if (usesLimitedGuidance(profile)) {
             return Result(
-                reference = limitedGuidanceReferenceRows(profile, formatDuration),
+                reference = limitedGuidanceReferenceRows(profile),
                 sourceReference = emptyList(),
                 guidanceBoundary = emptyList(),
             )
@@ -58,7 +61,7 @@ object ReciprocitySourceReferencePresenter {
             // Sources.
             return Result(
                 reference = emptyList(),
-                sourceReference = compactCalculationRows(profile, formatDuration),
+                sourceReference = compactCalculationRows(profile),
                 guidanceBoundary = emptyList(),
             )
         }
@@ -67,10 +70,10 @@ object ReciprocitySourceReferencePresenter {
         val sourceReference = mutableListOf<Pair<Double, ReciprocityReferenceRow>>()
         val guidanceBoundary = mutableListOf<ReciprocityReferenceRow>()
 
-        noCorrectionBandRow(profile, formatDuration)?.let { sourceReference.add(0.0 to it) }
+        noCorrectionBandRow(profile)?.let { sourceReference.add(0.0 to it) }
 
         for (row in profile.sourceEvidence) {
-            val item = referenceItem(row.meteredExposure, row.adjustments, formatDuration) ?: continue
+            val item = referenceItem(row.meteredExposure, row.adjustments) ?: continue
             if (isGuidanceBoundary(row)) {
                 guidanceBoundary.add(item)
             } else {
@@ -96,15 +99,17 @@ object ReciprocitySourceReferencePresenter {
      * change. Empty for non-official authority, which keeps this scoped
      * to "official quantified" profiles.
      */
-    private fun compactCalculationRows(
-        profile: ReciprocityProfile,
-        formatDuration: (Double) -> String,
-    ): List<ReciprocityReferenceRow> {
+    private fun compactCalculationRows(profile: ReciprocityProfile): List<ReciprocityReferenceRow> {
         if (profile.source.authority != ReciprocityAuthority.official) return emptyList()
         val rows = mutableListOf<ReciprocityReferenceRow>()
-        noCorrectionBandRow(profile, formatDuration)?.let { rows.add(it) }
+        noCorrectionBandRow(profile)?.let { rows.add(it) }
         sourceRangeThroughSeconds(profile)?.let {
-            rows.add(ReciprocityReferenceRow(formatDuration(it), "Source data through"))
+            rows.add(
+                ReciprocityReferenceRow(
+                    ExposureTimePhrase(ExposureTimeNotation.of(it)),
+                    ExposureTimePhrase("Source data through"),
+                ),
+            )
         }
         return rows
     }
@@ -121,17 +126,14 @@ object ReciprocitySourceReferencePresenter {
         return null
     }
 
-    private fun limitedGuidanceReferenceRows(
-        profile: ReciprocityProfile,
-        formatDuration: (Double) -> String,
-    ): List<ReciprocityReferenceRow> {
+    private fun limitedGuidanceReferenceRows(profile: ReciprocityProfile): List<ReciprocityReferenceRow> {
         val rows = mutableListOf<ReciprocityReferenceRow>()
         for (rule in profile.rules) {
             when (rule.kind) {
                 ReciprocityRuleKind.threshold ->
-                    rule.threshold?.let { rows.add(limitedGuidanceThresholdRow(it.noCorrectionRange, formatDuration)) }
+                    rule.threshold?.let { rows.add(limitedGuidanceThresholdRow(it.noCorrectionRange)) }
                 ReciprocityRuleKind.limitedGuidance ->
-                    rule.limitedGuidance?.let { rows.addAll(limitedGuidanceRuleRows(it, formatDuration)) }
+                    rule.limitedGuidance?.let { rows.addAll(limitedGuidanceRuleRows(it)) }
                 ReciprocityRuleKind.formula,
                 ReciprocityRuleKind.tableInterpolation -> Unit
             }
@@ -139,36 +141,29 @@ object ReciprocitySourceReferencePresenter {
         return rows
     }
 
-    private fun limitedGuidanceThresholdRow(
-        range: ReciprocityTimeRange,
-        formatDuration: (Double) -> String,
-    ): ReciprocityReferenceRow {
+    private fun limitedGuidanceThresholdRow(range: ReciprocityTimeRange): ReciprocityReferenceRow {
         val lower = range.minimumSeconds
         val upper = range.maximumSeconds
         val metered = when {
-            lower <= 0 && upper != null -> "<= ${formatDuration(upper)}"
-            upper != null -> "${formatDuration(lower)}-${formatDuration(upper)}"
-            else -> ">= ${formatDuration(lower)}"
+            lower <= 0 && upper != null -> upperBound("<= ", upper)
+            upper != null -> timeRange(lower, upper)
+            else -> ExposureTimePhrase(Part.Words(">= "), bound(lower))
         }
-        return ReciprocityReferenceRow(metered, "No correction")
+        return ReciprocityReferenceRow(metered, ExposureTimePhrase("No correction"))
     }
 
-    private fun limitedGuidanceRuleRows(
-        rule: LimitedGuidanceReciprocityRule,
-        formatDuration: (Double) -> String,
-    ): List<ReciprocityReferenceRow> {
+    private fun limitedGuidanceRuleRows(rule: LimitedGuidanceReciprocityRule): List<ReciprocityReferenceRow> {
         val range = rule.appliesWhenMetered ?: return emptyList()
-        val meteredText = meteredText(
+        val metered = meteredPhrase(
             MeteredExposureSelector(kind = MeteredExposureSelectorKind.range, range = range),
-            formatDuration,
         )
 
         val colorRows = rule.adjustments.mapNotNull { adjustment ->
             if (adjustment.kind != ReciprocityAdjustmentKind.colorFilter) return@mapNotNull null
             val color = adjustment.colorFilter ?: return@mapNotNull null
             ReciprocityReferenceRow(
-                meteredText = meteredText,
-                valueText = "Color correction ${color.filterName}",
+                metered = metered,
+                value = ExposureTimePhrase("Color correction ${color.filterName}"),
                 belowNote = color.note?.trim()?.takeIf { it.isNotEmpty() },
             )
         }
@@ -178,43 +173,40 @@ object ReciprocitySourceReferencePresenter {
             it.kind == ReciprocityAdjustmentKind.warning &&
                 it.warning?.severity == ReciprocityWarningSeverity.notRecommended
         }
-        if (notRecommended) return listOf(ReciprocityReferenceRow(meteredText, "Not recommended"))
+        if (notRecommended) return listOf(ReciprocityReferenceRow(metered, ExposureTimePhrase("Not recommended")))
 
         val development = rule.adjustments.firstNotNullOfOrNull {
             if (it.kind == ReciprocityAdjustmentKind.development) it.development?.instruction else null
         }
         if (development != null) {
-            return listOf(ReciprocityReferenceRow(meteredText, "Development adjustment $development"))
+            return listOf(ReciprocityReferenceRow(metered, ExposureTimePhrase("Development adjustment $development")))
         }
 
         val note = rule.adjustments.firstNotNullOfOrNull {
             if (it.kind == ReciprocityAdjustmentKind.note) it.note?.text else null
         } ?: rule.notes.firstOrNull()
-        return note?.let { listOf(ReciprocityReferenceRow(meteredText, it)) }.orEmpty()
+        return note?.let { listOf(ReciprocityReferenceRow(metered, ExposureTimePhrase(it))) }.orEmpty()
     }
 
     /** First rule's no-correction band as a "<= Xs · No correction range" row. */
-    private fun noCorrectionBandRow(
-        profile: ReciprocityProfile,
-        formatDuration: (Double) -> String,
-    ): ReciprocityReferenceRow? {
+    private fun noCorrectionBandRow(profile: ReciprocityProfile): ReciprocityReferenceRow? {
         for (rule in profile.rules) {
             when (rule.kind) {
                 ReciprocityRuleKind.threshold ->
-                    rule.threshold?.let { return thresholdBandRow(it.noCorrectionRange, formatDuration) }
+                    rule.threshold?.let { return thresholdBandRow(it.noCorrectionRange) }
                 ReciprocityRuleKind.formula -> rule.formula?.let { r ->
                     if (r.formula.noCorrectionThroughSeconds > 0) {
                         return ReciprocityReferenceRow(
-                            upperBoundLabel(r.formula.noCorrectionThroughSeconds, formatDuration),
-                            "No correction range",
+                            upperBoundLabel(r.formula.noCorrectionThroughSeconds),
+                            ExposureTimePhrase("No correction range"),
                         )
                     }
                 }
                 ReciprocityRuleKind.tableInterpolation -> rule.tableInterpolation?.let { r ->
                     if (r.noCorrectionThroughSeconds > 0) {
                         return ReciprocityReferenceRow(
-                            upperBoundLabel(r.noCorrectionThroughSeconds, formatDuration),
-                            "No correction range",
+                            upperBoundLabel(r.noCorrectionThroughSeconds),
+                            ExposureTimePhrase("No correction range"),
                         )
                     }
                 }
@@ -224,39 +216,35 @@ object ReciprocitySourceReferencePresenter {
         return null
     }
 
-    private fun thresholdBandRow(
-        range: ReciprocityTimeRange,
-        formatDuration: (Double) -> String,
-    ): ReciprocityReferenceRow {
+    private fun thresholdBandRow(range: ReciprocityTimeRange): ReciprocityReferenceRow {
         val lower = range.minimumSeconds
         val upper = range.maximumSeconds
         val metered = when {
-            lower <= 0 && upper != null -> upperBoundLabel(upper, formatDuration)
-            upper != null -> "${formatDuration(lower)}-${formatDuration(upper)}"
-            else -> ">= ${formatDuration(lower)}"
+            lower <= 0 && upper != null -> upperBoundLabel(upper)
+            upper != null -> timeRange(lower, upper)
+            else -> ExposureTimePhrase(Part.Words(">= "), bound(lower))
         }
-        return ReciprocityReferenceRow(metered, "No correction range")
+        return ReciprocityReferenceRow(metered, ExposureTimePhrase("No correction range"))
     }
 
     /**
      * Upper-bound label: rules that sit one ε below a round value (e.g. Acros
      * II's 119.999999, used so the next stop fires at exactly 120 s) render as
-     * strict "< 120s"; rules whose bound is the round value keep inclusive "<=".
+     * strict "< 02:00 (120s)"; rules whose bound is the round value keep inclusive "<=".
      */
-    private fun upperBoundLabel(upper: Double, formatDuration: (Double) -> String): String {
+    private fun upperBoundLabel(upper: Double): ExposureTimePhrase {
         val ceiling = ceil(upper)
         val gap = ceiling - upper
-        return if (gap > 0 && gap < 1e-3) "< ${formatDuration(ceiling)}" else "<= ${formatDuration(upper)}"
+        return if (gap > 0 && gap < 1e-3) upperBound("< ", ceiling) else upperBound("<= ", upper)
     }
 
     /** Mirrors iOS `compactReferenceColumns`. */
     private fun referenceItem(
-        metered: MeteredExposureSelector,
+        selector: MeteredExposureSelector,
         adjustments: List<ReciprocityAdjustment>,
-        formatDuration: (Double) -> String,
     ): ReciprocityReferenceRow? {
-        val meteredText = meteredText(metered, formatDuration)
-        val exposureText = combinedExposureColumn(adjustments, formatDuration)
+        val metered = meteredPhrase(selector)
+        val exposure = combinedExposureColumn(adjustments)
 
         val developmentText = adjustments.firstNotNullOfOrNull {
             if (it.kind == ReciprocityAdjustmentKind.development) it.development?.instruction else null
@@ -265,41 +253,37 @@ object ReciprocitySourceReferencePresenter {
             if (it.kind == ReciprocityAdjustmentKind.colorFilter) it.colorFilter?.filterName else null
         }
 
-        if (exposureText != null) {
+        if (exposure != null) {
             // Development beats color correction when both exist on one entry
             // (deterministic; the launch catalog never mixes them). The note
             // renders on its own indented line below the row.
-            return ReciprocityReferenceRow(meteredText, exposureText, developmentText ?: colorText)
+            return ReciprocityReferenceRow(metered, exposure, developmentText ?: colorText)
         }
 
         val notRecommended = adjustments.any {
             it.kind == ReciprocityAdjustmentKind.warning &&
                 it.warning?.severity == ReciprocityWarningSeverity.notRecommended
         }
-        if (notRecommended) return ReciprocityReferenceRow(meteredText, "Not recommended")
+        if (notRecommended) return ReciprocityReferenceRow(metered, ExposureTimePhrase("Not recommended"))
 
         val noteText = adjustments.firstNotNullOfOrNull {
             if (it.kind == ReciprocityAdjustmentKind.note) it.note?.text else null
         }
-        if (noteText != null) return ReciprocityReferenceRow(meteredText, noteText)
+        if (noteText != null) return ReciprocityReferenceRow(metered, ExposureTimePhrase(noteText))
 
         return null
     }
 
     /** Combined stop/multiplier · corrected-time cell (iOS `combinedExposureColumn`). */
-    private fun combinedExposureColumn(
-        adjustments: List<ReciprocityAdjustment>,
-        formatDuration: (Double) -> String,
-    ): String? {
+    private fun combinedExposureColumn(adjustments: List<ReciprocityAdjustment>): ExposureTimePhrase? {
         var stopOrMultiplier: String? = null
-        var corrected: String? = null
+        var corrected: ExposureTimeNotation? = null
         for (adjustment in adjustments) {
             if (adjustment.kind != ReciprocityAdjustmentKind.exposure) continue
             val exposure = adjustment.exposure ?: continue
             when (exposure.kind) {
                 ExposureAdjustmentKind.correctedTime -> exposure.correctedTime?.let { mapping ->
-                    val formatted = formatDuration(mapping.correctedSeconds)
-                    corrected = if (mapping.isApproximate) "≈$formatted" else formatted
+                    corrected = ExposureTimeNotation.of(mapping.correctedSeconds, mapping.isApproximate)
                 }
                 ExposureAdjustmentKind.stopDelta ->
                     if (stopOrMultiplier == null) {
@@ -311,13 +295,20 @@ object ReciprocitySourceReferencePresenter {
                     }
             }
         }
-        return when {
-            stopOrMultiplier != null && corrected != null -> "$stopOrMultiplier · $corrected"
-            stopOrMultiplier != null -> stopOrMultiplier
-            corrected != null -> corrected
-            else -> null
-        }
+        val parts = listOfNotNull(
+            stopOrMultiplier?.let { Part.Words(if (corrected != null) "$it · " else it) },
+            corrected?.let { Part.Time(it) },
+        )
+        return parts.takeIf { it.isNotEmpty() }?.let { ExposureTimePhrase(it) }
     }
+
+    /** A range bound, where zero is a real value. */
+    private fun bound(seconds: Double): Part = Part.Time(ExposureTimeNotation.entered(seconds))
+
+    private fun upperBound(sign: String, seconds: Double) = ExposureTimePhrase(Part.Words(sign), bound(seconds))
+
+    private fun timeRange(lower: Double, upper: Double) =
+        ExposureTimePhrase(bound(lower), Part.Words("-"), bound(upper))
 
     private fun formattedStopDelta(value: Double): String {
         val absolute = abs(value)
@@ -326,16 +317,14 @@ object ReciprocitySourceReferencePresenter {
         return "$sign${trimNumber(absolute)}$unit"
     }
 
-    private fun meteredText(
-        selector: MeteredExposureSelector,
-        formatDuration: (Double) -> String,
-    ): String = when (selector.kind) {
-        MeteredExposureSelectorKind.exactSeconds -> formatDuration(selector.exactSeconds ?: 0.0)
+    private fun meteredPhrase(selector: MeteredExposureSelector): ExposureTimePhrase = when (selector.kind) {
+        MeteredExposureSelectorKind.exactSeconds ->
+            ExposureTimePhrase(ExposureTimeNotation.of(selector.exactSeconds ?: 0.0))
         MeteredExposureSelectorKind.range -> selector.range?.let { range ->
             range.maximumSeconds
-                ?.let { "${formatDuration(range.minimumSeconds)}-${formatDuration(it)}" }
-                ?: "${formatDuration(range.minimumSeconds)}+"
-        } ?: ""
+                ?.let { timeRange(range.minimumSeconds, it) }
+                ?: ExposureTimePhrase(bound(range.minimumSeconds), Part.Words("+"))
+        } ?: ExposureTimePhrase("")
     }
 
     private fun sortValue(selector: MeteredExposureSelector): Double = when (selector.kind) {

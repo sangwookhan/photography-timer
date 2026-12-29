@@ -3,6 +3,7 @@
 
 package com.sangwook.ptimer.app.notify
 
+import com.sangwook.ptimer.app.timer.exposureText
 import com.sangwook.ptimer.app.vm.TimerCardState
 import com.sangwook.ptimer.core.timer.TimerStatus
 import java.util.UUID
@@ -20,8 +21,8 @@ enum class AlertStage { PRE1, PRE2, MAIN }
  * pre-alerts). [secondsBeforeCompletion] is how many seconds remain to
  * completion at that instant (0 for [AlertStage.MAIN]), driving pre-alert copy
  * such as "10s remaining". [title] is the camera/film identity ("Camera 2 · No
- * film") and [subtitle] the shooting source line ("Adjusted shutter · 8
- * stops"), so the notification can identify which timer and source it concerns.
+ * film") and [subtitle] the shooting source line ("Adjusted Exposure
+ * 03:20 (200s)"), so the notification can identify which timer and source it concerns.
  */
 data class CompletionAlarm(
     val timerId: UUID,
@@ -125,7 +126,7 @@ object TimerAlertPlanner {
                 timerId = it.id,
                 triggerAtEpochMillis = it.endDate.toEpochMilli(),
                 title = it.identity.title,
-                subtitle = it.identity.subtitle,
+                subtitle = it.exposureText(),
                 stage = AlertStage.MAIN,
                 secondsBeforeCompletion = 0,
             )
@@ -140,7 +141,7 @@ object TimerAlertPlanner {
                     timerId = card.id,
                     triggerAtEpochMillis = endMillis - spec.secondsBeforeCompletion * 1_000L,
                     title = card.identity.title,
-                    subtitle = card.identity.subtitle,
+                    subtitle = card.exposureText(),
                     stage = spec.stage,
                     secondsBeforeCompletion = spec.secondsBeforeCompletion,
                 )

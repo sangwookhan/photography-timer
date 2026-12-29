@@ -144,17 +144,18 @@ class TimerAlertPlannerTest {
     fun completionAlarmsCarryCameraIdentityAndSourceLine() {
         val plan = TimerAlertPlanner.plan(
             listOf(
-                card(TimerStatus.running, 9000, title = "Camera 1 · No film", subtitle = "Adjusted shutter · 8 stops"),
-                card(TimerStatus.running, 3000, title = "Camera 2 · Velvia 50", subtitle = "Target shutter"),
+                card(TimerStatus.running, 9000, title = "Camera 1 · No film", subtitle = "Adjusted Exposure 9s", durationSeconds = 200.0),
+                card(TimerStatus.running, 3000, title = "Camera 2 · Velvia 50", subtitle = "Stored by hand"),
             ),
         ) { millis -> "@$millis" }
 
         // Each completion alarm carries the camera/film title + the shooting
         // source line, so the completion notification distinguishes which timer
-        // and source finished (adjusted vs target are not interchangeable).
+        // and source finished (adjusted vs target are not interchangeable). The
+        // time comes from the duration; an unknown source keeps its stored text.
         val byTitle = plan.alarms.associateBy { it.title }
         assertEquals(2, byTitle.size)
-        assertEquals("Adjusted shutter · 8 stops", byTitle["Camera 1 · No film"]!!.subtitle)
-        assertEquals("Target shutter", byTitle["Camera 2 · Velvia 50"]!!.subtitle)
+        assertEquals("Adjusted Exposure 03:20 (200s)", byTitle["Camera 1 · No film"]!!.subtitle)
+        assertEquals("Stored by hand", byTitle["Camera 2 · Velvia 50"]!!.subtitle)
     }
 }

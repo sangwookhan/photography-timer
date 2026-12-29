@@ -3,9 +3,7 @@
 
 package com.sangwook.ptimer.core.exposure
 
-import java.io.File
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
+import com.sangwook.ptimer.core.SharedFixture
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -22,7 +20,7 @@ import org.junit.Test
 class NdStackGoldenTest {
     @Test
     fun goldenFixtureCasesMatchDomainAndCalculator() {
-        val fixture = loadFixture()
+        val fixture = SharedFixture.load("nd-stack-golden.json")
         val calculator = ExposureCalculator()
 
         fixture["cases"]!!.jsonArray.forEach { element ->
@@ -54,19 +52,5 @@ class NdStackGoldenTest {
                 tolerance,
             )
         }
-    }
-
-    private fun loadFixture(): JsonObject {
-        var dir: File? = File(System.getProperty("user.dir")).absoluteFile
-        while (dir != null) {
-            val candidate = File(dir, "shared/test-fixtures/nd-stack-golden.json")
-            if (candidate.exists()) {
-                return Json.parseToJsonElement(candidate.readText()).jsonObject
-            }
-            dir = dir.parentFile
-        }
-        throw IllegalStateException(
-            "nd-stack-golden.json not found walking up from ${System.getProperty("user.dir")}",
-        )
     }
 }

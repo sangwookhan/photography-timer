@@ -15,9 +15,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -29,17 +32,20 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
+import com.sangwook.ptimer.R
 import com.sangwook.ptimer.app.persistence.PersistenceWriter
 import com.sangwook.ptimer.app.vm.CalculatorController
 import com.sangwook.ptimer.app.vm.FilterInventoryModel
 import com.sangwook.ptimer.core.catalog.LaunchPresetFilmCatalogV2
 import com.sangwook.ptimer.core.exposure.*
+import com.sangwook.ptimer.core.target.TargetShutterDisplayState
 import com.sangwook.ptimer.ui.component.LocalWheelRenderProbe
 import com.sangwook.ptimer.ui.component.WheelRenderProbe
 import com.sangwook.ptimer.ui.theme.PTimerTheme
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import kotlin.math.ceil
 
 /** Real, validated shooting fixtures: text must fit, not merely have a semantics label. */
 class PhoneShootingReadabilityTest {
@@ -192,8 +198,8 @@ class PhoneShootingReadabilityTest {
             val description = "aux=$aux font=$scale mode=$mode"
             val nodes = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
                 .fetchSemanticsNodes()
-            val required = listOf("Target Shutter", "Base Shutter", "Adjusted Shutter", "Reciprocity", "Corrected Exposure",
-                c.state.value.adjustedText, c.state.value.correctedText!!)
+            val required = listOf("Target Shutter", "Base Shutter", "Adjusted Shutter", "Reciprocity", "Corrected Exposure") +
+                listOf(c.state.value.adjustedNotation, c.state.value.correctedNotation!!).flatMap { listOfNotNull(it.primaryText, it.secondsText) }
             required.forEach { text ->
                 val node = nodes.first { it.config[SemanticsProperties.Text].any { it.text == text } }
                 val results = mutableListOf<TextLayoutResult>()
@@ -210,6 +216,161 @@ class PhoneShootingReadabilityTest {
                 assertTrue("$description $wheel selected size", layout.layoutInput.style.fontSize >= 22.sp)
                 assertEquals("$description $wheel selected weight", FontWeight.SemiBold, layout.layoutInput.style.fontWeight)
             }
+        }
+    }
+
+    /** The name keeps its room; the seconds move below the value (EXPOSURE-067). */
+    @Test fun resultRowKeepsTheNameWholeBesideAClockTime() {
+        val name = "Corrected Exposure"
+        val time = mutableStateOf(ExposureTimeNotation.of(200.0))
+        val width = mutableStateOf(340.dp)
+        rule.setContent {
+            PTimerTheme {
+                PhoneShootingPresentation(enabled = true) {
+                    Box(Modifier.width(width.value).testTag("row")) {
+                        PhoneExposureResultRow(name, time.value, {}, true, "Start")
+                    }
+                }
+            }
+        }
+        val clock = ExposureTimeNotation.of(200.0)
+        val outsideRange = ExposureTimeNotation.of(57_622.0, isApproximate = true)
+        // 340dp is the row's room on a 360dp phone. In a narrower row the
+        // value itself needs the line under the name (`below`).
+        for ((rowWidth, notation, below) in listOf(
+            Triple(340.dp, clock, false),
+            Triple(340.dp, outsideRange, false),
+            Triple(300.dp, outsideRange, true),
+        )) {
+            rule.runOnIdle { time.value = notation; width.value = rowWidth }
+            rule.waitForIdle()
+            val row = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInRoot
+            val bounds = listOf(name, notation.primaryText, notation.secondsText!!).map { text ->
+                val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+                assertTrue("$text is cut", ceil(layouts.single().multiParagraph.maxIntrinsicWidth) <= layouts.single().size.width)
+                assertEquals(text, 1, layouts.single().lineCount)
+                assertTrue("$text ${node.boundsInRoot} leaves $row", node.boundsInRoot.top >= row.top && node.boundsInRoot.bottom <= row.bottom)
+                node.boundsInRoot
+            }
+            val (nameBounds, value, seconds) = bounds
+            if (below) {
+                assertTrue(value.top >= nameBounds.bottom)
+                assertTrue(seconds.left >= value.right)
+            } else {
+                assertTrue(value.left >= nameBounds.right)
+                assertTrue(seconds.top >= value.bottom)
+            }
+            assertEquals(with(rule.density) { 52.dp.toPx() }, row.height, 1f)
+        }
+    }
+
+    @Test fun resultRowShowsTheStatusWhenThereIsNoCorrectedValue() {
+        var status = ""
+        rule.setContent {
+            status = stringResource(R.string.shooting_no_corrected_value)
+            PTimerTheme {
+                PhoneShootingPresentation(enabled = true) {
+                    Box(Modifier.width(340.dp).testTag("row")) {
+                        PhoneExposureResultRow("Corrected Exposure", null, {}, false, "Start")
+                    }
+                }
+            }
+        }
+        val row = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInRoot
+        for (text in listOf("Corrected Exposure", status)) {
+            val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+            assertTrue("$text is cut", ceil(layouts.single().multiParagraph.maxIntrinsicWidth) <= layouts.single().size.width)
+            assertTrue("$text ${node.boundsInRoot} leaves $row", node.boundsInRoot.top >= row.top && node.boundsInRoot.bottom <= row.bottom)
+        }
+        rule.onNodeWithContentDescription("Start").assertIsNotEnabled()
+        assertEquals(with(rule.density) { 52.dp.toPx() }, row.height, 1f)
+    }
+
+    /** The name, stops, time and start button all fit; the seconds may move below the value. */
+    @Test fun targetRowShowsEverythingWithoutGrowing() {
+        fun display(target: Double, long: Boolean) = CalculatorController(LaunchPresetFilmCatalogV2.films).run {
+            if (long) setShutterIndex(state.value.shutterLabels.lastIndex) else setShutterIndex(0)
+            setTargetShutter(target)
+            state.value.targetDisplay as TargetShutterDisplayState.Available
+        }
+        val shown = mutableStateOf(display(30.0, long = true))
+        rule.setContent {
+            PTimerTheme {
+                PhoneShootingPresentation(enabled = true) {
+                    Box(Modifier.width(340.dp).testTag("row")) { TargetShutterRow(shown.value, {}, {}) }
+                }
+            }
+        }
+        val height = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInRoot.height
+        for ((target, long) in listOf(200.0 to true, 200.0 to false, 46_799.0 to true, 46_799.0 to false)) {
+            val display = display(target, long)
+            rule.runOnIdle { shown.value = display }
+            rule.waitForIdle()
+            val row = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInRoot
+            assertEquals("$target", height, row.height, 1f)
+            val time = ExposureTimeNotation.of(target)
+            val bounds = listOf("Target Shutter", display.state.stopDifference!!.formattedText, time.primaryText, time.secondsText!!).map { text ->
+                val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+                assertEquals(text, 1, layouts.single().lineCount)
+                assertTrue("$text ${node.boundsInRoot} leaves $row", node.boundsInRoot.top >= row.top && node.boundsInRoot.bottom <= row.bottom)
+                node.boundsInRoot
+            }
+            val start = rule.onNodeWithContentDescription("Start target shutter timer").fetchSemanticsNode().boundsInRoot
+            assertTrue(bounds[0].right <= bounds[1].left && bounds[1].right <= bounds[2].left)
+            assertTrue(maxOf(bounds[2].right, bounds[3].right) <= start.left + 1 && start.right <= row.right)
+            assertEquals(with(rule.density) { 36.dp.toPx() }, start.width, 1f)
+        }
+    }
+
+    /** The narrowest shooting column with the longest stop difference and time together. */
+    @Test fun targetRowFitsTheLongestTextsInTheNarrowestColumn() {
+        val display = CalculatorController(LaunchPresetFilmCatalogV2.films).run {
+            setShutterIndex(state.value.shutterLabels.indexOf("1/3"))
+            setTargetShutter(46_799.0)
+            state.value.targetDisplay as TargetShutterDisplayState.Available
+        }
+        val stops = display.state.stopDifference!!.formattedText
+        assertEquals("+17 1/3 stops", stops)
+        val shown = mutableStateOf(display)
+        val phone = mutableStateOf(true)
+        rule.setContent {
+            PTimerTheme {
+                PhoneShootingPresentation(enabled = phone.value) {
+                    Box(Modifier.width(MinShootingColumnWidth).testTag("row")) { TargetShutterRow(shown.value, {}, {}) }
+                }
+            }
+        }
+        for (isPhone in listOf(true, false)) for (target in listOf(200.0, 46_799.0)) {
+            val time = ExposureTimeNotation.of(target)
+            rule.runOnIdle { phone.value = isPhone; shown.value = display.copy(state = display.state.copy(targetSeconds = target)) }
+            rule.waitForIdle()
+            val row = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInRoot
+            val bounds = listOf("Target Shutter", stops, time.primaryText, time.secondsText!!).map { text ->
+                val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+                val layouts = mutableListOf<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+                val layout = layouts.single()
+                val needed = ceil(layout.multiParagraph.maxIntrinsicWidth)
+                assertTrue("phone=$isPhone $text is cut: needs $needed, has ${layout.size.width}", needed <= layout.size.width)
+                assertEquals(text, 1, layout.lineCount)
+                assertTrue("$text ${node.boundsInRoot} leaves $row", node.boundsInRoot.top >= row.top && node.boundsInRoot.bottom <= row.bottom)
+                node.boundsInRoot
+            }
+            val gap = with(rule.density) { 6.dp.toPx() }
+            val timeLeft = minOf(bounds[2].left, bounds[3].left)
+            assertTrue("phone=$isPhone the stops touch the time: $bounds", timeLeft - bounds[1].right >= gap - 1)
+            assertTrue(bounds[0].right <= bounds[1].left)
+            val start = rule.onNodeWithContentDescription("Start target shutter timer").fetchSemanticsNode().boundsInRoot
+            assertTrue(maxOf(bounds[2].right, bounds[3].right) <= start.left + 1 && start.right <= row.right)
+            assertEquals(with(rule.density) { 36.dp.toPx() }, start.width, 1f)
+            // The 48dp start target and the card padding set the height.
+            assertEquals(with(rule.density) { (if (isPhone) 56.dp else 64.dp).toPx() }, row.height, 1f)
         }
     }
 }

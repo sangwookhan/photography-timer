@@ -5,8 +5,8 @@ package com.sangwook.ptimer.app.ui.details
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.sangwook.ptimer.ui.component.ExposureTimeSentence
+import com.sangwook.ptimer.ui.component.ExposureTimeText
 import com.sangwook.ptimer.ui.component.GraphLegend
+import com.sangwook.ptimer.ui.component.subduedSecondsColor
 import androidx.compose.ui.res.stringResource
 import com.sangwook.ptimer.R
 import com.sangwook.ptimer.app.ui.localizedCoreText
@@ -41,9 +44,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
 import com.sangwook.ptimer.core.reciprocity.ReciprocityDetailsDisplayState
 import com.sangwook.ptimer.core.reciprocity.ReciprocityReferenceRow
 import com.sangwook.ptimer.core.reciprocity.ReciprocityStatusTone
@@ -101,12 +106,16 @@ fun ReciprocityDetailsScreen(
             // Current result: Adjusted | Corrected side by side, then Status.
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    // Row height = the taller column; each column puts its value at the
-                    // bottom, so the two values share one baseline even when one
-                    // label wraps and the other does not.
-                    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        ResultValue(stringResource(R.string.shooting_adjusted_shutter), state.adjustedShutterText, Modifier.weight(1f))
-                        ResultValue(stringResource(R.string.shooting_corrected_exposure), localizedCoreText(state.correctedExposureText), Modifier.weight(1f))
+                    // The labels share one row and the values the next, so the two
+                    // values start at one height even when only one label or value
+                    // takes two lines.
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
+                        ResultLabel(stringResource(R.string.shooting_adjusted_shutter), Modifier.weight(1f))
+                        ResultLabel(stringResource(R.string.shooting_corrected_exposure), Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+                        ResultValue(state.adjustedNotation, Modifier.weight(1f))
+                        ResultValue(state.correctedNotation, Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -279,11 +288,22 @@ fun ReciprocityDetailsScreen(
 }
 
 @Composable
-private fun ResultValue(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace, maxLines = 1)
+private fun ResultLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun ResultValue(notation: ExposureTimeNotation?, modifier: Modifier = Modifier) {
+    if (notation == null) {
+        Text(stringResource(R.string.shooting_no_corrected_value), modifier, style = MaterialTheme.typography.titleMedium)
+        return
     }
+    ExposureTimeText(
+        notation,
+        primaryStyle = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace),
+        secondsStyle = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -294,19 +314,33 @@ private fun ReferenceTable(title: String, rows: List<ReciprocityReferenceRow>, w
     }
 }
 
+/** Holds each side of a range on one line, such as `02:00 (120s)-` or `16:40 (1000s)`. */
+private val MeteredColumnWidth = 108.dp
+private val ReferenceColumnSpacing = 12.dp
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReferenceRowView(row: ReciprocityReferenceRow, warningTone: Boolean) {
     val valueColor = if (warningTone) StatusWarning else MaterialTheme.colorScheme.onSurface
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                row.meteredText,
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ReferenceColumnSpacing)) {
+            FlowRow(Modifier.width(MeteredColumnWidth).semantics(mergeDescendants = true) {}) {
+                row.metered.unbrokenPieces.forEach { piece ->
+                    ExposureTimeSentence(
+                        piece,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        localizedWords = { localizedCoreText(it) },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        secondsColor = subduedSecondsColor,
+                    )
+                }
+            }
+            ExposureTimeSentence(
+                row.value,
                 style = MaterialTheme.typography.bodyMedium,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.width(88.dp),
+                localizedWords = { localizedCoreText(it) },
+                color = valueColor,
             )
-            Text(localizedCoreText(row.valueText), style = MaterialTheme.typography.bodyMedium, color = valueColor)
         }
         // Color filter / development note, indented under the value column so it
         // stays tied to this metered exposure.
@@ -315,7 +349,7 @@ private fun ReferenceRowView(row: ReciprocityReferenceRow, warningTone: Boolean)
                 note,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 100.dp),
+                modifier = Modifier.padding(start = MeteredColumnWidth + ReferenceColumnSpacing),
             )
         }
     }

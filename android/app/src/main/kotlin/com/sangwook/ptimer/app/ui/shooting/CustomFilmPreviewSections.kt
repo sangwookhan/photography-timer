@@ -9,9 +9,11 @@ import com.sangwook.ptimer.app.ui.localizedCoreText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -30,11 +32,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sangwook.ptimer.ui.component.ExposureTimeText
 import com.sangwook.ptimer.ui.component.GraphLegend
 import com.sangwook.ptimer.ui.component.ReciprocityGraphView
+import com.sangwook.ptimer.ui.component.subduedSecondsColor
 import com.sangwook.ptimer.core.customfilm.CustomFilmCheckpointRow
 import com.sangwook.ptimer.core.customfilm.CustomFilmReferencePointRow
 import com.sangwook.ptimer.core.customfilm.CustomTableFittedFormula
+import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
 import com.sangwook.ptimer.core.reciprocity.ReciprocityGraph
 import com.sangwook.ptimer.ui.theme.StatusWarning
 /**
@@ -81,13 +86,13 @@ internal fun FittedFormulaSection(
             )
             Spacer(Modifier.height(8.dp))
             // Per-anchor source-vs-fit comparison.
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 f.comparisonRows.forEach { row ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(clockLabel(row.meteredSeconds), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 1, modifier = Modifier.weight(1.1f))
-                        Text(clockLabel(row.sourceCorrectedSeconds), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 1, modifier = Modifier.weight(1.2f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(clockLabel(row.fittedCorrectedSeconds), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 1, modifier = Modifier.weight(1.2f))
-                        Text("%+.2f st".format(row.stopError), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                    Row {
+                        TimeCell(row.meteredSeconds, weight = TIME_COLUMN_WEIGHT)
+                        TimeCell(row.sourceCorrectedSeconds, weight = TIME_COLUMN_WEIGHT, isSubdued = true)
+                        TimeCell(row.fittedCorrectedSeconds, weight = TIME_COLUMN_WEIGHT)
+                        Text("%+.2f st".format(row.stopError), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.weight(ERROR_COLUMN_WEIGHT).alignByBaseline())
                     }
                 }
             }
@@ -209,21 +214,9 @@ internal fun CalculationBasisBlock(basis: String) {
 internal fun CheckpointTable(rows: List<CustomFilmCheckpointRow>) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         rows.forEach { row ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    clockLabel(row.meteredSeconds),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1.15f),
-                )
-                Text(
-                    row.correctedSeconds?.let(::clockLabel) ?: "—",
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1.3f),
-                )
+            Row {
+                TimeCell(row.meteredSeconds, weight = 1.15f)
+                TimeCell(row.correctedSeconds, weight = 1.3f)
                 val stopDelta = row.stopDelta
                 Text(
                     if (stopDelta == null) {
@@ -238,7 +231,7 @@ internal fun CheckpointTable(rows: List<CustomFilmCheckpointRow>) {
                         else -> MaterialTheme.colorScheme.primary
                     },
                     textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).alignByBaseline(),
                 )
             }
         }
@@ -261,25 +254,25 @@ internal fun ReferencePointsSection(rows: List<CustomFilmReferencePointRow>) {
     )
     Spacer(Modifier.height(6.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.cf_ref_header_metered), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(1.1f))
-        Text(stringResource(R.string.cf_formula), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(1.2f))
-        Text(stringResource(R.string.cf_table), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(1.2f))
-        Text(stringResource(R.string.cf_ref_header_error), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.cf_ref_header_metered), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(TIME_COLUMN_WEIGHT))
+        Text(stringResource(R.string.cf_formula), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(TIME_COLUMN_WEIGHT))
+        Text(stringResource(R.string.cf_table), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(TIME_COLUMN_WEIGHT))
+        Text(stringResource(R.string.cf_ref_header_error), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.weight(ERROR_COLUMN_WEIGHT))
     }
     Spacer(Modifier.height(4.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         rows.forEach { row ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(clockLabel(row.meteredSeconds), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 1, modifier = Modifier.weight(1.1f))
-                Text(row.formulaCorrectedSeconds?.let(::clockLabel) ?: "—", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 1, modifier = Modifier.weight(1.2f))
-                Text(clockLabel(row.referenceCorrectedSeconds), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1.2f))
+            Row {
+                TimeCell(row.meteredSeconds, weight = TIME_COLUMN_WEIGHT)
+                TimeCell(row.formulaCorrectedSeconds, weight = TIME_COLUMN_WEIGHT)
+                TimeCell(row.referenceCorrectedSeconds, weight = TIME_COLUMN_WEIGHT, isSubdued = true)
                 Text(
                     row.stopError?.let { "%+.2f st".format(it) } ?: "—",
                     style = MaterialTheme.typography.labelMedium,
                     textAlign = TextAlign.End,
                     color = row.stopError?.let { if (kotlin.math.abs(it) <= 0.1) MaterialTheme.colorScheme.onSurfaceVariant else StatusWarning }
                         ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(ERROR_COLUMN_WEIGHT).alignByBaseline(),
                 )
             }
         }
@@ -292,14 +285,30 @@ internal fun ReferencePointsSection(rows: List<CustomFilmReferencePointRow>) {
     )
 }
 
-/** Compact seconds label with a clock hint past a minute (12s, 79s (1m 19s)). */
-internal fun clockLabel(seconds: Double): String {
-    val s = (Math.round(seconds * 10.0) / 10.0)
-    val whole = if (s == s.toLong().toDouble()) s.toLong().toString() else s.toString()
-    if (seconds < 60.0) return "${whole}s"
-    val total = Math.round(seconds).toInt()
-    val m = total / 60
-    val rem = total % 60
-    val clock = if (rem == 0) "${m}m" else "${m}m ${rem}s"
-    return "${total}s ($clock)"
+/**
+ * Columns of the tables with three times and a stop error. A time from an hour
+ * on just fits its column on a 360dp phone at the editor's largest text.
+ */
+private const val TIME_COLUMN_WEIGHT = 1.2f
+private const val ERROR_COLUMN_WEIGHT = 0.9f
+
+/** One time of an editor table. The seconds move below the value when the column is narrow. */
+@Composable
+private fun RowScope.TimeCell(seconds: Double?, weight: Float, isSubdued: Boolean = false) {
+    val style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+    // Keeps the columns apart.
+    val modifier = Modifier.weight(weight).alignByBaseline().padding(end = 4.dp)
+    if (seconds == null) {
+        Text("—", modifier, style = style, maxLines = 1)
+        return
+    }
+    val colors = MaterialTheme.colorScheme
+    ExposureTimeText(
+        ExposureTimeNotation.of(seconds),
+        primaryStyle = style,
+        secondsStyle = MaterialTheme.typography.labelSmall,
+        modifier = modifier,
+        color = if (isSubdued) colors.onSurfaceVariant else colors.onSurface,
+        secondsColor = if (isSubdued) subduedSecondsColor else colors.onSurfaceVariant,
+    )
 }

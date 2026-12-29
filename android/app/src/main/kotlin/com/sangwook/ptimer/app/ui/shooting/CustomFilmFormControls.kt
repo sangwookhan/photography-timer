@@ -22,12 +22,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -81,7 +83,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import com.sangwook.ptimer.core.customfilm.CustomFilmDurationParser
+import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
+import com.sangwook.ptimer.core.exposure.ExposureTimePhrase
 import com.sangwook.ptimer.core.reciprocity.CustomProfileSourceType
+import com.sangwook.ptimer.ui.component.ExposureTimeSentence
+import com.sangwook.ptimer.ui.component.ExposureTimeText
+import com.sangwook.ptimer.ui.component.subduedSecondsColor
 /**
  * Material full-screen dialog for a multi-field input form: a top app bar with
  * a leading close (X) and a trailing confirm action over a scrolling body.
@@ -269,6 +277,73 @@ internal fun EditorRow(label: String, value: String, expanded: Boolean, onClick:
             )
         }
     }
+}
+
+/**
+ * An editor line that summarizes a time. The label stays whole; what does not
+ * fit beside it wraps at the trailing edge. Without [onClick] it is read-only
+ * and has no chevron.
+ */
+@Composable
+internal fun EditorTimeRow(
+    label: String,
+    value: ExposureTimePhrase,
+    expanded: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+        Spacer(Modifier.width(8.dp))
+        val time = value.parts.singleOrNull() as? ExposureTimePhrase.Part.Time
+        if (time != null) {
+            ExposureTimeText(
+                time.notation,
+                primaryStyle = MaterialTheme.typography.bodyLarge,
+                secondsStyle = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                secondsColor = subduedSecondsColor,
+                horizontalAlignment = Alignment.End,
+            )
+        } else {
+            // Breaks before the `·` note, never inside it.
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                value.splitBeforeNote().forEach { piece ->
+                    ExposureTimeSentence(
+                        piece,
+                        style = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.End),
+                        // Already translated, or as the photographer typed it.
+                        localizedWords = { it },
+                        modifier = Modifier.alignByBaseline(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        secondsColor = subduedSecondsColor,
+                    )
+                }
+            }
+        }
+        if (onClick != null) {
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                if (expanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** `33:20 (2000s)` and ` · auto` as two pieces; a phrase without a closing note stays one. */
+internal fun ExposureTimePhrase.splitBeforeNote(): List<ExposureTimePhrase> {
+    val last = parts.last() as? ExposureTimePhrase.Part.Words ?: return listOf(this)
+    val note = last.text.indexOf(" · ")
+    if (note < 0 || parts.size == 1) return listOf(this)
+    val lead = parts.dropLast(1) + listOfNotNull(last.text.take(note).ifEmpty { null }?.let { ExposureTimePhrase.Part.Words(it) })
+    return listOf(ExposureTimePhrase(lead), ExposureTimePhrase(last.text.drop(note)))
 }
 
 /** "Source" provenance row in Details: current label + a dropdown of the
@@ -489,14 +564,19 @@ internal fun trimNum(value: Double): String =
     else (Math.round(value * 100.0) / 100.0).toString()
 
 /**
- * Normalizes a duration row's displayed value: a bare number gains an "s"
- * (0.5 → 0.5s), "unlimited" any-case reads "Unlimited", and unit-bearing text
- * (5m, 1h) is shown as typed — so No correction / Source data read consistently.
+ * What a summary row shows for a duration field: the time the parser reads, in
+ * the one notation. Text it cannot read, or a time below zero, shows as typed.
+ * [unlimitedText] is the translated `Unlimited`, for a field that accepts it.
  */
-internal fun durationRowLabel(raw: String): String {
-    val t = raw.trim()
-    if (t.equals("unlimited", ignoreCase = true)) return "Unlimited"
-    return t.toDoubleOrNull()?.let { "${trimNum(it)}s" } ?: t
+internal fun durationPhrase(raw: String, unlimitedText: String? = null): ExposureTimePhrase {
+    val parsed = CustomFilmDurationParser.parse(raw)
+    return when {
+        parsed is CustomFilmDurationParser.ParsedDuration.Seconds && parsed.value >= 0 ->
+            ExposureTimePhrase(ExposureTimeNotation.entered(parsed.value))
+        parsed == CustomFilmDurationParser.ParsedDuration.Unlimited && unlimitedText != null ->
+            ExposureTimePhrase(unlimitedText)
+        else -> ExposureTimePhrase(raw.trim())
+    }
 }
 
 /**
@@ -507,13 +587,6 @@ internal fun durationRowLabel(raw: String): String {
 @Composable
 internal fun localizedDurationToken(raw: String): String =
     if (raw.trim().equals("unlimited", ignoreCase = true)) stringResource(R.string.cf_unlimited) else raw
-
-/** [durationRowLabel] with the "Unlimited" sentinel localized for display. */
-@Composable
-internal fun localizedDurationRowLabel(raw: String): String {
-    val label = durationRowLabel(raw)
-    return if (label == "Unlimited") stringResource(R.string.cf_unlimited) else label
-}
 
 /** Live editor title derived from the in-progress maker/label/ISO (iOS header). */
 @Composable

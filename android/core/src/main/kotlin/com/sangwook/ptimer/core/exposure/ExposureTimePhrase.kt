@@ -40,4 +40,18 @@ data class ExposureTimePhrase(val parts: List<Part>) {
                 is Part.Time -> part.notation.fullText
             }
         }
+
+    companion object {
+        /** Puts the time in place of `%1$s` in a translated [sentence]. */
+        fun inSentence(sentence: String, notation: ExposureTimeNotation): ExposureTimePhrase =
+            ExposureTimePhrase(
+                listOf(
+                    Part.Words(sentence.substringBefore(PLACEHOLDER)),
+                    Part.Time(notation),
+                    Part.Words(sentence.substringAfter(PLACEHOLDER, "")),
+                ).filterNot { it is Part.Words && it.text.isEmpty() },
+            )
+
+        private const val PLACEHOLDER = "%1\$s"
+    }
 }

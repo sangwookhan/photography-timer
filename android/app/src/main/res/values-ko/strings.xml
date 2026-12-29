@@ -306,7 +306,6 @@
     <string name="cf_label">이름</string>
     <string name="cf_no_correction">보정 없음</string>
     <string name="cf_source_data">출처 데이터</string>
-    <string name="cf_no_correction_default_formula">1초 (자동)</string>
     <string name="cf_no_correction_hint_formula">측정 시간이 이 값 이하이면 보정이 필요 없습니다.</string>
     <string name="cf_source_hint_formula">공식이 뒷받침하는 가장 긴 측정 시간입니다. 이 값을 넘으면 결과는 계산되지만 \"출처 범위 초과\"로 표시됩니다. 공개된 한계가 없으면 무제한을 사용하세요.</string>
     <string name="cf_tc0_label">Tc₀ — 보정 기준점 (s)</string>
@@ -318,7 +317,7 @@
     <string name="cf_add_row">행 추가</string>
     <string name="cf_remove_row">행 제거</string>
     <string name="cf_no_correction_hint_table">이 값 이하의 측정 시간은 보정되지 않습니다. 비워 두면 첫 앵커 바로 아래로 자동 설정됩니다.</string>
-    <string name="cf_source_range">%1$s초까지 · 마지막 앵커</string>
+    <string name="cf_source_range">%1$s까지 · 마지막 앵커</string>
     <string name="cf_source_last_anchor">마지막 앵커</string>
     <string name="cf_details">상세</string>
     <string name="cf_notes">메모</string>
@@ -365,7 +364,7 @@
     <string name="cf_validation_table_order">각 행의 측정 시간과 보정 값은 아래로 갈수록 커져야 하며, 보정 값은 측정 시간보다 짧을 수 없습니다.</string>
     <string name="cf_validation_formula_name">필름 이름을 추가하세요 (다른 필드는 기본값을 사용합니다).</string>
     <string name="cf_validation_formula_shorten">이 공식은 해당 범위에서 노출을 단축시킵니다. Tc₀ 또는 p를 높이거나 b를 낮추세요.</string>
-    <string name="cf_no_correction_auto_fmt">%1$s초 (자동)</string>
+    <string name="cf_no_correction_auto_fmt">%1$s · 자동</string>
     <string name="cf_auto">자동</string>
     <string name="cf_show_formula_help">공식 도움말 표시</string>
     <string name="cf_hide_formula_help">공식 도움말 숨기기</string>

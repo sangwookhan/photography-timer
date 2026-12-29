@@ -3,6 +3,7 @@
 
 package com.sangwook.ptimer.ui.component
 
+import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +14,7 @@ import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -105,6 +107,11 @@ internal fun ExposureTimeText(
 /** Intrinsic measuring reports no baseline; the bottom edge stands in for it. */
 private val Placeable.baseline: Int
     get() = this[FirstBaseline].takeIf { it != AlignmentLine.Unspecified } ?: height
+
+/** The translated sentence [id] with the time in place of its `%1$s`. */
+@Composable
+internal fun phraseResource(@StringRes id: Int, notation: ExposureTimeNotation): ExposureTimePhrase =
+    ExposureTimePhrase.inSentence(stringResource(id), notation)
 
 /**
  * Draws a sentence or a table cell that may hold exposure times. Only the

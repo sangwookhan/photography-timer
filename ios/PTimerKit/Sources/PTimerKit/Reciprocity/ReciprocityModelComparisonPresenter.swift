@@ -28,26 +28,22 @@ public struct ReciprocityModelComparisonPresenter {
     public static let sectionTitle = String(localized: "App-derived comparison")
 
     public func comparisonSection(
-        for profile: ReciprocityProfile,
-        formatDuration: (Double) -> String
+        for profile: ReciprocityProfile
     ) -> FilmModeDetailsSectionState? {
         guard let formula = formula(in: profile) else { return nil }
 
         let dataRows = profile.sourceEvidence.compactMap { evidence in
-            comparisonColumns(for: evidence, formula: formula, formatDuration: formatDuration)
+            comparisonColumns(for: evidence, formula: formula)
         }
         guard !dataRows.isEmpty else { return nil }
 
-        let table = Self.formattedTable(
-            header: ["Metered", "Source", "App", "Error"],
-            rows: dataRows
-        )
+        let header = ["Metered", "Source", "App", "Error"].map { AttributedString($0) }
         return FilmModeDetailsSectionState(
             title: Self.sectionTitle,
             rows: [
-                // Aligned monospaced table so the user can scan
-                // metered / source / app / error at a glance.
-                FilmModeDetailsRowState(title: "", value: table, style: .referenceBlock),
+                // Aligned table so the user can scan metered / source /
+                // app / error at a glance.
+                FilmModeDetailsRowState(table: ([header] + dataRows).map { FilmModeDetailsTableRow(cells: $0) }),
                 FilmModeDetailsRowState(
                     title: "",
                     value: "App-derived comparison against published source points. Not manufacturer-published guidance."
@@ -60,46 +56,22 @@ public struct ReciprocityModelComparisonPresenter {
     /// anchor lacks a published corrected time or a usable app value.
     private func comparisonColumns(
         for evidence: ReciprocitySourceEvidenceRow,
-        formula: ReciprocityFormula,
-        formatDuration: (Double) -> String
-    ) -> [String]? {
+        formula: ReciprocityFormula
+    ) -> [AttributedString]? {
         guard case let .exactSeconds(meteredSeconds) = evidence.meteredExposure,
-              let publishedSeconds = publishedCorrectedSeconds(for: evidence, meteredSeconds: meteredSeconds),
-              publishedSeconds > 0,
+              let published = publishedCorrectedTime(for: evidence, meteredSeconds: meteredSeconds),
+              published.seconds > 0,
               let appSeconds = formulaCorrectedSeconds(formula, meteredSeconds: meteredSeconds) else {
             return nil
         }
-        let percentDelta = (appSeconds - publishedSeconds) / publishedSeconds * 100
-        let stopDelta = log2(appSeconds / publishedSeconds)
+        let percentDelta = (appSeconds - published.seconds) / published.seconds * 100
+        let stopDelta = log2(appSeconds / published.seconds)
         return [
-            formatDuration(meteredSeconds),
-            formatDuration(publishedSeconds),
-            formatDuration(appSeconds),
-            "\(signedPercent(percentDelta)), \(signedStops(stopDelta))",
+            ExposureTimeNotation(seconds: meteredSeconds).attributedText,
+            ExposureTimeNotation(seconds: published.seconds, isApproximate: published.isApproximate).attributedText,
+            ExposureTimeNotation(seconds: appSeconds).attributedText,
+            AttributedString("\(signedPercent(percentDelta)), \(signedStops(stopDelta))"),
         ]
-    }
-
-    /// Left-aligns every column to the widest cell (header included)
-    /// so the monospaced reference-block renders as an aligned table.
-    /// The trailing (Error) column is not padded.
-    public static func formattedTable(header: [String], rows: [[String]]) -> String {
-        let allRows = [header] + rows
-        let columnCount = header.count
-        var widths = [Int](repeating: 0, count: columnCount)
-        for row in allRows {
-            for (index, cell) in row.enumerated() where index < columnCount {
-                widths[index] = max(widths[index], cell.count)
-            }
-        }
-        func render(_ row: [String]) -> String {
-            row.enumerated().map { index, cell in
-                index == columnCount - 1
-                    ? cell
-                    : cell.padding(toLength: widths[index], withPad: " ", startingAt: 0)
-            }
-            .joined(separator: "  ")
-        }
-        return allRows.map(render).joined(separator: "\n")
     }
 
     private func formula(in profile: ReciprocityProfile) -> ReciprocityFormula? {
@@ -138,17 +110,20 @@ public struct ReciprocityModelComparisonPresenter {
     /// "10 s → +1/2 stop, corrected 15 s" list the stop delta before
     /// the corrected time, and the comparison must anchor on the
     /// published 15 s — not the 2^0.5-derived 14.1 s.
-    private func publishedCorrectedSeconds(
+    ///
+    /// Only an explicit corrected time can be marked approximate by the
+    /// source data (DETAILS-002).
+    private func publishedCorrectedTime(
         for evidence: ReciprocitySourceEvidenceRow,
         meteredSeconds: Double
-    ) -> Double? {
+    ) -> (seconds: Double, isApproximate: Bool)? {
         var multiplierSeconds: Double?
         var stopDeltaSeconds: Double?
         for adjustment in evidence.adjustments {
             guard case let .exposure(exposure) = adjustment else { continue }
             switch exposure {
             case let .correctedTime(mapping):
-                return mapping.correctedSeconds
+                return (mapping.correctedSeconds, mapping.isApproximate)
             case let .multiplier(multiplier):
                 if multiplierSeconds == nil {
                     multiplierSeconds = meteredSeconds * multiplier.factor
@@ -159,7 +134,7 @@ public struct ReciprocityModelComparisonPresenter {
                 }
             }
         }
-        return multiplierSeconds ?? stopDeltaSeconds
+        return (multiplierSeconds ?? stopDeltaSeconds).map { ($0, false) }
     }
 
     private func signedPercent(_ value: Double) -> String {

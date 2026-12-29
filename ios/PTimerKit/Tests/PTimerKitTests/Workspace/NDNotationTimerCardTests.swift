@@ -10,14 +10,6 @@ import PTimerCore
 /// value on the second line, and never repeats a duration in the
 /// right column.
 final class NDNotationTimerCardTests: XCTestCase {
-    /// Deterministic shutter formatter for assertions: `1/30s`, `8s`.
-    private let formatShutter: (TimeInterval) -> String = { seconds in
-        if seconds < 1 {
-            return "1/\(Int((1 / seconds).rounded()))s"
-        }
-        return "\(Int(seconds.rounded()))s"
-    }
-
     private func timer(
         source: ExposureTimerSource,
         ndStops: Double?,
@@ -59,16 +51,16 @@ final class NDNotationTimerCardTests: XCTestCase {
         )
 
         XCTAssertEqual(
-            TimerBasisPresenter.basisText(for: item, notationMode: .stops, formatShutter: formatShutter),
-            "Base 1/30s · 9 stops"
+            TimerBasisPresenter.basisText(for: item, notationMode: .stops),
+            "Base 1/30 · 9 stops"
         )
         XCTAssertEqual(
-            TimerBasisPresenter.basisText(for: item, notationMode: .opticalDensity, formatShutter: formatShutter),
-            "Base 1/30s · OD 2.7"
+            TimerBasisPresenter.basisText(for: item, notationMode: .opticalDensity),
+            "Base 1/30 · OD 2.7"
         )
         XCTAssertEqual(
-            TimerBasisPresenter.basisText(for: item, notationMode: .filterFactor, formatShutter: formatShutter),
-            "Base 1/30s · ND512"
+            TimerBasisPresenter.basisText(for: item, notationMode: .filterFactor),
+            "Base 1/30 · ND512"
         )
     }
 
@@ -77,28 +69,25 @@ final class NDNotationTimerCardTests: XCTestCase {
         XCTAssertEqual(
             TimerBasisPresenter.basisText(
                 for: timer(source: .filmAdjustedShutter, ndStops: 6, baseShutterSeconds: 1.0 / 30.0, adjustedShutterSeconds: 8),
-                notationMode: .stops,
-                formatShutter: formatShutter
+                notationMode: .stops
             ),
-            "Base 1/30s · 6 stops"
+            "Base 1/30 · 6 stops"
         )
         // Corrected: Adj is a distinct intermediate.
         XCTAssertEqual(
             TimerBasisPresenter.basisText(
                 for: timer(source: .filmCorrectedExposure, ndStops: 6, baseShutterSeconds: 1.0 / 30.0, adjustedShutterSeconds: 8),
-                notationMode: .stops,
-                formatShutter: formatShutter
+                notationMode: .stops
             ),
-            "Base 1/30s · 6 stops · Adj 8s"
+            "Base 1/30 · 6 stops · Adj 8s"
         )
         // Target: Adj kept too.
         XCTAssertEqual(
             TimerBasisPresenter.basisText(
                 for: timer(source: .targetShutter, ndStops: 6, baseShutterSeconds: 1.0 / 30.0, adjustedShutterSeconds: 8),
-                notationMode: .filterFactor,
-                formatShutter: formatShutter
+                notationMode: .filterFactor
             ),
-            "Base 1/30s · ND64 · Adj 8s"
+            "Base 1/30 · ND64 · Adj 8s"
         )
     }
 
@@ -106,8 +95,7 @@ final class NDNotationTimerCardTests: XCTestCase {
         XCTAssertNil(
             TimerBasisPresenter.basisText(
                 for: timer(source: .digitalResult, ndStops: nil, baseShutterSeconds: nil, adjustedShutterSeconds: nil),
-                notationMode: .stops,
-                formatShutter: formatShutter
+                notationMode: .stops
             )
         )
     }
@@ -120,11 +108,6 @@ final class NDNotationTimerCardTests: XCTestCase {
     ) -> BottomSheetWorkspaceSnapshot {
         BottomSheetWorkspaceSnapshot.make(
             from: timers,
-            formatRemaining: { seconds in
-                let s = Int(seconds.rounded(.down))
-                return String(format: "%02d:%02d", s / 60, s % 60)
-            },
-            formatShutter: formatShutter,
             ndNotationMode: mode,
             timeContext: { _ in nil },
             compactCompletedSupplementaryText: { _ in nil }
@@ -141,9 +124,8 @@ final class NDNotationTimerCardTests: XCTestCase {
         )
         let row = makeSnapshot([item], mode: .stops).sections.first?.items.first
 
-        XCTAssertEqual(row?.identitySubtitle, "Reciprocity 01:40")
-        XCTAssertEqual(row?.identitySubtitle?.contains("Tri-X 400"), false)
-        XCTAssertEqual(row?.identitySubtitle?.contains("stops"), false)
+        XCTAssertEqual(row?.exposureSourceLabel, "Reciprocity")
+        XCTAssertEqual(row?.exposureNotation?.fullText, "01:41 (101s)")
     }
 
     func testRightColumnShowsStateOnlyWithNoDurationPair() {
@@ -173,8 +155,8 @@ final class NDNotationTimerCardTests: XCTestCase {
         let stops = makeSnapshot([item], mode: .stops).sections.first?.items.first
         let nd = makeSnapshot([item], mode: .filterFactor).sections.first?.items.first
 
-        XCTAssertEqual(stops?.contextText, "Base 1/30s · 9 stops")
-        XCTAssertEqual(nd?.contextText, "Base 1/30s · ND512")
+        XCTAssertEqual(stops?.contextText, "Base 1/30 · 9 stops")
+        XCTAssertEqual(nd?.contextText, "Base 1/30 · ND512")
         // Only the basis notation changed; duration is untouched.
         XCTAssertEqual(stops?.remainingText, nd?.remainingText)
     }
@@ -230,7 +212,7 @@ final class NDNotationTimerCardTests: XCTestCase {
     // MARK: - Composer populates structured fields
 
     func testComposerCapturesStructuredNDAndOmitsAdjustedForDigital() {
-        let composer = TimerStartComposer(formatShutter: formatShutter)
+        let composer = TimerStartComposer()
         let result = ExposureCalculationResult(
             baseShutterSeconds: 1.0 / 30.0,
             ndStep: NDStep(stops: 9),

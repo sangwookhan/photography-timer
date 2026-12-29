@@ -132,8 +132,6 @@ final class SourceReferenceRowSortingTests: XCTestCase {
                         ExposureCalculationResult(baseShutterSeconds: 5, stop: 0, resultShutterSeconds: 5)
                     ),
                     filmModeExposureResultState: nil,
-                    formatDuration: { String(format: "%.1fs", $0) },
-                    formatDurationCoarse: { String(format: "%.1fs", $0) },
                     formatAxisDuration: { "\($0)s" }
                 )
             )
@@ -192,8 +190,6 @@ final class SourceReferenceRowSortingTests: XCTestCase {
                         ExposureCalculationResult(baseShutterSeconds: 5, stop: 0, resultShutterSeconds: 5)
                     ),
                     filmModeExposureResultState: nil,
-                    formatDuration: { String(format: "%.1fs", $0) },
-                    formatDurationCoarse: { String(format: "%.1fs", $0) },
                     formatAxisDuration: { "\($0)s" }
                 )
             )

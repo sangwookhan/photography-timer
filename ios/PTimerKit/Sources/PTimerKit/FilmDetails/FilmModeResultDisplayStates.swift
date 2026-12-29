@@ -62,12 +62,16 @@ public enum FilmModeCorrectedExposureDisplayKind: Equatable {
 public struct FilmModeCorrectedExposureDisplayState: Equatable {
     public let kind: FilmModeCorrectedExposureDisplayKind
     public let correctedExposureSeconds: TimeInterval?
+    /// The corrected time as every surface shows it, with the same `≈`
+    /// (EXPOSURE-068). `nil` for a non-quantified state.
+    public let notation: ExposureTimeNotation?
     public let primaryText: String
     public let secondaryText: String
     public let usesNumericExposure: Bool
-    public init(kind: FilmModeCorrectedExposureDisplayKind, correctedExposureSeconds: TimeInterval?, primaryText: String, secondaryText: String, usesNumericExposure: Bool) {
+    public init(kind: FilmModeCorrectedExposureDisplayKind, correctedExposureSeconds: TimeInterval?, notation: ExposureTimeNotation? = nil, primaryText: String, secondaryText: String, usesNumericExposure: Bool) {
         self.kind = kind
         self.correctedExposureSeconds = correctedExposureSeconds
+        self.notation = notation
         self.primaryText = primaryText
         self.secondaryText = secondaryText
         self.usesNumericExposure = usesNumericExposure

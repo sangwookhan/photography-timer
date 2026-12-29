@@ -15,10 +15,6 @@ struct ResultSectionView: View {
     let calculationResult: Result<ExposureCalculationResult, ExposureCalculatorError>
     let filmModeExposureResultState: FilmModeExposureResultState?
     let canShowFilmDetails: Bool
-    /// Single shared result-row duration policy used by both No Film and
-    /// Film rows (PTIMER-172): coarse primary + whole-seconds secondary
-    /// shown only in the 60 s–1 d band.
-    let resultDurationDisplay: (TimeInterval) -> TimeDisplay
     let canStartTimer: Bool
     let onStartTimer: () -> Void
     let onStartFilmAdjustedShutterTimer: () -> Void
@@ -34,7 +30,6 @@ struct ResultSectionView: View {
                     FilmModeResultHierarchyView(
                         resultState: filmModeExposureResultState,
                         canShowDetails: canShowFilmDetails,
-                        resultDurationDisplay: resultDurationDisplay,
                         onStartAdjustedShutterTimer: onStartFilmAdjustedShutterTimer,
                         onStartCorrectedExposureTimer: onStartFilmCorrectedExposureTimer,
                         onShowDetails: onShowFilmDetails,
@@ -43,7 +38,6 @@ struct ResultSectionView: View {
                 } else if case .success(let result) = calculationResult {
                     DigitalModeResultView(
                         resultShutterSeconds: result.resultShutterSeconds,
-                        resultDurationDisplay: resultDurationDisplay,
                         canStartTimer: canStartTimer,
                         onStartTimer: onStartTimer,
                         style: style
@@ -77,7 +71,7 @@ struct ResultSectionView: View {
     private var primaryResultText: String {
         switch calculationResult {
         case .success(let result):
-            return resultDurationDisplay(result.resultShutterSeconds).primary
+            return ExposureTimeNotation(seconds: result.resultShutterSeconds).fullText
         case .failure:
             return "Result unavailable"
         }
@@ -95,26 +89,18 @@ struct ResultSectionView: View {
 
 private struct DigitalModeResultView: View {
     let resultShutterSeconds: TimeInterval
-    let resultDurationDisplay: (TimeInterval) -> TimeDisplay
     let canStartTimer: Bool
     let onStartTimer: () -> Void
     let style: ExposureWorkspaceMainLayoutStyle
 
     var body: some View {
-        let display = resultDurationDisplay(resultShutterSeconds)
-
-        // PTIMER-172: No Film uses the same shared row + duration policy
+        // PTIMER-172: No Film uses the same shared row + time notation
         // as Film mode — leading label, dominant right-aligned duration,
-        // subdued whole-seconds (60 s–1 d only), trailing timer.
+        // subdued seconds, trailing timer.
         ResultValueRow(
             title: String(localized: "Adjusted\nShutter"),
-            value: .duration(
-                primary: display.primary,
-                seconds: display.secondary,
-                color: .primary
-            ),
+            value: .duration(ExposureTimeNotation(seconds: resultShutterSeconds), color: .primary),
             valueAccessibilityIdentifier: "digital-result-primary",
-            secondaryAccessibilityIdentifier: "digital-result-secondary",
             canStartTimer: canStartTimer,
             onStartTimer: onStartTimer,
             timerAccessibilityIdentifier: "digital-result-start-timer-button",
@@ -128,7 +114,6 @@ private struct DigitalModeResultView: View {
 private struct FilmModeResultHierarchyView: View {
     let resultState: FilmModeExposureResultState
     let canShowDetails: Bool
-    let resultDurationDisplay: (TimeInterval) -> TimeDisplay
     let onStartAdjustedShutterTimer: () -> Void
     let onStartCorrectedExposureTimer: () -> Void
     let onShowDetails: () -> Void
@@ -136,16 +121,13 @@ private struct FilmModeResultHierarchyView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: style.bodySpacing) {
-            let adjustedDisplay = resultDurationDisplay(resultState.adjustedShutterSeconds)
             ResultValueRow(
                 title: String(localized: "Adjusted\nShutter"),
                 value: .duration(
-                    primary: adjustedDisplay.primary,
-                    seconds: adjustedDisplay.secondary,
+                    ExposureTimeNotation(seconds: resultState.adjustedShutterSeconds),
                     color: .primary.opacity(0.88)
                 ),
                 valueAccessibilityIdentifier: "adjusted-shutter-primary",
-                secondaryAccessibilityIdentifier: "adjusted-shutter-secondary",
                 canStartTimer: resultState.adjustedShutterAction.canStartTimer,
                 onStartTimer: onStartAdjustedShutterTimer,
                 timerAccessibilityIdentifier: "adjusted-shutter-start-timer-button",
@@ -318,7 +300,6 @@ private struct FilmModeCorrectedExposureRow: View {
             title: String(localized: "Corrected\nExposure"),
             value: rowValue,
             valueAccessibilityIdentifier: "film-mode-corrected-exposure-primary",
-            secondaryAccessibilityIdentifier: "film-mode-corrected-exposure-secondary",
             canStartTimer: actionState.canStartTimer,
             onStartTimer: onStartTimer,
             timerAccessibilityIdentifier: "corrected-exposure-start-timer-button",
@@ -329,15 +310,11 @@ private struct FilmModeCorrectedExposureRow: View {
     }
 
     private var rowValue: ResultValueRow.Value {
-        // Quantified → dominant duration + subdued seconds (shared
-        // policy). Non-quantified → a short status; the long explanation
+        // Quantified → dominant duration + subdued seconds.
+        // Non-quantified → a short status; the long explanation
         // stays in Reciprocity Details, never in the main card.
-        if correctedExposure.kind == .quantified {
-            return .duration(
-                primary: correctedExposure.primaryText,
-                seconds: correctedExposure.secondaryText,
-                color: .primary
-            )
+        if let notation = correctedExposure.notation {
+            return .duration(notation, color: .primary)
         }
         return .status(text: correctedExposure.primaryText, color: nonQuantifiedColor)
     }

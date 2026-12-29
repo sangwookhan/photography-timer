@@ -27,8 +27,6 @@ final class TimerManagerPauseResumeTests: XCTestCase {
         model.pauseTimer(id: sourceID)
         let source = try XCTUnwrap(model.timers.first)
         let adapter = BottomSheetWorkspacePresentationAdapter(
-            formatRemaining: { BottomSheetWorkspaceSnapshot.compactDurationText($0) },
-            formatShutter: { String($0) },
             timeContext: { $0.status == .canceled ? "Canceled just now" : "Started just now" },
             compactCompletedSupplementaryText: { _ in nil }
         )
@@ -168,8 +166,8 @@ final class TimerManagerPauseResumeTests: XCTestCase {
         manager.reconcile(now: now)
         _ = model.startTimer(duration: 300, name: "Camera A", basisSummary: "Base 1s · 8 stops")
         let snapshot = BottomSheetWorkspaceSnapshot.make(
-            from: model.timers, formatRemaining: { BottomSheetWorkspaceSnapshot.compactDurationText($0) },
-            formatShutter: { String($0) }, ndNotationMode: .stops,
+            from: model.timers,
+            ndNotationMode: .stops,
             timeContext: { timer in timer.terminalAt?.formatted(date: .abbreviated, time: .shortened) },
             compactCompletedSupplementaryText: { _ in nil }
         )
@@ -225,8 +223,8 @@ final class TimerManagerPauseResumeTests: XCTestCase {
             cancellationReason: status == .canceled ? .pauseExpired : nil
         )
         let snapshot = BottomSheetWorkspaceSnapshot.make(
-            from: [timer], formatRemaining: { BottomSheetWorkspaceSnapshot.compactDurationText($0) },
-            formatShutter: { String($0) }, ndNotationMode: .stops,
+            from: [timer],
+            ndNotationMode: .stops,
             timeContext: { _ in "\(status.rawValue) 2026-11-22 11:03:00 · just now" },
             compactCompletedSupplementaryText: { _ in nil }
         )
@@ -286,8 +284,7 @@ final class TimerManagerPauseResumeTests: XCTestCase {
             }
             let snapshot = BottomSheetWorkspaceSnapshot.make(
                 from: model.timers,
-                formatRemaining: { BottomSheetWorkspaceSnapshot.compactDurationText($0) },
-                formatShutter: { String($0) }, ndNotationMode: .stops,
+                ndNotationMode: .stops,
                 timeContext: { _ in isExpired ? "Canceled just now" : "Paused just now" },
                 compactCompletedSupplementaryText: { _ in nil }
             )

@@ -685,7 +685,7 @@ extension CustomFilmEditorFormState {
         case .empty:
             return neutralFallback
         case .seconds(let value) where value.isFinite && value > 0:
-            return Self.formatDurationCompact(value)
+            return Self.formulaTermDurationText(value)
         case .seconds, .unlimited, .none:
             return fallback
         }
@@ -704,24 +704,27 @@ extension CustomFilmEditorFormState {
             if abs(value) < 1e-9 {
                 return " + 0s"
             }
-            let magnitude = Self.formatDurationCompact(abs(value))
+            let magnitude = Self.formulaTermDurationText(abs(value))
             return value > 0 ? " + \(magnitude)" : " − \(magnitude)"
         case .seconds, .unlimited, .none:
             return " + b"
         }
     }
 
-    /// Compact seconds rendering for the Formula card's current
-    /// line. Trims trailing zeros so `0.5` reads as `0.5s` and
-    /// `0.1` as `0.1s` — matching the `FormulaEquationFormatter`
-    /// vocabulary used by the Calculation Basis surface so the
-    /// two surfaces never disagree on the rendered numeric token
-    /// for the same value. Minute-scale values delegate to
-    /// `formatDurationExpression` so both surfaces share one
-    /// no-decimal-minute policy.
-    public static func formatDurationCompact(_ seconds: Double) -> String {
+    /// Seconds rendering for the formula line and its terms only; every
+    /// other time in the editor uses `ExposureTimeNotation` (EXPOSURE-066).
+    /// Trims trailing zeros so `0.5` reads as `0.5s` and `0.1` as `0.1s` —
+    /// matching the `FormulaEquationFormatter` vocabulary used by the
+    /// Calculation Basis surface so the two surfaces never disagree on
+    /// the rendered numeric token for the same value. From 60 s it renders
+    /// whole minutes as `Nm` and the rest as `Nm Xs`, never decimal
+    /// minutes (`1.7m`).
+    private static func formulaTermDurationText(_ seconds: Double) -> String {
         if seconds >= 60 {
-            return formatDurationExpression(seconds)
+            let total = Int(seconds.rounded())
+            let mins = total / 60
+            let secs = total % 60
+            return secs == 0 ? "\(mins)m" : "\(mins)m \(secs)s"
         }
         if seconds == seconds.rounded() {
             return "\(Int(seconds))s"
@@ -875,7 +878,7 @@ extension CustomFilmEditorFormState {
         case .empty:
             return TokenText(text: neutralFallback, isPlaceholder: true)
         case .seconds(let value) where value.isFinite && value > 0:
-            let rendered = Self.formatDurationCompact(value)
+            let rendered = Self.formulaTermDurationText(value)
             return TokenText(
                 text: rendered,
                 isPlaceholder: rendered == neutralFallback
@@ -916,7 +919,7 @@ extension CustomFilmEditorFormState {
             if abs(value) < 1e-9 {
                 return TokenText(text: "0s", isPlaceholder: true)
             }
-            let magnitude = Self.formatDurationCompact(abs(value))
+            let magnitude = Self.formulaTermDurationText(abs(value))
             let signed = value > 0 ? magnitude : "−\(magnitude)"
             return TokenText(text: signed, isPlaceholder: false)
         case .seconds, .unlimited, .none:
@@ -943,39 +946,6 @@ extension CustomFilmEditorFormState {
             }
         }
         return trimmed
-    }
-
-    /// Compact numeric duration rendering for the formula
-    /// summary. Whole-minute values render as `Nm`, sub-minute
-    /// values as `Nm Xs` (e.g. `1m 40s` for 100 s), sub-second
-    /// values as `0.NNs`, whole seconds as `Ns`, and fractional
-    /// seconds as `N.Ns`. No decimal-minute notation (`1.7m`) —
-    /// that form is ambiguous for source-anchor verification.
-    public static func formatDurationExpression(_ seconds: Double) -> String {
-        if seconds >= 60 {
-            let total = Int(seconds.rounded())
-            let mins = total / 60
-            let secs = total % 60
-            return secs == 0 ? "\(mins)m" : "\(mins)m \(secs)s"
-        }
-        if seconds < 1 {
-            return String(format: "%.2fs", seconds)
-        }
-        return seconds == seconds.rounded()
-            ? "\(Int(seconds))s"
-            : String(format: "%.1fs", seconds)
-    }
-
-    /// Seconds-first format for values that the photographer entered
-    /// as anchor seconds. Values ≥ 60 s render as `Xs (NmYs)` so
-    /// the raw seconds value is always visible alongside the clock
-    /// context — e.g. `100s (1m 40s)`, `1000s (16m 40s)`. Values
-    /// < 60 s fall through to `formatDurationExpression` unchanged.
-    public static func formatAnchorSeconds(_ seconds: Double) -> String {
-        guard seconds >= 60 else { return formatDurationExpression(seconds) }
-        let total = Int(seconds.rounded())
-        let compact = formatDurationExpression(seconds)
-        return "\(total)s (\(compact))"
     }
 
     /// Concise, per-row inline validation reason rendered under
@@ -1101,15 +1071,14 @@ extension CustomFilmEditorFormState {
         """
     }
 
-    /// Formats an anchor field's text as a compact duration
-    /// (`2s`, `0.5s`, `3.3m`) when the field parses; falls back
-    /// to the raw user-typed string so unparseable values still
-    /// read as the photographer typed them.
+    /// Formats an anchor field's text in the shared exposure time notation
+    /// when the field parses; falls back to the raw user-typed string so
+    /// unparseable values still read as the photographer typed them.
     private func anchorDisplayLabel(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         switch CustomFilmDurationParser.parse(trimmed) {
         case .seconds(let value) where value.isFinite && value > 0:
-            return Self.formatDurationExpression(value)
+            return ExposureTimeNotation(seconds: value).fullText
         default:
             return trimmed.isEmpty ? "—" : trimmed
         }

@@ -12,7 +12,6 @@ import PTimerCore
 final class ReciprocityModelComparisonPresenterTests: XCTestCase {
 
     private let presenter = ReciprocityModelComparisonPresenter()
-    private let format: (Double) -> String = { String(format: "%.0fs", $0) }
 
     // Same contract — a profile with nothing to compare yields no
     // comparison section — across films/profiles as case data; each
@@ -27,7 +26,7 @@ final class ReciprocityModelComparisonPresenterTests: XCTestCase {
         for c in cases {
             let film = try XCTUnwrap(film(named: c.stock))
             XCTAssertNil(
-                presenter.comparisonSection(for: film.profiles[0], formatDuration: format),
+                presenter.comparisonSection(for: film.profiles[0]),
                 "\(c.stock) (\(c.why)) must have no comparison section"
             )
         }
@@ -38,7 +37,7 @@ final class ReciprocityModelComparisonPresenterTests: XCTestCase {
         // deviates from the official anchors.
         let appFormula = AlternateReciprocityModels.fomapan100AppDerivedFormula
         let section = try XCTUnwrap(
-            presenter.comparisonSection(for: appFormula, formatDuration: format),
+            presenter.comparisonSection(for: appFormula),
             "The app-derived formula model carries source anchors and must produce a comparison."
         )
 
@@ -55,7 +54,7 @@ final class ReciprocityModelComparisonPresenterTests: XCTestCase {
 
     func testComparisonCarriesAppDerivedCaveatNotManufacturerGuidance() throws {
         let appFormula = AlternateReciprocityModels.fomapan100AppDerivedFormula
-        let section = try XCTUnwrap(presenter.comparisonSection(for: appFormula, formatDuration: format))
+        let section = try XCTUnwrap(presenter.comparisonSection(for: appFormula))
 
         let joined = section.rows.map(\.value).joined(separator: "\n")
         XCTAssertTrue(

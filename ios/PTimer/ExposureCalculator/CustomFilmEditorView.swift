@@ -408,9 +408,9 @@ struct CustomFilmEditorView: View {
         VStack(spacing: 4) {
             CustomFilmEditorRangeRow(
                 label: "No correction",
-                value: rowDurationDisplayValue(
+                value: .duration(
                     formState.noCorrectionThroughText,
-                    placeholder: "1s"
+                    placeholder: .time(ExposureTimeNotation(seconds: 1))
                 ),
                 inlineError: formState.inlineValidationReason(
                     for: .noCorrectionThrough,
@@ -421,9 +421,9 @@ struct CustomFilmEditorView: View {
             )
             CustomFilmEditorRangeRow(
                 label: "Source data",
-                value: rowDurationDisplayValue(
+                value: .duration(
                     formState.validThroughText,
-                    placeholder: "Unlimited",
+                    placeholder: .text(String(localized: "Unlimited")),
                     allowsUnlimited: true
                 ),
                 inlineError: formState.inlineValidationReason(
@@ -867,15 +867,6 @@ struct CustomFilmEditorView: View {
     }
 }
 
-/// Display value for a `CustomFilmEditorCompactRow`. Bundles the
-/// rendered text with a "placeholder" flag so the row dims the
-/// value when the underlying form field is blank, without making
-/// the caller pass two separate parameters.
-struct CustomFilmEditorRowDisplayValue: Equatable {
-    let text: String
-    let isPlaceholder: Bool
-}
-
 /// Pure helper that converts a (raw text, placeholder) pair into
 /// a row display value. Empty / whitespace-only entries render the
 /// placeholder dimmed; non-empty entries render the trimmed value
@@ -883,56 +874,34 @@ struct CustomFilmEditorRowDisplayValue: Equatable {
 func rowDisplayValue(_ raw: String, placeholder: String) -> CustomFilmEditorRowDisplayValue {
     let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     if trimmed.isEmpty {
-        return CustomFilmEditorRowDisplayValue(text: NSLocalizedString(placeholder, comment: ""), isPlaceholder: true)
+        return CustomFilmEditorRowDisplayValue(.text(NSLocalizedString(placeholder, comment: "")), isPlaceholder: true)
     }
-    return CustomFilmEditorRowDisplayValue(text: trimmed, isPlaceholder: false)
+    return CustomFilmEditorRowDisplayValue(.text(trimmed))
 }
 
-/// Duration-aware row display helper. Parses a duration-shaped
-/// text field through `CustomFilmDurationParser` and renders the
-/// result with seconds/minutes units so the compact row reads as
-/// a photographer-friendly duration (`2s`, `3.3m`, `0.1s`) even
-/// when the user typed a bare number. Unparseable input falls
-/// back to the raw text so the photographer can read what they
-/// typed alongside the inline validation hint.
-///
-/// - Parameters:
-///   - allowsUnlimited: `true` only for the source-range row,
-///     where the validator accepts the literal `Unlimited`
-///     token. Every other duration row treats `.unlimited` as
-///     unparseable.
-///   - dimWhenMatches: When the parsed value renders to this
-///     string, mark the result as a placeholder so the row's
-///     value text reads in the dimmed (secondary) color. Used
-///     to de-emphasize the formula's neutral-default values
-///     (`Tc₀ = 1s`, `Tm₀ = 1s`, `b = 0s`) without hiding them
-///     from the photographer's mental map of the equation.
-func rowDurationDisplayValue(
-    _ raw: String,
-    placeholder: String,
-    allowsUnlimited: Bool = false,
-    dimWhenMatches: String? = nil
-) -> CustomFilmEditorRowDisplayValue {
-    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-    if trimmed.isEmpty {
-        return CustomFilmEditorRowDisplayValue(text: NSLocalizedString(placeholder, comment: ""), isPlaceholder: true)
-    }
-    switch CustomFilmDurationParser.parse(trimmed) {
-    case .seconds(let value) where value.isFinite:
-        // PTIMER-180 Q4: seconds-first display (`100s (1m 40s)`) so the
-        // Formula card's No correction / Source data rows match the
-        // shared Details/source-reference policy. Below 60 s this is the
-        // compact seconds form, unchanged.
-        let rendered = CustomFilmEditorFormState.formatAnchorSeconds(value)
-        let isNeutral = dimWhenMatches.map { $0 == rendered } ?? false
-        return CustomFilmEditorRowDisplayValue(
-            text: rendered,
-            isPlaceholder: isNeutral
-        )
-    case .unlimited where allowsUnlimited:
-        return CustomFilmEditorRowDisplayValue(text: String(localized: "Unlimited"), isPlaceholder: false)
-    case .empty, .seconds, .unlimited, .none:
-        return CustomFilmEditorRowDisplayValue(text: trimmed, isPlaceholder: false)
+/// The value of an editor summary row. A blank field's default is dimmed.
+private struct CustomFilmEditorRowValueText: View {
+    let value: CustomFilmEditorRowDisplayValue
+    let font: Font
+    let secondsFont: Font
+    var alignment: HorizontalAlignment = .trailing
+
+    var body: some View {
+        switch value.content {
+        case .text(let text):
+            Text(text)
+                .font(font)
+                .foregroundStyle(value.isPlaceholder ? Color.secondary : Color.primary)
+                .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
+        case .time(let time):
+            ExposureTimeText(
+                time,
+                primaryFont: font,
+                secondsFont: secondsFont,
+                tone: value.isPlaceholder ? .secondary : .primary,
+                alignment: alignment
+            )
+        }
     }
 }
 
@@ -960,9 +929,7 @@ struct CustomFilmEditorCompactRow: View {
                     Text(LocalizedStringKey(label))
                         .foregroundStyle(.primary)
                     Spacer(minLength: 8)
-                    Text(value.text)
-                        .foregroundStyle(value.isPlaceholder ? Color.secondary : Color.primary)
-                        .multilineTextAlignment(.trailing)
+                    CustomFilmEditorRowValueText(value: value, font: .body, secondsFont: .footnote)
                 }
                 if let inlineError {
                     Text(inlineError)
@@ -1157,20 +1124,22 @@ struct CustomFilmEditorRangeRow: View {
     let inlineError: String?
     let accessibilityID: String
     let field: CustomFilmEditorEditField
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         NavigationLink(value: field) {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                CustomFilmEditorRangeRowLayout {
                     Text(LocalizedStringKey(label))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Spacer(minLength: 8)
-                    Text(value.text)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(value.isPlaceholder
-                                         ? Color.secondary
-                                         : Color.primary)
+                } value: {
+                    CustomFilmEditorRowValueText(
+                        value: value,
+                        font: .caption.monospacedDigit(),
+                        secondsFont: .caption2,
+                        alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing
+                    )
                 }
                 if let inlineError {
                     Text(inlineError)
@@ -1182,6 +1151,31 @@ struct CustomFilmEditorRangeRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(accessibilityID)
+    }
+}
+
+/// The label and value of a range row. At the accessibility text sizes a
+/// time beside its label would break inside a word or the seconds, so the
+/// value goes below.
+private struct CustomFilmEditorRangeRowLayout<Label: View, Value: View>: View {
+    @ViewBuilder let label: Label
+    @ViewBuilder let value: Value
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                label
+                value
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                label
+                Spacer(minLength: 8)
+                value.multilineTextAlignment(.trailing)
+            }
+        }
     }
 }
 
@@ -1240,47 +1234,71 @@ private struct CustomFilmEditorFormulaHelpPanel: View {
     ]
 }
 
-/// Splits a duration into a seconds-first primary line and an optional
-/// clock secondary line for the two-line Calculation Basis cells
-/// (PTIMER-180 Q3): `>= 60 s` → (`100s`, `(1m 40s)`); below 60 s →
-/// (`2.8s`, nil). Avoids mid-string wrapping in the narrow 4-column
-/// reference table.
-func customFilmEditorDurationLines(
-    _ seconds: Double
-) -> (primary: String, secondary: String?) {
-    guard seconds >= 60 else {
-        return (CustomFilmEditorFormState.formatDurationExpression(seconds), nil)
-    }
-    let total = Int(seconds.rounded())
-    return ("\(total)s", "(\(CustomFilmEditorFormState.formatDurationExpression(seconds)))")
-}
-
-/// Two-line duration cell shared by the Calculation Basis / reference
-/// table and the table editor's App-derived formula preview
-/// (PTIMER-180 Q3): `>= 60 s` renders seconds over a dimmed clock line
-/// (`100s` / `(1m 40s)`), below 60 s one compact line; `nil` renders an
-/// em dash. Font is inherited from the enclosing row so each table
-/// keeps its own scale; callers tint the whole cell (e.g. the
-/// Reference / Source columns) as needed.
+/// One time in an editor table; `nil` renders an em dash. In a column too
+/// narrow for both parts the seconds move below the time.
 struct CustomFilmEditorDurationCell: View {
-    let seconds: Double?
+    let time: ExposureTimeNotation?
+    var font: Font = .footnote
+    var secondsFont: Font = .caption2
+    var tone: ExposureTimeTone = .primary
+    var alignment: HorizontalAlignment = .leading
 
     var body: some View {
-        Group {
-            if let seconds {
-                let lines = customFilmEditorDurationLines(seconds)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(lines.primary)
-                    if let secondary = lines.secondary {
-                        Text(secondary)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            } else {
-                Text("—")
-            }
+        if let time {
+            ExposureTimeText(time, primaryFont: font, secondsFont: secondsFont, tone: tone, alignment: alignment)
+        } else {
+            Text("—")
+                .font(font)
+                .foregroundStyle(tone == .secondary ? Color.secondary : Color.primary)
         }
     }
+}
+
+/// A cell of an editor table. At the accessibility text sizes the columns
+/// are too narrow for a time, so the table hides any header, stacks the
+/// cells and names each one instead.
+struct CustomFilmEditorTableColumn<Content: View>: View {
+    let title: LocalizedStringKey
+    var width: CGFloat?
+    var alignment: Alignment = .leading
+    @ViewBuilder let content: Content
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            // The value goes below its name when both do not fit on a line,
+            // so neither is cut.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 14) {
+                    name
+                    Spacer(minLength: 0)
+                    content
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    name
+                    content
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+        } else if let width {
+            content.frame(width: width, alignment: alignment)
+        } else {
+            content.frame(maxWidth: .infinity, alignment: alignment)
+        }
+    }
+
+    private var name: some View {
+        Text(title).foregroundStyle(.secondary)
+    }
+}
+
+/// Lays out the cells of an editor table row: side by side, or stacked at
+/// the accessibility text sizes.
+func customFilmEditorTableRowLayout(for size: DynamicTypeSize) -> AnyLayout {
+    size.isAccessibilitySize
+        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+        : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
 }
 
 /// Editor preview table. Renders the presenter's sample rows with
@@ -1294,6 +1312,7 @@ private struct CustomFilmEditorPreviewTable: View {
     /// rows gain Reference Tc + Error columns. Empty for the unlinked
     /// editor, which renders exactly as before.
     var linkedReferenceTableAnchors: [TableAnchor] = []
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var showsReferenceColumns: Bool {
         form.calculationInputKind == .formula && !linkedReferenceTableAnchors.isEmpty
@@ -1321,19 +1340,21 @@ private struct CustomFilmEditorPreviewTable: View {
     }
 
     private var standardTableBody: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: dynamicTypeSize.isAccessibilitySize ? 20 : 4) {
+            let layout = customFilmEditorTableRowLayout(for: dynamicTypeSize)
             ForEach(rows, id: \.meteredSeconds) { row in
-                HStack(alignment: .center) {
-                    Text(metricLabel(row.meteredSeconds))
-                        .frame(width: 110, alignment: .leading)
-                        .font(.footnote.monospacedDigit())
-                    Text(correctedLabel(for: row))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .font(.footnote.monospacedDigit())
+                layout {
+                    CustomFilmEditorTableColumn(title: "Tm", width: 110) {
+                        CustomFilmEditorDurationCell(time: row.meteredTime, alignment: timeAlignment)
+                    }
+                    CustomFilmEditorTableColumn(title: "Tc") {
+                        CustomFilmEditorDurationCell(time: row.correctedTime, alignment: timeAlignment)
+                    }
                     Text(statusLabel(for: row))
                         .font(.caption)
                         .foregroundStyle(statusColor(for: row.status))
                 }
+                .font(.footnote)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -1344,28 +1365,38 @@ private struct CustomFilmEditorPreviewTable: View {
     /// reference time and the formula-vs-table stop error; standard
     /// preview rows leave the reference / error cells blank.
     private var referenceTableBody: some View {
-        VStack(spacing: 4) {
-            HStack {
-                Text("Metered").frame(width: 88, alignment: .leading)
-                Text("Formula").frame(maxWidth: .infinity, alignment: .leading)
-                Text("Reference").frame(maxWidth: .infinity, alignment: .leading)
-                Text("Error").frame(width: 72, alignment: .trailing)
+        VStack(spacing: dynamicTypeSize.isAccessibilitySize ? 20 : 4) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                HStack {
+                    Text("Metered").frame(width: 88, alignment: .leading)
+                    Text("Formula").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Reference").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("Error").frame(width: 72, alignment: .trailing)
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
             }
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(.secondary)
+            let layout = customFilmEditorTableRowLayout(for: dynamicTypeSize)
             ForEach(referenceRows, id: \.meteredSeconds) { row in
-                HStack(alignment: .top) {
-                    CustomFilmEditorDurationCell(seconds: row.meteredSeconds)
-                        .frame(width: 88, alignment: .leading)
-                    CustomFilmEditorDurationCell(seconds: row.formulaCorrectedSeconds)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    CustomFilmEditorDurationCell(seconds: row.referenceCorrectedSeconds)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .foregroundStyle(.secondary)
-                    Text(errorLabel(for: row))
-                        .frame(width: 72, alignment: .trailing)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(errorColor(for: row))
+                layout {
+                    CustomFilmEditorTableColumn(title: "Metered", width: 88) {
+                        CustomFilmEditorDurationCell(time: row.meteredTime, alignment: timeAlignment)
+                    }
+                    CustomFilmEditorTableColumn(title: "Formula") {
+                        CustomFilmEditorDurationCell(time: row.formulaTime, alignment: timeAlignment)
+                    }
+                    CustomFilmEditorTableColumn(title: "Reference") {
+                        CustomFilmEditorDurationCell(
+                            time: row.referenceTime,
+                            tone: .secondary,
+                            alignment: timeAlignment
+                        )
+                    }
+                    CustomFilmEditorTableColumn(title: "Error", width: 72, alignment: .trailing) {
+                        Text(errorLabel(for: row))
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(errorColor(for: row))
+                    }
                 }
                 .font(.footnote.monospacedDigit())
                 .accessibilityElement(children: .combine)
@@ -1374,30 +1405,20 @@ private struct CustomFilmEditorPreviewTable: View {
         .accessibilityIdentifier("custom-film-editor-reference-points")
     }
 
+    /// A stacked cell sits at the trailing edge.
+    private var timeAlignment: HorizontalAlignment {
+        dynamicTypeSize.isAccessibilitySize ? .trailing : .leading
+    }
+
     private func errorLabel(for row: CustomFilmEditorPreviewPresenter.ReferencePointRow) -> String {
-        guard let stops = row.stopError else { return "" }
+        // A stacked cell shows its name, so it needs a value beside it.
+        guard let stops = row.stopError else { return dynamicTypeSize.isAccessibilitySize ? "—" : "" }
         return String(format: "%+.2f st", stops)
     }
 
     private func errorColor(for row: CustomFilmEditorPreviewPresenter.ReferencePointRow) -> Color {
         guard let stops = row.stopError else { return .secondary }
         return abs(stops) <= 0.1 ? .secondary : (abs(stops) <= 0.25 ? .orange : .red.opacity(0.8))
-    }
-
-    private func metricLabel(_ seconds: Double) -> String {
-        // Seconds-first with clock in parentheses for >= 60 s
-        // (`100s (1m 40s)`), compact seconds below — the shared
-        // Details/source-reference policy (PTIMER-172). Applies to both
-        // table and formula modes so every preview / reference column
-        // reads the same way (PTIMER-180).
-        CustomFilmEditorFormState.formatAnchorSeconds(seconds)
-    }
-
-    private func correctedLabel(for row: CustomFilmEditorPreviewPresenter.Row) -> String {
-        guard let corrected = row.correctedSeconds else {
-            return "—"
-        }
-        return metricLabel(corrected)
     }
 
     private func statusLabel(for row: CustomFilmEditorPreviewPresenter.Row) -> String {
@@ -1530,9 +1551,9 @@ private struct CustomFilmEditorTableCard: View {
         VStack(spacing: 4) {
             CustomFilmEditorRangeRow(
                 label: "No correction",
-                value: rowDurationDisplayValue(
+                value: .duration(
                     formState.noCorrectionThroughText,
-                    placeholder: noCorrectionPlaceholder
+                    placeholder: formState.tableNoCorrectionPlaceholder
                 ),
                 inlineError: formState.inlineValidationReason(
                     for: .noCorrectionThrough,
@@ -1549,14 +1570,17 @@ private struct CustomFilmEditorTableCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("custom-film-editor-no-correction-formula-hint")
             }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            CustomFilmEditorRangeRowLayout {
                 Text("Source data")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Spacer(minLength: 8)
-                Text(sourceRangeText)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+            } value: {
+                ExposureTimeSentence(
+                    formState.tableSourceRangeText,
+                    secondsFont: .caption2,
+                    tone: .secondary
+                )
+                .font(.caption)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("custom-film-editor-table-source-range")
@@ -1569,24 +1593,6 @@ private struct CustomFilmEditorTableCard: View {
             return true
         }
         return false
-    }
-
-    /// Placeholder for the no-correction row while the field is
-    /// empty: the derived suggestion when the first anchor parses,
-    /// otherwise a neutral em dash.
-    private var noCorrectionPlaceholder: String {
-        guard let suggested = formState.defaultTableNoCorrectionSeconds else {
-            return "—"
-        }
-        return CustomFilmEditorFormState.formatDurationExpression(suggested)
-    }
-
-    private var sourceRangeText: String {
-        guard let derived = formState.derivedTableSourceRangeSeconds else {
-            return String(localized: "Last anchor")
-        }
-        let formatted = CustomFilmEditorFormState.formatAnchorSeconds(derived)
-        return String(localized: "Through \(formatted) · last anchor")
     }
 }
 

@@ -65,8 +65,6 @@ enum FormulaProfileTestSupport {
                     bindingState: bindingState,
                     calculationResult: calculationResult,
                     filmModeExposureResultState: nil,
-                    formatDuration: { String(format: "%.1fs", $0) },
-                    formatDurationCoarse: { String(format: "%.1fs", $0) },
                     formatAxisDuration: { "\($0)s" }
                 )
             ),

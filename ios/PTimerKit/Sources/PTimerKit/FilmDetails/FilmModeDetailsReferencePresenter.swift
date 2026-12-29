@@ -16,18 +16,11 @@ import PTimerCore
 public struct FilmModeDetailsReferencePresenter {
     public init() {}
 
-    /// Bundle of input passed by the orchestrating presenter. Re-uses
-    /// the closure-driven formatters owned by `ReciprocityModel` so
-    /// the reference rows agree with the corrected-exposure card on
-    /// duration formatting.
+    /// Bundle of input passed by the orchestrating presenter.
     public struct Input {
         public let bindingState: FilmModeReciprocityBindingState
-        public let formatDuration: (Double) -> String
-        public let formatDurationCoarse: (Double) -> String
-        public init(bindingState: FilmModeReciprocityBindingState, formatDuration: @escaping (Double) -> String, formatDurationCoarse: @escaping (Double) -> String) {
+        public init(bindingState: FilmModeReciprocityBindingState) {
             self.bindingState = bindingState
-            self.formatDuration = formatDuration
-            self.formatDurationCoarse = formatDurationCoarse
         }
     }
 
@@ -103,15 +96,11 @@ public struct FilmModeDetailsReferencePresenter {
         // a CMS-only branch.
         let collected = collectSourceEvidenceRows(for: input)
 
-        // Expand each sorted row into its two-column main line plus an
-        // optional indented note line (`["", note]`) so a `Dev -10%`
-        // note sits under the row instead of crowding a third column.
+        // A `Dev -10%` note sits under its row instead of crowding a
+        // third column.
         let referenceLines = collected.orderedLines
             .sorted { $0.key < $1.key }
-            .flatMap { row -> [[String]] in
-                guard let note = row.belowNote else { return [row.columns] }
-                return [row.columns, ["", note]]
-            }
+            .map { FilmModeDetailsTableRow(cells: $0.columns, note: $0.belowNote) }
 
         return buildSourceEvidenceSections(
             referenceLines: referenceLines,
@@ -122,7 +111,7 @@ public struct FilmModeDetailsReferencePresenter {
 
     private struct SourceEvidenceCollected {
         var orderedLines: [ReferenceRow]
-        var boundaryLines: [[String]]
+        var boundaryLines: [FilmModeDetailsTableRow]
         var hasEvidenceOnlyRows: Bool
     }
 
@@ -151,8 +140,7 @@ public struct FilmModeDetailsReferencePresenter {
                             catalogOffset: collected.orderedLines.count
                         ),
                         columns: sourceReferenceFormulaNoCorrectionColumns(
-                            upperBoundSeconds: upper,
-                            formatDuration: input.formatDuration
+                            upperBoundSeconds: upper
                         )
                     )
                 )
@@ -165,8 +153,7 @@ public struct FilmModeDetailsReferencePresenter {
                             catalogOffset: collected.orderedLines.count
                         ),
                         columns: sourceReferenceThresholdColumns(
-                            for: thresholdRule,
-                            formatDuration: input.formatDuration
+                            for: thresholdRule
                         )
                     )
                 )
@@ -184,8 +171,7 @@ public struct FilmModeDetailsReferencePresenter {
                             catalogOffset: collected.orderedLines.count
                         ),
                         columns: sourceReferenceFormulaNoCorrectionColumns(
-                            upperBoundSeconds: upper,
-                            formatDuration: input.formatDuration
+                            upperBoundSeconds: upper
                         )
                     )
                 )
@@ -195,16 +181,12 @@ public struct FilmModeDetailsReferencePresenter {
         for evidenceRow in input.bindingState.profile.sourceEvidence {
             guard let item = compactReferenceColumns(
                 meteredExposure: evidenceRow.meteredExposure,
-                adjustments: evidenceRow.adjustments,
-                formatDuration: input.formatDuration
+                adjustments: evidenceRow.adjustments
             ) else {
                 continue
             }
             if ReciprocitySourceEvidenceClassifier.isGuidanceBoundary(evidenceRow) {
-                collected.boundaryLines.append(item.columns)
-                if let note = item.belowNote {
-                    collected.boundaryLines.append(["", note])
-                }
+                collected.boundaryLines.append(FilmModeDetailsTableRow(cells: item.columns, note: item.belowNote))
                 continue
             }
             var columns = item.columns
@@ -212,14 +194,14 @@ public struct FilmModeDetailsReferencePresenter {
                 // Keep the row two-column: append the `*` marker to the
                 // detail cell rather than as a third column.
                 if !columns.isEmpty {
-                    columns[columns.count - 1] += " \(sourceEvidenceOnlyMarker)"
+                    columns[columns.count - 1] += AttributedString(" \(sourceEvidenceOnlyMarker)")
                 }
                 collected.hasEvidenceOnlyRows = true
             }
             // Graph-sampled support rows (PTIMER-168 follow-up)
             // render compactly with just their ≈-marked corrected
             // time — a per-row provenance tag overflowed the phone's
-            // monospaced line width. The legend below the block
+            // line width. The legend below the block
             // spells out where the ≈ rows come from
             // (`FilmModeDetailsLegendPresenter`).
             let (sortValue, kind) = sortKey(for: evidenceRow.meteredExposure)
@@ -250,40 +232,29 @@ public struct FilmModeDetailsReferencePresenter {
     }
 
     private func buildSourceEvidenceSections(
-        referenceLines: [[String]],
-        boundaryLines: [[String]],
+        referenceLines: [FilmModeDetailsTableRow],
+        boundaryLines: [FilmModeDetailsTableRow],
         hasEvidenceOnlyRows: Bool
     ) -> [FilmModeDetailsSectionState] {
         var sections: [FilmModeDetailsSectionState] = []
         if !referenceLines.isEmpty {
-            var value = formattedReferenceBlock(from: referenceLines)
+            var rows = [FilmModeDetailsRowState(table: referenceLines)]
             if hasEvidenceOnlyRows {
-                value += "\n\n\(sourceEvidenceOnlyFootnoteText)"
-            }
-            sections.append(
-                FilmModeDetailsSectionState(
-                    title: "Source reference",
-                    rows: [
-                        FilmModeDetailsRowState(
-                            title: "",
-                            value: value,
-                            style: .referenceBlock
-                        ),
-                    ]
+                rows.append(
+                    FilmModeDetailsRowState(
+                        title: "",
+                        value: sourceEvidenceOnlyFootnoteText,
+                        style: .referenceBlock
+                    )
                 )
-            )
+            }
+            sections.append(FilmModeDetailsSectionState(title: "Source reference", rows: rows))
         }
         if !boundaryLines.isEmpty {
             sections.append(
                 FilmModeDetailsSectionState(
                     title: "Guidance boundary",
-                    rows: [
-                        FilmModeDetailsRowState(
-                            title: "",
-                            value: formattedReferenceBlock(from: boundaryLines),
-                            style: .referenceBlock
-                        ),
-                    ]
+                    rows: [FilmModeDetailsRowState(table: boundaryLines)]
                 )
             )
         }
@@ -296,14 +267,14 @@ public struct FilmModeDetailsReferencePresenter {
     /// `range`, …) instead of by label text or column width.
     private struct ReferenceRow {
         let key: SourceReferenceRowSortKey
-        let columns: [String]
+        let columns: [AttributedString]
         /// Optional secondary note (e.g. `Dev -10%`) rendered on its
         /// own indented line below the row, so the main row stays a
         /// clean two columns (metered · correction/Tc) even once the
-        /// corrected time carries an hms supplement. PTIMER-179.
-        let belowNote: String?
+        /// corrected time carries its seconds. PTIMER-179.
+        let belowNote: AttributedString?
 
-        init(key: SourceReferenceRowSortKey, columns: [String], belowNote: String? = nil) {
+        init(key: SourceReferenceRowSortKey, columns: [AttributedString], belowNote: AttributedString? = nil) {
             self.key = key
             self.columns = columns
             self.belowNote = belowNote
@@ -314,8 +285,8 @@ public struct FilmModeDetailsReferencePresenter {
     /// optional note rendered below it. Replaces the earlier
     /// third-column note so the layout never crowds.
     private struct ReferenceItem {
-        let columns: [String]
-        let belowNote: String?
+        let columns: [AttributedString]
+        let belowNote: AttributedString?
     }
 
     /// Marker appended as a final column to a Source reference row
@@ -342,21 +313,19 @@ public struct FilmModeDetailsReferencePresenter {
     /// published" line for the case where the input lands beyond the
     /// threshold.
     private func limitedGuidanceReferenceRows(for input: Input) -> [FilmModeDetailsRowState] {
-        var lines: [[String]] = []
+        var lines: [[AttributedString]] = []
 
         for rule in input.bindingState.profile.rules {
             switch rule {
             case .threshold(let thresholdRule):
                 lines.append(
                     compactThresholdReferenceColumns(
-                        for: thresholdRule,
-                        formatDuration: input.formatDuration
+                        for: thresholdRule
                     )
                 )
             case .limitedGuidance(let rule):
                 if let columns = compactLimitedGuidanceRuleColumns(
-                    for: rule,
-                    formatDuration: input.formatDuration
+                    for: rule
                 ) {
                     lines.append(columns)
                 }
@@ -367,11 +336,7 @@ public struct FilmModeDetailsReferencePresenter {
 
         if !lines.isEmpty {
             return [
-                FilmModeDetailsRowState(
-                    title: "",
-                    value: formattedReferenceBlock(from: lines),
-                    style: .referenceBlock
-                ),
+                FilmModeDetailsRowState(table: lines.map { FilmModeDetailsTableRow(cells: $0) }),
             ]
         }
 
@@ -467,17 +432,16 @@ public struct FilmModeDetailsReferencePresenter {
             }
         }
 
-        var lines: [[String]] = []
+        var lines: [[AttributedString]] = []
         if let noCorrectionThroughSeconds, noCorrectionThroughSeconds > 0 {
             lines.append(
                 sourceReferenceFormulaNoCorrectionColumns(
-                    upperBoundSeconds: noCorrectionThroughSeconds,
-                    formatDuration: input.formatDuration
+                    upperBoundSeconds: noCorrectionThroughSeconds
                 )
             )
         }
         if let sourceRangeThroughSeconds {
-            lines.append([input.formatDuration(sourceRangeThroughSeconds), "Source data through"])
+            lines.append([time(sourceRangeThroughSeconds), AttributedString("Source data through")])
         }
         guard !lines.isEmpty else { return [] }
 
@@ -485,11 +449,7 @@ public struct FilmModeDetailsReferencePresenter {
             FilmModeDetailsSectionState(
                 title: "Source reference",
                 rows: [
-                    FilmModeDetailsRowState(
-                        title: "",
-                        value: formattedReferenceBlock(from: lines),
-                        style: .referenceBlock
-                    ),
+                    FilmModeDetailsRowState(table: lines.map { FilmModeDetailsTableRow(cells: $0) }),
                 ]
             ),
         ]
@@ -505,21 +465,20 @@ public struct FilmModeDetailsReferencePresenter {
     // MARK: - Column formatting
 
     private func compactThresholdReferenceColumns(
-        for rule: ThresholdReciprocityRule,
-        formatDuration: (Double) -> String
-    ) -> [String] {
+        for rule: ThresholdReciprocityRule
+    ) -> [AttributedString] {
         let upperBound = rule.noCorrectionRange.maximumSeconds
         let lowerBound = rule.noCorrectionRange.minimumSeconds
 
         if lowerBound <= 0, let upperBound {
-            return ["<= \(formatDuration(upperBound))", "No correction"]
+            return [AttributedString("<= ") + time(upperBound), AttributedString("No correction")]
         }
 
         if let upperBound {
-            return ["\(formatDuration(lowerBound))-\(formatDuration(upperBound))", "No correction"]
+            return [timeRange(lowerBound, upperBound), AttributedString("No correction")]
         }
 
-        return [">= \(formatDuration(lowerBound))", "No correction"]
+        return [AttributedString(">= ") + time(lowerBound), AttributedString("No correction")]
     }
 
     /// Threshold row formatter for the formula "Source reference"
@@ -529,47 +488,44 @@ public struct FilmModeDetailsReferencePresenter {
     /// single boundary. The limited-guidance "Reference" path keeps
     /// the shorter "No correction" label.
     private func sourceReferenceThresholdColumns(
-        for rule: ThresholdReciprocityRule,
-        formatDuration: (Double) -> String
-    ) -> [String] {
+        for rule: ThresholdReciprocityRule
+    ) -> [AttributedString] {
         let upperBound = rule.noCorrectionRange.maximumSeconds
         let lowerBound = rule.noCorrectionRange.minimumSeconds
 
         if lowerBound <= 0, let upperBound {
             return [
                 sourceReferenceThresholdUpperBoundLabel(
-                    for: upperBound,
-                    formatDuration: formatDuration
+                    for: upperBound
                 ),
-                "No correction range",
+                AttributedString("No correction range"),
             ]
         }
 
         if let upperBound {
-            return ["\(formatDuration(lowerBound))-\(formatDuration(upperBound))", "No correction range"]
+            return [timeRange(lowerBound, upperBound), AttributedString("No correction range")]
         }
 
-        return [">= \(formatDuration(lowerBound))", "No correction range"]
+        return [AttributedString(">= ") + time(lowerBound), AttributedString("No correction range")]
     }
 
     /// Upper-bound label for the Source reference threshold row.
     /// Threshold rules that sit one ε below a round value (e.g. Acros
     /// II's 119.999999, used so the +1/2 stop formula fires at
-    /// exactly 120 s) render as strict "< 120s" rather than the
+    /// exactly 120 s) render as strict "< 02:00 (120s)" rather than the
     /// literal "<= 119.999999s". Rules whose upper bound is the round
     /// value itself (Provia 100F's 128 s, Velvia 50's 1 s) keep the
     /// inclusive "<= X" wording so the boundary value still reads as
     /// no-correction.
     private func sourceReferenceThresholdUpperBoundLabel(
-        for upperBound: Double,
-        formatDuration: (Double) -> String
-    ) -> String {
+        for upperBound: Double
+    ) -> AttributedString {
         let ceiling = ceil(upperBound)
         let gap = ceiling - upperBound
         if gap > 0, gap < 1e-3 {
-            return "< \(formatDuration(ceiling))"
+            return AttributedString("< ") + time(ceiling)
         }
-        return "<= \(formatDuration(upperBound))"
+        return AttributedString("<= ") + time(upperBound)
     }
 
     /// Formula no-correction band row for the formula "Source
@@ -577,14 +533,12 @@ public struct FilmModeDetailsReferencePresenter {
     /// guard inclusively, so the row reads as "<= upper, No correction
     /// range" mirroring the legacy threshold-rule row format.
     private func sourceReferenceFormulaNoCorrectionColumns(
-        upperBoundSeconds: Double,
-        formatDuration: (Double) -> String
-    ) -> [String] {
+        upperBoundSeconds: Double
+    ) -> [AttributedString] {
         let label = sourceReferenceThresholdUpperBoundLabel(
-            for: upperBoundSeconds,
-            formatDuration: formatDuration
+            for: upperBoundSeconds
         )
-        return [label, "No correction range"]
+        return [label, AttributedString("No correction range")]
     }
 
     /// Shared formatter for the source-evidence reference block. Keeps
@@ -592,10 +546,9 @@ public struct FilmModeDetailsReferencePresenter {
     /// formula-backed profiles with manufacturer reference points.
     private func compactReferenceColumns(
         meteredExposure: MeteredExposureSelector,
-        adjustments: [ReciprocityAdjustment],
-        formatDuration: (Double) -> String
+        adjustments: [ReciprocityAdjustment]
     ) -> ReferenceItem? {
-        let meteredText = meteredExposureSelectorText(meteredExposure, formatDuration: formatDuration)
+        let meteredText = meteredExposureSelectorText(meteredExposure)
 
         // Combined stop/multiplier · correctedTime cell. When a row
         // carries both a stopDelta (or multiplier) and a correctedTime
@@ -607,8 +560,7 @@ public struct FilmModeDetailsReferencePresenter {
         // Multiplier-derived corrected times are exact arithmetic and
         // render without the marker.
         let exposureText = combinedExposureColumn(
-            adjustments: adjustments,
-            formatDuration: formatDuration
+            adjustments: adjustments
         )
 
         let developmentText = adjustments.compactMap { adjustment -> String? in
@@ -641,14 +593,14 @@ public struct FilmModeDetailsReferencePresenter {
             // (e.g. `Dev -10%`) renders on its own line below the row rather than
             // as a cramped third column.
             let secondaryText = developmentText ?? colorCorrectionText
-            return ReferenceItem(columns: [meteredText, exposureText], belowNote: secondaryText)
+            return ReferenceItem(columns: [meteredText, exposureText], belowNote: secondaryText.map { AttributedString($0) })
         }
 
         // Warning-only entries (Velvia 50's "64 sec is not recommended.") have no
         // exposure adjustment; surface them with the metered row so the user can
         // see WHICH metered exposure the source flags.
         if let stopSignalText {
-            return ReferenceItem(columns: [meteredText, stopSignalText], belowNote: nil)
+            return ReferenceItem(columns: [meteredText, AttributedString(stopSignalText)], belowNote: nil)
         }
 
         // Note-only entries (RETRO 80S / SUPERPAN 200 range-valued rows where the
@@ -662,7 +614,7 @@ public struct FilmModeDetailsReferencePresenter {
             return note.text
         }.first
         if let noteText {
-            return ReferenceItem(columns: [meteredText, noteText], belowNote: nil)
+            return ReferenceItem(columns: [meteredText, AttributedString(noteText)], belowNote: nil)
         }
 
         return nil
@@ -674,11 +626,10 @@ public struct FilmModeDetailsReferencePresenter {
     /// metered exposure the guidance applies to, instead of hiding the
     /// rule.
     private func compactLimitedGuidanceRuleColumns(
-        for rule: LimitedGuidanceReciprocityRule,
-        formatDuration: (Double) -> String
-    ) -> [String]? {
+        for rule: LimitedGuidanceReciprocityRule
+    ) -> [AttributedString]? {
         guard let appliesRange = rule.appliesWhenMetered else { return nil }
-        let meteredText = meteredExposureSelectorText(.range(appliesRange), formatDuration: formatDuration)
+        let meteredText = meteredExposureSelectorText(.range(appliesRange))
 
         if let colorRow = rule.adjustments.compactMap({ adjustment -> (String, String?)? in
             guard case let .colorFilter(filter) = adjustment else { return nil }
@@ -691,7 +642,7 @@ public struct FilmModeDetailsReferencePresenter {
             } else {
                 value = colorRow.0
             }
-            return [meteredText, "Color correction", value]
+            return [meteredText, AttributedString("Color correction"), AttributedString(value)]
         }
 
         if rule.adjustments.contains(where: { adjustment in
@@ -700,14 +651,14 @@ public struct FilmModeDetailsReferencePresenter {
             }
             return false
         }) {
-            return [meteredText, "Not recommended"]
+            return [meteredText, AttributedString("Not recommended")]
         }
 
         if let developmentRow = rule.adjustments.compactMap({ adjustment -> String? in
             guard case let .development(development) = adjustment else { return nil }
             return development.instruction
         }).first {
-            return [meteredText, "Development adjustment", developmentRow]
+            return [meteredText, AttributedString("Development adjustment"), AttributedString(developmentRow)]
         }
 
         return nil
@@ -729,23 +680,16 @@ public struct FilmModeDetailsReferencePresenter {
     ///   formatted value with `"≈"`. Multiplier-derived corrected
     ///   times are exact arithmetic and are not marked.
     private func combinedExposureColumn(
-        adjustments: [ReciprocityAdjustment],
-        formatDuration: (Double) -> String
-    ) -> String? {
+        adjustments: [ReciprocityAdjustment]
+    ) -> AttributedString? {
         var stopOrMultiplierText: String?
-        var correctedTimeText: String?
+        var correctedTimeText: AttributedString?
 
         for adjustment in adjustments {
             guard case let .exposure(exposureAdjustment) = adjustment else { continue }
             switch exposureAdjustment {
             case .correctedTime(let mapping):
-                // Corrected times are the long results the photographer
-                // verifies, so they read seconds-first with an hms
-                // supplement for ≥60s (`1600s (26m 40s)`), reusing the
-                // editor's formatter. Metered ladder values keep the
-                // compact `formatDuration` form. PTIMER-179.
-                let formatted = CustomFilmEditorFormState.formatAnchorSeconds(mapping.correctedSeconds)
-                correctedTimeText = mapping.isApproximate ? "≈\(formatted)" : formatted
+                correctedTimeText = time(mapping.correctedSeconds, isApproximate: mapping.isApproximate)
             case .stopDelta(let adjustment):
                 if stopOrMultiplierText == nil {
                     stopOrMultiplierText = formattedStopDelta(adjustment.stopDelta)
@@ -759,9 +703,9 @@ public struct FilmModeDetailsReferencePresenter {
 
         switch (stopOrMultiplierText, correctedTimeText) {
         case let (.some(stop), .some(corrected)):
-            return "\(stop) · \(corrected)"
+            return AttributedString("\(stop) · ") + corrected
         case let (.some(stop), .none):
-            return stop
+            return AttributedString(stop)
         case let (.none, .some(corrected)):
             return corrected
         case (.none, .none):
@@ -786,55 +730,26 @@ public struct FilmModeDetailsReferencePresenter {
         return trimmedInstruction
     }
 
-    private func formattedReferenceBlock(from lines: [[String]]) -> String {
-        let columnCount = lines.map(\.count).max() ?? 0
-        let spacing = "    "
-        let widths = (0..<max(columnCount - 1, 0)).map { columnIndex in
-            lines
-                .compactMap { $0.indices.contains(columnIndex) ? $0[columnIndex] : nil }
-                .map(\.count)
-                .max() ?? 0
-        }
-
-        return lines.map { columns in
-            let joined = columns.enumerated().map { index, column in
-                guard index < widths.count else {
-                    return column
-                }
-
-                let paddingWidth = max(widths[index] - column.count, 0)
-                return column + String(repeating: " ", count: paddingWidth) + spacing
-            }
-            .joined()
-            // Trim trailing padding only — leading spaces are kept so a
-            // below-row note (empty first column) stays indented under
-            // the correction/Tc column rather than collapsing to the margin.
-            return Self.trimmingTrailingSpaces(joined)
-        }
-        .joined(separator: "\n")
+    /// A published time as a table cell, or part of one.
+    private func time(_ seconds: Double, isApproximate: Bool = false) -> AttributedString {
+        ExposureTimeNotation(seconds: seconds, isApproximate: isApproximate).attributedText
     }
 
-    private static func trimmingTrailingSpaces(_ text: String) -> String {
-        var result = text
-        while result.last == " " {
-            result.removeLast()
-        }
-        return result
+    private func timeRange(_ lower: Double, _ upper: Double) -> AttributedString {
+        time(lower) + AttributedString("-") + time(upper)
     }
 
     private func meteredExposureSelectorText(
-        _ selector: MeteredExposureSelector,
-        formatDuration: (Double) -> String
-    ) -> String {
+        _ selector: MeteredExposureSelector
+    ) -> AttributedString {
         switch selector {
         case .exactSeconds(let seconds):
-            return formatDuration(seconds)
+            return time(seconds)
         case .range(let range):
-            let lower = formatDuration(range.minimumSeconds)
             if let maximumSeconds = range.maximumSeconds {
-                return "\(lower)-\(formatDuration(maximumSeconds))"
+                return timeRange(range.minimumSeconds, maximumSeconds)
             }
-            return "\(lower)+"
+            return time(range.minimumSeconds) + AttributedString("+")
         }
     }
 

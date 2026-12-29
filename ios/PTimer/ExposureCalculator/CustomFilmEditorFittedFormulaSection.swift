@@ -5,15 +5,6 @@ import SwiftUI
 import PTimerKit
 import PTimerCore
 
-/// Seconds-first label for anchor/source/comparison values in the
-/// fitted-formula tables. Values ≥ 60 s render as `Xs (NmYs)` so
-/// the raw seconds value the photographer entered is always visible
-/// alongside the compact clock context. Delegates to
-/// `CustomFilmEditorFormState.formatAnchorSeconds`.
-func customFilmEditorCompactSeconds(_ seconds: Double) -> String {
-    CustomFilmEditorFormState.formatAnchorSeconds(seconds)
-}
-
 /// Inspection-only body of the "App-derived formula preview" section
 /// (PTIMER-179). Derives the fit from the form's table rule and shows
 /// the generated formula, its boundaries, a per-anchor source-vs-fitted
@@ -22,6 +13,9 @@ func customFilmEditorCompactSeconds(_ seconds: Double) -> String {
 /// cannot be formed. Never alters the active shooting calculation.
 struct CustomTableFittedFormulaPreviewContent: View {
     let form: CustomFilmEditorFormState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// One step below the smallest text style, for the seconds beside it.
+    @ScaledMetric(relativeTo: .caption2) private var comparisonSecondsSize = 9.0
 
     private var outcome: CustomTableFittedFormulaPresenter.Outcome? {
         form.parsedTableInterpolationRule()
@@ -91,23 +85,23 @@ struct CustomTableFittedFormulaPreviewContent: View {
         VStack(alignment: .leading, spacing: 2) {
             keyValueRow(
                 "No correction",
-                customFilmEditorCompactSeconds(fit.noCorrectionThroughSeconds)
+                fit.noCorrectionTime
             )
             keyValueRow(
                 "Source data through",
-                customFilmEditorCompactSeconds(fit.sourceRangeThroughSeconds)
+                fit.sourceRangeTime
             )
         }
     }
 
-    private func keyValueRow(_ key: LocalizedStringKey, _ value: String) -> some View {
+    private func keyValueRow(_ key: LocalizedStringKey, _ time: ExposureTimeNotation) -> some View {
         HStack {
             Text(key)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            Text(value)
-                .font(.caption.monospacedDigit())
+            ExposureTimeText(time, primaryFont: .caption, secondsFont: .caption2, alignment: .trailing)
         }
     }
 
@@ -115,8 +109,10 @@ struct CustomTableFittedFormulaPreviewContent: View {
     private func comparisonTable(
         _ fit: CustomTableFittedFormulaPresenter.FittedFormula
     ) -> some View {
-        VStack(spacing: 3) {
-            comparisonHeaderRow
+        VStack(spacing: dynamicTypeSize.isAccessibilitySize ? 20 : 3) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                comparisonHeaderRow
+            }
             ForEach(fit.comparisonRows, id: \.meteredSeconds) { row in
                 comparisonRow(row)
             }
@@ -138,22 +134,32 @@ struct CustomTableFittedFormulaPreviewContent: View {
     private func comparisonRow(
         _ row: CustomTableFittedFormulaPresenter.ComparisonRow
     ) -> some View {
-        HStack(alignment: .top) {
-            // PTIMER-180: controlled two-line duration cells so values
-            // like `100s (1m 40s)` no longer wrap mid-clock in the
-            // narrow 4-column table (shared with the formula editor's
-            // Calculation Basis table).
-            CustomFilmEditorDurationCell(seconds: row.meteredSeconds)
-                .frame(width: 110, alignment: .leading)
-            CustomFilmEditorDurationCell(seconds: row.sourceCorrectedSeconds)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            CustomFilmEditorDurationCell(seconds: row.fittedCorrectedSeconds)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text("\(signedPercent(row.percentError)) / \(signedStop(row.stopError))")
-                .frame(maxWidth: .infinity, alignment: .trailing)
+        let layout = customFilmEditorTableRowLayout(for: dynamicTypeSize)
+        return layout {
+            CustomFilmEditorTableColumn(title: "Metered", width: 110) {
+                comparisonCell(row.meteredTime)
+            }
+            CustomFilmEditorTableColumn(title: "Source") {
+                comparisonCell(row.sourceTime)
+            }
+            CustomFilmEditorTableColumn(title: "App") {
+                comparisonCell(row.fittedTime)
+            }
+            CustomFilmEditorTableColumn(title: "Error", alignment: .trailing) {
+                Text("\(signedPercent(row.percentError)) / \(signedStop(row.stopError))")
+            }
         }
         .font(.caption2.monospacedDigit())
         .accessibilityElement(children: .combine)
+    }
+
+    private func comparisonCell(_ time: ExposureTimeNotation) -> some View {
+        CustomFilmEditorDurationCell(
+            time: time,
+            font: .caption2,
+            secondsFont: .system(size: comparisonSecondsSize),
+            alignment: dynamicTypeSize.isAccessibilitySize ? .trailing : .leading
+        )
     }
 
     @ViewBuilder

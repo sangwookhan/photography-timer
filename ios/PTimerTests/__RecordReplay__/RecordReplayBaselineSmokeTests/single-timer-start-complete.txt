@@ -5,9 +5,9 @@
 ---
 [2] exposer.expose
   representativeTimerID: 11111111-2222-3333-4444-555555555555
-  representativeTimerName: Timer - 60s
+  representativeTimerName: Timer - 01:00 (60s)
   representativeEndDate: +60.000s
-  scheduledTargets: 11111111-2222-3333-4444-555555555555|Timer - 60s|+60.000s
+  scheduledTargets: 11111111-2222-3333-4444-555555555555|Timer - 01:00 (60s)|+60.000s
 ---
 [3] timer.notification.requestAuthorization
 ---

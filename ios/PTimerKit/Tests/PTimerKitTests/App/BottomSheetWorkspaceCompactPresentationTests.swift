@@ -137,19 +137,20 @@ final class BottomSheetCompactPresentationTests: XCTestCase {
             .first { $0.id == UUID(uuidString: "22222222-2222-2222-2222-222222222222")! }
 
         XCTAssertEqual(runningItem?.identityCue.markerText, "T1")
-        XCTAssertEqual(runningItem?.remainingText, "00:25 left")
+        XCTAssertEqual(runningItem?.remainingText, "25s left")
         XCTAssertNil(runningItem?.totalDurationText)
         XCTAssertEqual(runningItem?.timingText, "Ends soon")
         XCTAssertNil(runningItem?.contextText)
     }
 
-    func testLargeItemsHideTopLineWhenNameOnlyRepeatsDurationOrContext() {
+    func testLargeItemWithoutIdentityShowsSavedNameWithItsTime() {
         let snapshot = makeBottomSheetSnapshot(from: [bottomSheetRedundantLargePresentationTimer()])
         let item = snapshot.sections
             .flatMap(\.items)
             .first
 
-        XCTAssertNil(item?.title)
+        XCTAssertEqual(item?.title, "Timer - 02:00")
+        XCTAssertNil(item?.exposureNotation)
         XCTAssertNil(item?.totalDurationText)
         XCTAssertNil(item?.contextText)
     }

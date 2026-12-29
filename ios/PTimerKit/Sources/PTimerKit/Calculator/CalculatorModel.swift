@@ -30,7 +30,7 @@ public final class CalculatorModel {
     public nonisolated static let shutterSpeeds = ExposureScale.fullStop.shutterSteps.map(\.seconds)
 
     /// The pure calculation engine, shared with the view-model facade
-    /// so direct call sites (`calculator.formatShutter`, etc.) reach
+    /// so direct call sites (`calculator.calculate`, etc.) reach
     /// the same instance.
     public let calculator: ExposureCalculator
 

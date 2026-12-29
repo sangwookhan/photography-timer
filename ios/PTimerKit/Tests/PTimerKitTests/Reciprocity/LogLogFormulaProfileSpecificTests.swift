@@ -363,8 +363,8 @@ final class LogLogFormulaProfileSpecificTests: XCTestCase {
             "Source reference block must mark the 1/1000 s evidence-only row with an asterisk."
         )
         XCTAssertTrue(
-            sourceBlock.contains("Source evidence only"),
-            "Source reference block must carry the footnote explaining the asterisk: got block \(sourceBlock)."
+            sourceReferenceSection.rows.last?.value.contains("Source evidence only") == true,
+            "Source reference section must carry the footnote explaining the asterisk below the table."
         )
         XCTAssertFalse(
             sourceBlock.contains("Not recommended"),
@@ -484,8 +484,6 @@ final class LogLogFormulaProfileSpecificTests: XCTestCase {
                     bindingState: bindingState,
                     calculationResult: calculationResult,
                     filmModeExposureResultState: nil,
-                    formatDuration: { String(format: "%.1fs", $0) },
-                    formatDurationCoarse: { String(format: "%.1fs", $0) },
                     formatAxisDuration: { "\($0)s" }
                 )
             )

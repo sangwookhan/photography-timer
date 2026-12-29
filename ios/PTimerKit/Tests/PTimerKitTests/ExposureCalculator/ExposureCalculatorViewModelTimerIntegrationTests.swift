@@ -178,8 +178,8 @@ final class CalculatorTimerIntegrationTests: XCTestCase {
 
         let timer = try XCTUnwrap(viewModel.timers.first)
         XCTAssertEqual(timer.duration, 64, accuracy: 0.0001)
-        XCTAssertEqual(timer.name, "Timer - 64s")
-        XCTAssertEqual(timer.basisSummary, "Base 8s · 3 stops · Adjusted 64s · Velvia 50")
+        XCTAssertEqual(timer.name, "Timer - 01:04 (64s)")
+        XCTAssertEqual(timer.basisSummary, "Base 8s · 3 stops · Adjusted 01:04 (64s) · Velvia 50")
     }
 
     @MainActor
@@ -201,7 +201,7 @@ final class CalculatorTimerIntegrationTests: XCTestCase {
         let timer = try XCTUnwrap(viewModel.timers.first)
         XCTAssertEqual(timer.duration, 2, accuracy: 0.0001)
         XCTAssertEqual(timer.name, "Timer - 2s")
-        XCTAssertEqual(timer.basisSummary, "Base 1/30s · 6 stops")
+        XCTAssertEqual(timer.basisSummary, "Base 1/30 · 6 stops")
     }
 
     // MARK: - Live preview + target duration stability
@@ -225,7 +225,7 @@ final class CalculatorTimerIntegrationTests: XCTestCase {
 
         let timer = try XCTUnwrap(viewModel.timers.first)
         XCTAssertEqual(timer.name, "Timer - 30s")
-        XCTAssertEqual(timer.basisSummary, "Base 1/30s · 10 stops")
+        XCTAssertEqual(timer.basisSummary, "Base 1/30 · 10 stops")
         XCTAssertEqual(timer.duration, 30, accuracy: 0.0001)
     }
 
@@ -248,7 +248,7 @@ final class CalculatorTimerIntegrationTests: XCTestCase {
 
         let timer = try XCTUnwrap(viewModel.timers.first)
         XCTAssertEqual(timer.name, "Timer - 4s")
-        XCTAssertEqual(timer.basisSummary, "Base 1/15s · 6 stops")
+        XCTAssertEqual(timer.basisSummary, "Base 1/15 · 6 stops")
         XCTAssertEqual(timer.duration, 4, accuracy: 0.0001)
     }
 

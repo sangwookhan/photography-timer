@@ -168,8 +168,6 @@ final class CustomFilmDetailsCalculationBasisTests: XCTestCase {
             bindingState: bindingState,
             calculationResult: calculationResult,
             filmModeExposureResultState: nil,
-            formatDuration: { "\($0)s" },
-            formatDurationCoarse: { "\($0)s" },
             formatAxisDuration: { "\($0)s" }
         )
     }

@@ -52,10 +52,10 @@ final class FilmModeSecondaryGuidanceTests: XCTestCase {
             XCTAssertEqual(below, note, "Expected \(meteredPrefix) row to be followed by note \(note). Block was:\n\(block)", file: file, line: line)
         }
 
-        assertNoteBelow(in: sourceLines, block: sourceBlock, meteredPrefix: "4.0s", note: "5M")
-        assertNoteBelow(in: sourceLines, block: sourceBlock, meteredPrefix: "8.0s", note: "7.5M")
-        assertNoteBelow(in: sourceLines, block: sourceBlock, meteredPrefix: "16.0s", note: "10M")
-        assertNoteBelow(in: sourceLines, block: sourceBlock, meteredPrefix: "32.0s", note: "12.5M")
+        assertNoteBelow(in: sourceLines, block: sourceBlock, meteredPrefix: "4s ", note: "5M")
+        assertNoteBelow(in: sourceLines, block: sourceBlock, meteredPrefix: "8s ", note: "7.5M")
+        assertNoteBelow(in: sourceLines, block: sourceBlock, meteredPrefix: "16s ", note: "10M")
+        assertNoteBelow(in: sourceLines, block: sourceBlock, meteredPrefix: "32s ", note: "12.5M")
         XCTAssertFalse(
             sourceBlock.contains("Not recommended"),
             "Source reference section must not pull the 64 s not-recommended boundary row into it."
@@ -67,7 +67,7 @@ final class FilmModeSecondaryGuidanceTests: XCTestCase {
         )
         let boundaryBlock = try XCTUnwrap(guidanceBoundarySection.rows.first?.value)
         let boundaryLines = boundaryBlock.split(separator: "\n").map(String.init)
-        assertPaired(in: boundaryLines, block: boundaryBlock, meteredPrefix: "64.0s", valueSuffix: "Not recommended")
+        assertPaired(in: boundaryLines, block: boundaryBlock, meteredPrefix: "01:04 (64s)", valueSuffix: "Not recommended")
         XCTAssertFalse(
             boundaryBlock.contains("5M"),
             "Guidance boundary section must not pull source-reference color rows into it."
@@ -210,9 +210,9 @@ final class FilmModeSecondaryGuidanceTests: XCTestCase {
             guard let index = lines.firstIndex(where: { $0.hasPrefix(meteredPrefix) }) else { return false }
             return index + 1 < lines.count && lines[index + 1].contains(note)
         }
-        XCTAssertTrue(devNoteFollows(meteredPrefix: "1.0s", note: "Dev -10%"))
-        XCTAssertTrue(devNoteFollows(meteredPrefix: "10.0s", note: "Dev -20%"))
-        XCTAssertTrue(devNoteFollows(meteredPrefix: "100.0s", note: "Dev -30%"))
+        XCTAssertTrue(devNoteFollows(meteredPrefix: "1s ", note: "Dev -10%"))
+        XCTAssertTrue(devNoteFollows(meteredPrefix: "10s ", note: "Dev -20%"))
+        XCTAssertTrue(devNoteFollows(meteredPrefix: "01:40 (100s)", note: "Dev -30%"))
 
         for line in lines {
             XCTAssertNil(
@@ -286,8 +286,6 @@ final class FilmModeSecondaryGuidanceTests: XCTestCase {
                 bindingState: bindingState,
                 calculationResult: calculationResult,
                 filmModeExposureResultState: nil,
-                formatDuration: { "\($0)s" },
-                formatDurationCoarse: { "\($0)s" },
                 formatAxisDuration: { "\($0)s" }
             )
         )

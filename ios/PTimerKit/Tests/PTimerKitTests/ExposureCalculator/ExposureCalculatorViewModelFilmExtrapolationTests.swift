@@ -24,7 +24,7 @@ final class FilmModeFormulaExtrapolationTests: XCTestCase {
         XCTAssertNotEqual(resultState.reciprocityState.badgeText, "Unsupported")
         XCTAssertEqual(resultState.correctedExposure.kind, .quantified)
         XCTAssertEqual(resultState.correctedExposure.correctedExposureSeconds ?? 0, 0.812, accuracy: 0.01)
-        XCTAssertEqual(resultState.correctedExposure.secondaryText, "")
+        XCTAssertEqual(resultState.correctedExposure.notation?.fullText, "1/1.3 (0.812s)")
         XCTAssertEqual(viewModel.filmModePrimaryResultSeconds ?? 0, 0.812, accuracy: 0.01)
     }
 
@@ -71,26 +71,19 @@ final class FilmModeFormulaExtrapolationTests: XCTestCase {
         XCTAssertEqual(resultState.correctedExposure.kind, .quantified)
         XCTAssertEqual(
             resultState.correctedExposure.primaryText,
-            viewModel.formatReciprocityDuration(correctedExposureSeconds),
-            "Numeric corrected exposure must round-trip through the same fine formatter the view-model exposes."
+            ExposureTimeNotation(seconds: correctedExposureSeconds).primaryText,
+            "Numeric corrected exposure must use the shared notation."
         )
     }
 
     @MainActor
-    func testReciprocityDisplayFormattingUsesReadableUserFacingPrecision() {
+    func testReciprocityAxisFormattingUsesShortSuffixes() {
         let viewModel = ExposureCalculatorViewModel(
             calculator: ExposureCalculator(),
             timerManager: FakeTimerManaging()
         )
         viewModel.scaleMode = .fullStop
 
-        XCTAssertEqual(viewModel.formatReciprocityDuration(0.033), "0.033s")
-        XCTAssertEqual(viewModel.formatReciprocityDuration(0.25), "0.25s")
-        XCTAssertEqual(viewModel.formatReciprocityDuration(5.41), "5.4s")
-        XCTAssertEqual(viewModel.formatReciprocityDuration(10.541), "11s")
-        XCTAssertEqual(viewModel.formatReciprocityDuration(64), "01:04")
-        XCTAssertEqual(viewModel.formatReciprocityDuration(3_600), "01:00:00")
-        XCTAssertEqual(viewModel.formatReciprocityDuration(522_484.861), "6d 01:08:05")
         XCTAssertEqual(viewModel.formatReciprocityAxisDuration(0.125), "0.1s")
         XCTAssertEqual(viewModel.formatReciprocityAxisDuration(32), "32s")
         XCTAssertEqual(viewModel.formatReciprocityAxisDuration(600), "10m")
@@ -132,7 +125,7 @@ final class FilmModeFormulaExtrapolationTests: XCTestCase {
         let resultState = try XCTUnwrap(viewModel.filmModeExposureResultState)
         let details = try XCTUnwrap(viewModel.filmModeDetailsDisplayState)
 
-        XCTAssertEqual(resultState.correctedExposure.primaryText, "15s")
+        XCTAssertEqual(resultState.correctedExposure.primaryText, "14.8s")
         XCTAssertEqual(resultState.correctedExposure.secondaryText, "")
         XCTAssertEqual(details.currentResult.layout, .comparison)
         XCTAssertEqual(details.currentResult.adjustedShutter.title, "Adjusted Shutter")
@@ -140,32 +133,8 @@ final class FilmModeFormulaExtrapolationTests: XCTestCase {
         // Both values stay below one minute, so no seconds comparison
         // line is shown on the Detail card (PTIMER-172).
         XCTAssertNil(details.currentResult.adjustedShutter.detailText)
-        XCTAssertEqual(details.currentResult.correctedExposure.valueText, "15s")
+        XCTAssertEqual(details.currentResult.correctedExposure.valueText, "14.8s")
         XCTAssertNil(details.currentResult.correctedExposure.detailText)
-    }
-
-    /// PTIMER-172: the shared result-row duration policy pairs a clock
-    /// primary with a whole-seconds secondary so a long exposure can be
-    /// compared against manufacturer source rows; shorter values stay
-    /// seconds-only. Used by both No Film and Film result rows.
-    @MainActor
-    func testResultDurationDisplayPairsClockPrimaryWithSecondsComparison() {
-        let viewModel = makeFilmModeViewModel()
-
-        // Minutes band: "01:40" + "100s".
-        let minutesBand = viewModel.resultDurationDisplay(100)
-        XCTAssertEqual(minutesBand.primary, "01:40")
-        XCTAssertEqual(minutesBand.secondary, "100s")
-
-        // Hours band: "02:29:43" + "8983s".
-        let hoursBand = viewModel.resultDurationDisplay(8_983)
-        XCTAssertEqual(hoursBand.primary, "02:29:43")
-        XCTAssertEqual(hoursBand.secondary, "8983s")
-
-        // Below one minute keeps the concise seconds-only primary.
-        let shortValue = viewModel.resultDurationDisplay(27)
-        XCTAssertEqual(shortValue.primary, "27s")
-        XCTAssertEqual(shortValue.secondary, "")
     }
 
     @MainActor
@@ -183,12 +152,12 @@ final class FilmModeFormulaExtrapolationTests: XCTestCase {
         let details = try XCTUnwrap(viewModel.filmModeDetailsDisplayState)
 
         XCTAssertEqual(details.summary.badgeText, "No correction")
-        XCTAssertEqual(details.summary.summaryText, "No correction at 0.067s")
+        XCTAssertEqual(details.summary.summaryText, "No correction at 1/15")
         // No-correction now shares the comparison layout with every
         // other case; the legacy `compactValue` variant is gone.
         XCTAssertEqual(details.currentResult.layout, .comparison)
-        XCTAssertEqual(details.currentResult.adjustedShutter.valueText, "0.067s")
-        XCTAssertEqual(details.currentResult.correctedExposure.valueText, "0.067s")
+        XCTAssertEqual(details.currentResult.adjustedShutter.valueText, "1/15 (0.067s)")
+        XCTAssertEqual(details.currentResult.correctedExposure.valueText, "1/15 (0.067s)")
         XCTAssertEqual(details.currentResult.statusText, "No correction")
         // No-correction current point sits on the identity line with
         // the `.noCorrection` marker so it does not read as a formula
@@ -243,7 +212,7 @@ final class FilmModeFormulaExtrapolationTests: XCTestCase {
         // sits in the clock band, so the Main card pairs the clock
         // primary with the matching whole-seconds value; the
         // outside-guidance marker carries onto the seconds value.
-        XCTAssertEqual(resultState.correctedExposure.secondaryText, "≈33583s")
+        XCTAssertEqual(resultState.correctedExposure.secondaryText, "(33583s)")
         XCTAssertEqual(bindingState.policyResult.metadata.basis, .unsupportedOutOfPolicyRange)
         XCTAssertEqual(bindingState.presentation.category, .unsupported)
         XCTAssertTrue(bindingState.profile.usesTableInterpolation)
@@ -378,8 +347,8 @@ final class FilmModeFormulaExtrapolationTests: XCTestCase {
         )
         // PTIMER-172: the ≈ 310 s (≈ 05:10) corrected exposure is in
         // the clock band, so the Main card carries the matching
-        // whole-seconds value, marked approximate like the primary.
-        XCTAssertEqual(resultState.correctedExposure.secondaryText, "≈310s")
+        // whole-seconds value; the marker stays on the primary.
+        XCTAssertEqual(resultState.correctedExposure.secondaryText, "(310s)")
         XCTAssertTrue(resultState.hasQuantifiedCorrectedExposure)
 
         let bindingState = try XCTUnwrap(viewModel.filmReciprocityBindingState)

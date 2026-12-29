@@ -182,13 +182,22 @@ struct FilmModeDetailsSheet: View {
         case .formulaExpression:
             FilmModeDetailsFormulaExpressionText(row.value)
         case .referenceBlock:
-            Text(row.value)
-                .font(.system(.footnote, design: .monospaced))
-                .minimumScaleFactor(0.75)
-                .lineLimit(nil)
+            if let table = row.table {
+                FilmModeDetailsTable(rows: table)
+            } else {
+                Text(row.value)
+                    .font(.system(.footnote, design: .monospaced))
+                    .minimumScaleFactor(0.75)
+                    .lineLimit(nil)
+            }
         case .standard:
-            Text(row.value)
-                .font(detailRowFont(for: row))
+            if let attributedValue = row.attributedValue {
+                ExposureTimeSentence(attributedValue, secondsFont: .footnote, tone: .detailRow)
+                    .font(detailRowFont(for: row))
+            } else {
+                Text(row.value)
+                    .font(detailRowFont(for: row))
+            }
         }
     }
 
@@ -221,6 +230,57 @@ struct FilmModeDetailsSheet: View {
 
     private var showsStickySummary: Bool {
         verticalSizeClass != .compact && scrollOffset < -110
+    }
+}
+
+private extension ExposureTimeTone {
+    /// The section cards' value color.
+    static let detailRow = ExposureTimeTone.color(.primary.opacity(0.84))
+}
+
+/// Reference and comparison tables. Cells wrap on their own, so a long time
+/// never breaks the columns. At the accessibility text sizes the comparison
+/// table's four columns are too narrow for a time, so each of its rows is
+/// listed as heading and value pairs instead.
+private struct FilmModeDetailsTable: View {
+    let rows: [FilmModeDetailsTableRow]
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize, let header = rows.first, header.cells.count > 2 {
+            VStack(alignment: .leading, spacing: 20) {
+                ForEach(Array(rows.dropFirst().enumerated()), id: \.offset) { _, row in
+                    grid(zip(header.cells, row.cells).map { FilmModeDetailsTableRow(cells: [$0, $1]) })
+                }
+            }
+        } else {
+            grid(rows)
+        }
+    }
+
+    private func grid(_ rows: [FilmModeDetailsTableRow]) -> some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 6) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                GridRow {
+                    ForEach(Array(row.cells.enumerated()), id: \.offset) { _, cell in
+                        text(cell)
+                    }
+                }
+                if let note = row.note {
+                    GridRow {
+                        Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                        text(note)
+                    }
+                }
+            }
+        }
+    }
+
+    private func text(_ cell: AttributedString) -> some View {
+        ExposureTimeSentence(cell, secondsFont: .caption2, tone: .detailRow)
+            .font(.footnote)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -277,14 +337,14 @@ private struct FilmModeDetailsStickySummary: View {
     private var primaryLine: String {
         if currentResult.layout == .comparison,
            currentResult.correctedExposure.emphasizesValue {
-            return String(localized: "\(currentResult.correctedExposure.valueText) corrected")
+            return String(localized: "\(currentResult.correctedExposure.condensedText) corrected")
         }
 
         return summary.summaryText
     }
 
     private var secondaryLine: String? {
-        "\(currentResult.adjustedShutter.valueText) adjusted"
+        "\(currentResult.adjustedShutter.condensedText) adjusted"
     }
 
     private var badgeBackgroundColor: Color {
@@ -436,6 +496,8 @@ private struct FilmModeDetailsCurrentResultBlock: View {
     let currentResult: FilmModeDetailsCurrentResultState
     let summary: FilmModeDetailsSummaryState
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         comparisonBody
     }
@@ -448,11 +510,15 @@ private struct FilmModeDetailsCurrentResultBlock: View {
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
 
-            Text(value.valueText)
-                .font(value.emphasizesValue ? .system(.title2, design: .rounded).weight(.semibold) : .title3.weight(.semibold))
-                .foregroundStyle(value.emphasizesValue ? .primary : secondaryValueColor(for: value))
-                .minimumScaleFactor(0.75)
-                .lineLimit(2)
+            if let notation = value.notation {
+                ExposureTimeText(notation, primaryFont: valueFont(for: value), secondsFont: .caption)
+            } else {
+                Text(value.valueText)
+                    .font(valueFont(for: value))
+                    .foregroundStyle(secondaryValueColor(for: value))
+                    .minimumScaleFactor(0.75)
+                    .lineLimit(2)
+            }
 
             if let detailText = value.detailText {
                 Text(detailText)
@@ -464,9 +530,20 @@ private struct FilmModeDetailsCurrentResultBlock: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private func valueFont(for value: FilmModeDetailsCurrentResultValueState) -> Font {
+        value.emphasizesValue
+            ? .system(.title2, design: .rounded).weight(.semibold)
+            : .title3.weight(.semibold)
+    }
+
     private var comparisonBody: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
+            // Half the card is too narrow for a time at the accessibility
+            // text sizes.
+            let columns = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+            columns {
                 valueColumn(for: currentResult.adjustedShutter)
 
                 Divider()

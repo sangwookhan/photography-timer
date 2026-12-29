@@ -216,8 +216,8 @@ final class CalculatorViewModelTargetShutterTests: XCTestCase {
         // A digital target timer carries the target name prefix, a basis
         // summary target segment, and the active camera slot identity.
         let timer = try XCTUnwrap(viewModel.timers.first)
-        XCTAssertEqual(timer.name, "Target - 120s")
-        XCTAssertTrue(timer.basisSummary.contains("Target 120s"),
+        XCTAssertEqual(timer.name, "Target - 02:00 (120s)")
+        XCTAssertTrue(timer.basisSummary.contains("Target 02:00 (120s)"),
                       "Basis summary should carry the target duration; got \(timer.basisSummary)")
         XCTAssertEqual(timer.cameraSlot?.id, viewModel.activeCameraSlotID)
     }
@@ -243,7 +243,7 @@ final class CalculatorViewModelTargetShutterTests: XCTestCase {
         viewModel.startTargetShutterTimer()
 
         let timer = try XCTUnwrap(viewModel.timers.first)
-        XCTAssertEqual(timer.name, "Tri-X 400 · Target - 120s")
+        XCTAssertEqual(timer.name, "Tri-X 400 · Target - 02:00 (120s)")
     }
 
     @MainActor

@@ -65,7 +65,6 @@ final class CalculatorTimerDisplaySemanticsTests: XCTestCase {
         XCTAssertEqual(timer.remainingTime, 5, accuracy: 0.0001)
         XCTAssertEqual(timer.duration, 8, accuracy: 0.0001)
         XCTAssertEqual(timer.pausedAt, currentDate)
-        XCTAssertEqual(viewModel.timerTargetContext(for: timer), "8s · 8s")
         XCTAssertEqual(
             viewModel.timerTimeContext(for: timer),
             "Paused \(viewModel.formatDateTime(try XCTUnwrap(timer.pausedAt)))"
@@ -132,15 +131,11 @@ final class CalculatorTimerDisplaySemanticsTests: XCTestCase {
         XCTAssertEqual(timer.remainingTime, 0, accuracy: 0.0001)
         XCTAssertEqual(timer.duration, 2, accuracy: 0.0001)
         XCTAssertEqual(timer.completedAt, startDate.addingTimeInterval(2))
-        XCTAssertNil(viewModel.timerTargetContext(for: timer))
         XCTAssertEqual(
             viewModel.timerTimeContext(for: timer),
             "Completed \(viewModel.formatDateTime(try XCTUnwrap(timer.completedAt))) · just now"
         )
-        XCTAssertEqual(
-            viewModel.formatTimeDisplay(timer.remainingTime),
-            TimeDisplay(primary: "0s", secondary: "0s")
-        )
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: timer.remainingTime), "0s")
     }
 
     @MainActor
@@ -174,7 +169,7 @@ final class CalculatorTimerDisplaySemanticsTests: XCTestCase {
     }
 
     @MainActor
-    func testRunningTimerPrimaryIsRemainingSecondaryIsExactSeconds() throws {
+    func testRunningTimerShowsRemainingTime() throws {
         let startDate = Date(timeIntervalSince1970: 100)
         var currentDate = startDate
         let timerManager = RuntimeBackedTimerManaging(
@@ -192,9 +187,7 @@ final class CalculatorTimerDisplaySemanticsTests: XCTestCase {
         timerManager.tick(now: currentDate)
 
         let timer = try XCTUnwrap(viewModel.timers.first)
-        let display = viewModel.formatTimeDisplay(timer.remainingTime)
-        XCTAssertEqual(display.primary, "01:22")
-        XCTAssertEqual(display.secondary, "82s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: timer.remainingTime), "01:22")
     }
 
     @MainActor
@@ -217,10 +210,8 @@ final class CalculatorTimerDisplaySemanticsTests: XCTestCase {
         timerManager.tick(now: currentDate)
 
         let timer = try XCTUnwrap(viewModel.timers.first)
-        let display = viewModel.formatTimeDisplay(timer.duration)
         XCTAssertEqual(timer.status, .completed)
-        XCTAssertEqual(display.primary, "01:30")
-        XCTAssertNotEqual(display.primary, "0s")
+        XCTAssertEqual(ExposureTimeNotation(seconds: timer.duration).fullText, "01:30 (90s)")
     }
 
     @MainActor
@@ -245,16 +236,11 @@ final class CalculatorTimerDisplaySemanticsTests: XCTestCase {
         timerManager.tick(now: currentDate)
 
         let timer = try XCTUnwrap(viewModel.timers.first)
-        let primary = viewModel.formatTimeDisplay(timer.remainingTime)
-        let targetContext = try XCTUnwrap(viewModel.timerTargetContext(for: timer))
+        let remaining = ExposureTimeNotation.timeLeftText(seconds: timer.remainingTime)
         let timeContext = try XCTUnwrap(viewModel.timerTimeContext(for: timer))
 
-        XCTAssertFalse(targetContext.contains("Ends "))
         XCTAssertFalse(timeContext.contains(timer.basisSummary))
-        XCTAssertFalse(targetContext.contains("Base "))
-        XCTAssertFalse(targetContext.contains("ND "))
-        XCTAssertFalse(timeContext.contains(primary.primary))
-        XCTAssertFalse(timeContext.contains(primary.secondary))
+        XCTAssertFalse(timeContext.contains(remaining))
     }
 
     @MainActor
@@ -305,24 +291,24 @@ final class CalculatorTimerDisplaySemanticsTests: XCTestCase {
 
         var timer = try XCTUnwrap(viewModel.timers.first)
         XCTAssertEqual(timer.status, .running)
-        XCTAssertEqual(viewModel.formatTimeDisplay(timer.remainingTime).primary, "8s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: timer.remainingTime), "8s")
 
         currentDate = startDate.addingTimeInterval(3)
         viewModel.pauseTimer(id: id)
         timer = try XCTUnwrap(viewModel.timers.first)
         XCTAssertEqual(timer.status, .paused)
-        XCTAssertEqual(viewModel.formatTimeDisplay(timer.remainingTime).primary, "5s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: timer.remainingTime), "5s")
 
         currentDate = startDate.addingTimeInterval(5)
         viewModel.resumeTimer(id: id)
         timer = try XCTUnwrap(viewModel.timers.first)
         XCTAssertEqual(timer.status, .running)
-        XCTAssertEqual(viewModel.formatTimeDisplay(timer.remainingTime).primary, "5s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: timer.remainingTime), "5s")
 
         currentDate = startDate.addingTimeInterval(11)
         timerManager.tick(now: currentDate)
         timer = try XCTUnwrap(viewModel.timers.first)
         XCTAssertEqual(timer.status, .completed)
-        XCTAssertEqual(viewModel.formatTimeDisplay(timer.duration).primary, "8s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: timer.duration), "8s")
     }
 }

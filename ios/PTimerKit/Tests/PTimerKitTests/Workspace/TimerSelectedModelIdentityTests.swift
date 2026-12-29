@@ -298,7 +298,7 @@ final class TimerSelectedModelIdentityTests: XCTestCase {
         film: FilmIdentity,
         override: ReciprocityProfile?
     ) -> TimerStartComposer.Payload {
-        TimerStartComposer(formatShutter: { "\($0)s" }).compose(
+        TimerStartComposer().compose(
             TimerStartComposer.Input(
                 targetDuration: 60,
                 result: nil,

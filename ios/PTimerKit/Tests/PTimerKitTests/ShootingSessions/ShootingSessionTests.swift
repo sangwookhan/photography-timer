@@ -318,7 +318,7 @@ final class ShootingSessionTests: XCTestCase {
         rig.manager.tick()
         XCTAssertEqual(rig.model.timers.map(\.id), [c, a, b])
         let snapshot = BottomSheetWorkspaceSnapshot.make(
-            from: rig.model.timers, formatRemaining: { "\($0)" }, formatShutter: { "\($0)" },
+            from: rig.model.timers,
             ndNotationMode: .stops, timeContext: { _ in nil }, compactCompletedSupplementaryText: { _ in nil }
         )
         let session = try XCTUnwrap(rig.session(b))

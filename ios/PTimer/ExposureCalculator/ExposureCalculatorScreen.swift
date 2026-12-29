@@ -167,8 +167,6 @@ struct ExposureCalculatorScreen: View {
     ) {
         let viewModel = coordinator.viewModel
         let adapter = BottomSheetWorkspacePresentationAdapter(
-            formatRemaining: viewModel.formatTimerClock,
-            formatShutter: viewModel.formatShutter,
             timeContext: viewModel.timerTimeContext,
             compactCompletedSupplementaryText: viewModel.compactCompletedSupplementaryText
         )
@@ -1070,7 +1068,7 @@ private struct CameraSlotCalculatorPage: View {
                 },
                 filterSetColor: { viewModel.filterSetColor(for: $0) },
                 filterSourceName: { viewModel.filterSourceName($0) },
-                formatShutter: viewModel.formatShutterStepLabel,
+                formatShutterStepLabel: viewModel.formatShutterStepLabel,
                 ndNotationMode: viewModel.ndNotationMode,
                 onSelectNotationMode: { viewModel.ndNotationMode = $0 },
                 onBaseShutterInteractionBegin: {
@@ -1172,7 +1170,6 @@ private struct CameraSlotCalculatorPage: View {
                 calculationResult: viewModel.calculationResult(forPage: pageState),
                 filmModeExposureResultState: viewModel.filmModeExposureResultState(forPage: pageState),
                 canShowFilmDetails: pageState.isActive && viewModel.canShowFilmDetails,
-                resultDurationDisplay: viewModel.resultDurationDisplay,
                 canStartTimer: pageState.isActive && viewModel.canStartTimer,
                 onStartTimer: pageState.isActive ? viewModel.startTimer : {},
                 onStartFilmAdjustedShutterTimer: pageState.isActive

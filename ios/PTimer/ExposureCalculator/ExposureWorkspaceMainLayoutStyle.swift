@@ -379,11 +379,10 @@ enum ExposureWorkspaceMainLayoutStyle {
         }
     }
 
-    /// Fixed width of the secondary seconds-comparison column in the
-    /// shared result row (PTIMER-172). Reserved even when no seconds are
-    /// shown so the primary duration's right edge stays anchored as wheel
-    /// values cross the 60 s / 1 d thresholds; the seconds value shrinks
-    /// or truncates within this column rather than pushing the primary.
+    /// Room the shared result row keeps for the seconds in parentheses
+    /// (PTIMER-172). Kept even when no seconds are shown so the primary
+    /// duration's right edge stays anchored as wheel values cross the
+    /// ranges that show them. The longest, `(86399s)`, fits every tier.
     var resultSecondsColumnWidth: CGFloat {
         switch self {
         case .regular:
@@ -950,7 +949,7 @@ struct VariableSectionView: View {
     let rowOptionsForWheel: (Int) -> [FilterWheelRowOption]
     let filterSetColor: (FilterSource) -> FilterSetColor?
     let filterSourceName: (FilterSource) -> String
-    let formatShutter: (TimeInterval) -> String
+    let formatShutterStepLabel: (TimeInterval) -> String
     let ndNotationMode: NDNotationMode
     let onSelectNotationMode: (NDNotationMode) -> Void
     let onBaseShutterInteractionBegin: () -> Void
@@ -1050,7 +1049,7 @@ struct VariableSectionView: View {
                 ShutterSelectionRow(
                     baseShutter: $baseShutter,
                     shutterSpeeds: shutterSpeeds,
-                    formatShutter: formatShutter,
+                    formatShutterStepLabel: formatShutterStepLabel,
                     onInteractionBegin: onBaseShutterInteractionBegin,
                     onInteractionRelease: onBaseShutterInteractionRelease,
                     onContinuousSelectionChange: onContinuousBaseShutterChange,
@@ -2023,12 +2022,13 @@ extension ExposureWorkspaceMainLayoutStyle {
     /// readable (SHELL-059), derived from the values the result row
     /// renders: the card and block paddings, the fixed label, seconds
     /// and start-button columns with the row's spacing, and the widest
-    /// primary duration the result formatter produces at the smallest
-    /// scale the row allows. It is independent of the input column's
+    /// primary duration at its smallest scale. At this width the seconds
+    /// move below the primary, which then keeps its full size
+    /// (EXPOSURE-067). It is independent of the input column's
     /// minimum, which comes from the filter row and wheels.
     var minimumResultColumnWidth: CGFloat {
         let primary = Self.widestResultPrimaryWidth(pointSize: unifiedResultPrimaryPointSize)
-            * ResultValueRow.primaryMinimumScaleFactor
+            * ExposureTimeText.primaryMinimumScaleFactor
         return 2 * resultCardPadding + 2 * resultBlockPadding
             + resultLabelColumnWidth + primary + resultSecondsColumnWidth + timerActionSize
             + 3 * ResultValueRow.columnSpacing
@@ -2189,7 +2189,7 @@ private struct ShutterSelectionRow: View {
     @Binding var baseShutter: Double
     @State private var isMoving = false
     let shutterSpeeds: [Double]
-    let formatShutter: (TimeInterval) -> String
+    let formatShutterStepLabel: (TimeInterval) -> String
     let onInteractionBegin: () -> Void
     let onInteractionRelease: () -> Void
     let onContinuousSelectionChange: (Double) -> Void
@@ -2271,7 +2271,7 @@ private struct ShutterSelectionRow: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Base Shutter"))
                 .accessibilityIdentifier("base-shutter-picker")
-                .accessibilityValue(Text(formatShutter(baseShutter)))
+                .accessibilityValue(Text(formatShutterStepLabel(baseShutter)))
                 .accessibilityAdjustableAction { direction in
                     guard let index = shutterSpeeds.firstIndex(of: baseShutter) else { return }
                     let next = direction == .increment ? index + 1 : index - 1
@@ -2299,7 +2299,7 @@ private struct ShutterSelectionRow: View {
     }
 
     private func shutterValueText(for speed: TimeInterval) -> String {
-        formatShutter(speed)
+        formatShutterStepLabel(speed)
             .replacingOccurrences(of: "s", with: "")
     }
 }

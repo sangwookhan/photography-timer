@@ -265,7 +265,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// captured-identity metadata. Re-instantiated per call so the
     /// shutter formatter always reflects the live `calculator`.
     private var timerStartComposer: TimerStartComposer {
-        TimerStartComposer(formatShutter: calculator.formatShutter)
+        TimerStartComposer()
     }
 
     /// Stateless projection helper for per-camera-slot page state.
@@ -285,9 +285,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         let timerWorkspaceModel = TimerWorkspaceModel(
             timerManager: dependencies.timerManager,
             metadataPersistenceStore: dependencies.metadataPersistenceStore,
-            defaultName: { duration in
-                String(localized: "Timer - \(calculatorModel.calculator.formatShutter(duration))")
-            },
+            defaultName: TimerStartComposer.defaultName(seconds:),
             sessionStore: dependencies.shootingSessionStore,
             timingStore: dependencies.shootingSessionTimingStore,
             noteStore: dependencies.shootingSessionNoteStore
@@ -421,9 +419,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         self.timerWorkspaceModel = TimerWorkspaceModel(
             timerManager: timerManager,
             metadataPersistenceStore: metadataPersistenceStore,
-            defaultName: { duration in
-                String(localized: "Timer - \(calculator.formatShutter(duration))")
-            }
+            defaultName: TimerStartComposer.defaultName(seconds:)
         )
         self.filmSelectionModel = FilmSelectionModel(
             presetFilms: presetFilms,
@@ -764,16 +760,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
                 calculationResult: calculationResult,
                 filmModeExposureResultState: filmModeExposureResultState,
                 modelSelection: filmDetailsModelSelection,
-                formatDuration: { [self] in formatDuration($0) },
-                formatDurationCoarse: { [self] in formatReciprocityDurationCoarse($0) },
-                formatAxisDuration: { [self] in formatReciprocityAxisDuration($0) },
-                formatSecondsComparison: { [self] in
-                    // The Detail current-result card renders the coarse
-                    // duration without the Main card's outside-guidance
-                    // "≈" prefix, so the seconds comparison matches that
-                    // (non-approximate) treatment (PTIMER-172).
-                    reciprocityModel.formatReciprocitySecondsComparison($0, approximate: false)
-                }
+                formatAxisDuration: { [self] in formatReciprocityAxisDuration($0) }
             )
         )
     }
@@ -1739,51 +1726,8 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         timerWorkspaceModel.clearCompletedTimers()
     }
 
-    public func formatDuration(_ seconds: TimeInterval) -> String {
-        calculator.formatShutter(seconds)
-    }
-
-    public func formatTimeDisplay(_ seconds: TimeInterval) -> TimeDisplay {
-        calculator.formatTimeDisplay(seconds)
-    }
-
-    /// Shared result-row duration policy for BOTH No Film and Film
-    /// (PTIMER-172). One policy so the two modes never differ:
-    /// - `< 60 s` → concise seconds primary, no secondary
-    /// - `60 s ≤ t < 1 d` → clock primary + whole-seconds secondary
-    /// - `≥ 1 d` → coarse ("Nd" / "≈Nmo" / "≈Ny") primary, no secondary
-    /// The coarse formatter also keeps Main and Detail rendering the same
-    /// primary string. This deliberately uses whole seconds for the
-    /// secondary in both modes (the timer panel keeps its own decimal
-    /// `formatTimeDisplay`).
-    public func resultDurationDisplay(_ seconds: TimeInterval) -> TimeDisplay {
-        let safeSeconds = max(seconds, 0)
-        let primary = formatReciprocityDurationCoarse(safeSeconds)
-        let secondary = reciprocityModel.formatReciprocitySecondsComparison(
-            safeSeconds,
-            approximate: primary.hasPrefix("≈")
-        ) ?? ""
-        return TimeDisplay(primary: primary, secondary: secondary)
-    }
-
-    public func formatReciprocityDuration(_ seconds: TimeInterval) -> String {
-        reciprocityModel.formatReciprocityDuration(seconds)
-    }
-
-    public func formatReciprocityDurationCoarse(_ seconds: TimeInterval) -> String {
-        reciprocityModel.formatReciprocityDurationCoarse(seconds)
-    }
-
     public func formatReciprocityAxisDuration(_ seconds: TimeInterval) -> String {
         reciprocityModel.formatReciprocityAxisDuration(seconds)
-    }
-
-    public func formatShutter(_ seconds: TimeInterval) -> String {
-        calculator.formatShutter(seconds)
-    }
-
-    public func formatTimerClock(_ seconds: TimeInterval) -> String {
-        calculator.formatExtendedClock(seconds)
     }
 
     public func formatDateTime(_ date: Date) -> String {
@@ -1797,17 +1741,6 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         date.formatted(
             Date.FormatStyle(date: .numeric, time: .standard, locale: locale, timeZone: .autoupdatingCurrent)
         )
-    }
-
-    public func timerTargetContext(for timer: RunningTimerItem) -> String? {
-        let targetDisplay = formatTimeDisplay(timer.duration)
-
-        switch timer.status {
-        case .running, .paused:
-            return "\(targetDisplay.primary) · \(targetDisplay.secondary)"
-        case .completed, .canceled:
-            return nil
-        }
     }
 
     public func timerTimeContext(for timer: RunningTimerItem) -> String? {
@@ -2918,18 +2851,12 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         NDNotationFormatter.display(forStops: ndStep.stops, mode: .stops).value
     }
 
-    /// Picker label for a shutter value in the active scale. In
-    /// `.oneThirdStop` mode the canonical seconds (e.g.,
-    /// `(1/30) · 2^(2/3) ≈ 0.0529`) are mapped to camera-facing labels
-    /// (`"1/20"`) so the picker shows what the photographer can find
-    /// on the camera dial. In `.fullStop` mode the existing
-    /// `formatShutter` rendering is preserved byte-for-byte.
+    /// Picker label for a shutter value: the canonical seconds (e.g.,
+    /// `(1/30) · 2^(2/3) ≈ 0.0529`) map to camera-facing labels (`"1/20"`)
+    /// so the picker shows what the photographer can find on the camera
+    /// dial.
     public func formatShutterStepLabel(_ seconds: TimeInterval) -> String {
-        if scaleMode == .oneThirdStop,
-           let cameraLabel = ExposureScale.oneThirdStopShutterCameraLabel(forSeconds: seconds) {
-            return cameraLabel
-        }
-        return calculator.formatShutter(seconds)
+        ExposureTimeNotation.selectedShutterText(seconds: seconds)
     }
 
     private func restorePersistedCalculatorContext() {

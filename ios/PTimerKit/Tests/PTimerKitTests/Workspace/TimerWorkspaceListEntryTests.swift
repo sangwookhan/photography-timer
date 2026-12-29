@@ -79,8 +79,8 @@ final class TimerWorkspaceListEntryTests: XCTestCase {
     @MainActor
     private func entries(_ model: TimerWorkspaceModel) -> [TimerWorkspaceListEntry] {
         let snapshot = BottomSheetWorkspaceSnapshot.make(
-            from: model.timers, formatRemaining: { BottomSheetWorkspaceSnapshot.compactDurationText($0) },
-            formatShutter: { String($0) }, ndNotationMode: .stops,
+            from: model.timers,
+            ndNotationMode: .stops,
             timeContext: { _ in "Now" }, compactCompletedSupplementaryText: { _ in nil }
         )
         return TimerWorkspaceListEntry.make(from: snapshot.sections)

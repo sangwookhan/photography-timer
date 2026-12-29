@@ -38,9 +38,7 @@ public final class WorkspaceCoordinator: ObservableObject {
         let timerWorkspaceModel = TimerWorkspaceModel(
             timerManager: dependencies.timerManager,
             metadataPersistenceStore: dependencies.metadataPersistenceStore,
-            defaultName: { duration in
-                String(localized: "Timer - \(calculatorModel.calculator.formatShutter(duration))")
-            },
+            defaultName: TimerStartComposer.defaultName(seconds:),
             sessionStore: dependencies.shootingSessionStore,
             timingStore: dependencies.shootingSessionTimingStore,
             noteStore: dependencies.shootingSessionNoteStore

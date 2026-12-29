@@ -332,7 +332,7 @@ final class CalculatorContextPersistenceTests: XCTestCase {
         XCTAssertEqual(relaunchedViewModel.timers.map(\.name), ["Timer - 8s", "Timer - 2s"])
         XCTAssertEqual(
             relaunchedViewModel.timers.map(\.basisSummary),
-            ["Base 1s · 3 stops", "Base 1/30s · 6 stops"]
+            ["Base 1s · 3 stops", "Base 1/30 · 6 stops"]
         )
         XCTAssertEqual(relaunchedViewModel.timers.map(\.order), [2, 1])
         XCTAssertEqual(relaunchedViewModel.timers.map(\.status), [.running, .paused])

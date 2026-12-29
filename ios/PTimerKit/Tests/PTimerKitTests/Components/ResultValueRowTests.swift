@@ -3,6 +3,7 @@
 
 import SwiftUI
 import XCTest
+import PTimerCore
 import PTimerKit
 
 /// Focused coverage for the C8d result-row config + value API: the reusable
@@ -24,8 +25,8 @@ final class ResultValueRowTests: XCTestCase {
     }
 
     func testValueEquatableDistinguishesCases() {
-        let a = ResultValueRow.Value.duration(primary: "30s", seconds: "30s", color: .primary)
-        let b = ResultValueRow.Value.duration(primary: "30s", seconds: "30s", color: .primary)
+        let a = ResultValueRow.Value.duration(ExposureTimeNotation(seconds: 30), color: .primary)
+        let b = ResultValueRow.Value.duration(ExposureTimeNotation(seconds: 30), color: .primary)
         let c = ResultValueRow.Value.status(text: "Not recommended", color: .orange)
         XCTAssertEqual(a, b)
         XCTAssertNotEqual(a, c)

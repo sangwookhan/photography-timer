@@ -559,7 +559,7 @@ final class LaunchPresetFilmCatalogTests: XCTestCase {
         let displayState = try FormulaProfileTestSupport.makeDisplayState(film: "Pancro 400", meteredExposureSeconds: 10)
         let sourceReference = try XCTUnwrap(displayState.sections.first(where: { $0.title == "Source reference" }))
         let value = try XCTUnwrap(sourceReference.rows.first?.value)
-        XCTAssertTrue(value.contains("<= 0.5s"), "Pancro 400: got \(value)")
+        XCTAssertTrue(value.contains("<= 1/2 (0.500s)"), "Pancro 400: got \(value)")
         XCTAssertTrue(value.contains("No correction range"))
     }
 
@@ -642,7 +642,7 @@ final class LaunchPresetFilmCatalogTests: XCTestCase {
         let sourceReference = try XCTUnwrap(displayState.sections.first(where: { $0.title == "Source reference" }))
 
         let value = try XCTUnwrap(sourceReference.rows.first?.value)
-        XCTAssertTrue(value.contains("<= 0.5s"), "FP4 Plus: got \(value)")
+        XCTAssertTrue(value.contains("<= 1/2 (0.500s)"), "FP4 Plus: got \(value)")
         XCTAssertTrue(value.contains("No correction range"))
         XCTAssertFalse(value.contains("Source data through"), "FP4 Plus has no bounded source range.")
     }

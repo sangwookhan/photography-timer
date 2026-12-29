@@ -11,37 +11,22 @@ public struct FilmModeDetailsPresenterInput {
     /// Profile/model picker state owned by the view model. `nil` for
     /// single-profile films so no picker renders (PTIMER-159).
     public let modelSelection: FilmModeDetailsModelSelectionState?
-    public let formatDuration: (Double) -> String
-    public let formatDurationCoarse: (Double) -> String
     public let formatAxisDuration: (Double) -> String
-    /// Whole-seconds source-table comparison for a clock-band value
-    /// (PTIMER-172). Returns `nil` outside the clock band (below one
-    /// minute, one day and above), where no secondary seconds value is
-    /// shown. Defaults to a no-op so call sites that predate the
-    /// dual-duration display (presenter unit tests) compile unchanged.
-    public let formatSecondsComparison: (Double) -> String?
 
-    /// `modelSelection` and `formatSecondsComparison` carry defaults so
-    /// call sites that predate the PTIMER-159 picker and the PTIMER-172
-    /// dual-duration display (presenter unit tests) compile unchanged.
+    /// `modelSelection` carries a default so call sites that predate the
+    /// PTIMER-159 picker (presenter unit tests) compile unchanged.
     public init(
         bindingState: FilmModeReciprocityBindingState,
         calculationResult: Result<ExposureCalculationResult, ExposureCalculatorError>,
         filmModeExposureResultState: FilmModeExposureResultState?,
         modelSelection: FilmModeDetailsModelSelectionState? = nil,
-        formatDuration: @escaping (Double) -> String,
-        formatDurationCoarse: @escaping (Double) -> String,
-        formatAxisDuration: @escaping (Double) -> String,
-        formatSecondsComparison: @escaping (Double) -> String? = { _ in nil }
+        formatAxisDuration: @escaping (Double) -> String
     ) {
         self.bindingState = bindingState
         self.calculationResult = calculationResult
         self.filmModeExposureResultState = filmModeExposureResultState
         self.modelSelection = modelSelection
-        self.formatDuration = formatDuration
-        self.formatDurationCoarse = formatDurationCoarse
         self.formatAxisDuration = formatAxisDuration
-        self.formatSecondsComparison = formatSecondsComparison
     }
 }
 
@@ -97,7 +82,7 @@ public struct FilmModeDetailsPresenter {
             for: FilmModeDetailsGraphPresenter.Input(
                 bindingState: bindingState,
                 calculationResult: input.calculationResult,
-                formatDuration: input.formatDuration
+                formatDuration: Self.graphMarkerDuration
             )
         )
         // The legacy `guard !sections.isEmpty` is dropped now that
@@ -130,11 +115,7 @@ public struct FilmModeDetailsPresenter {
     private func detailsSections(
         for input: FilmModeDetailsPresenterInput
     ) -> [FilmModeDetailsSectionState] {
-        let referenceInput = FilmModeDetailsReferencePresenter.Input(
-            bindingState: input.bindingState,
-            formatDuration: input.formatDuration,
-            formatDurationCoarse: input.formatDurationCoarse
-        )
+        let referenceInput = FilmModeDetailsReferencePresenter.Input(bindingState: input.bindingState)
 
         var sections: [FilmModeDetailsSectionState] = profileUsesFormula(input.bindingState.profile)
             ? reference.formulaSections(for: referenceInput)
@@ -176,10 +157,7 @@ public struct FilmModeDetailsPresenter {
         // reference sections and inserted ahead of "Sources" so that
         // citation footer stays last.
         if AlternateReciprocityModels.isAppDerivedModel(id: input.bindingState.profile.id),
-           let comparisonSection = modelComparison.comparisonSection(
-            for: input.bindingState.profile,
-            formatDuration: input.formatDuration
-        ) {
+           let comparisonSection = modelComparison.comparisonSection(for: input.bindingState.profile) {
             if let sourcesIndex = sections.firstIndex(where: { $0.title == String(localized: "Sources") }) {
                 sections.insert(comparisonSection, at: sourcesIndex)
             } else {
@@ -245,8 +223,7 @@ public struct FilmModeDetailsPresenter {
             tone: stateDisplay.tone,
             summaryText: vocabulary.summaryText(
                 for: bindingState,
-                calculationResult: input.calculationResult,
-                formatDurationCoarse: input.formatDurationCoarse
+                calculationResult: input.calculationResult
             ),
             detailText: vocabulary.summaryDetailText(for: bindingState)
         )
@@ -282,37 +259,30 @@ public struct FilmModeDetailsPresenter {
         }
 
         // Every case uses the same comparison-card layout so the
-        // user reads Adjusted / Corrected / Status in one shape.
-        let correctedExposureNoteText = vocabulary.correctedExposureDetailText(
-            for: filmModeExposureResultState.correctedExposure
-        )
+        // user reads Adjusted / Corrected / Status in one shape. The
+        // corrected time is the main card's own notation, so the two
+        // surfaces cannot disagree (EXPOSURE-068).
+        let correctedExposure = filmModeExposureResultState.correctedExposure
+        let correctedTitle = String(localized: "Corrected Exposure")
 
         return FilmModeDetailsCurrentResultState(
             layout: .comparison,
             adjustedShutter: FilmModeDetailsCurrentResultValueState(
                 title: String(localized: "Adjusted Shutter"),
-                valueText: input.formatDurationCoarse(
-                    filmModeExposureResultState.adjustedShutterSeconds
-                ),
-                // PTIMER-172: surface the matching whole-seconds value
-                // under the clock primary for source-table comparison.
-                detailText: input.formatSecondsComparison(
-                    filmModeExposureResultState.adjustedShutterSeconds
-                ),
+                notation: ExposureTimeNotation(seconds: filmModeExposureResultState.adjustedShutterSeconds),
                 emphasizesValue: false
             ),
-            correctedExposure: FilmModeDetailsCurrentResultValueState(
-                title: String(localized: "Corrected Exposure"),
-                valueText: filmModeExposureResultState.correctedExposure.correctedExposureSeconds
-                    .map { input.formatDurationCoarse($0) }
-                    ?? filmModeExposureResultState.correctedExposure.primaryText,
-                // For a quantified result the note text is nil, so the
-                // free slot carries the seconds comparison (PTIMER-172);
-                // non-quantified results keep their guidance note.
-                detailText: correctedExposureNoteText
-                    ?? filmModeExposureResultState.correctedExposure.correctedExposureSeconds
-                        .flatMap(input.formatSecondsComparison),
-                emphasizesValue: filmModeExposureResultState.correctedExposure.usesNumericExposure
+            correctedExposure: correctedExposure.notation.map {
+                FilmModeDetailsCurrentResultValueState(
+                    title: correctedTitle,
+                    notation: $0,
+                    emphasizesValue: correctedExposure.usesNumericExposure
+                )
+            } ?? FilmModeDetailsCurrentResultValueState(
+                title: correctedTitle,
+                valueText: correctedExposure.primaryText,
+                detailText: vocabulary.correctedExposureDetailText(for: correctedExposure),
+                emphasizesValue: correctedExposure.usesNumericExposure
             ),
             statusText: statusText,
             statusTone: statusTone
@@ -353,6 +323,21 @@ public struct FilmModeDetailsPresenter {
     }
 
     // MARK: - Helpers
+
+    /// Graph marker label for a metered time that is not a whole number of
+    /// seconds. Marker labels are not exposure times (EXPOSURE-066).
+    private static func graphMarkerDuration(_ seconds: Double) -> String {
+        let reciprocal = 1 / seconds
+        if seconds < 1, abs(reciprocal.rounded() - reciprocal) < 0.05 {
+            return "1/\(Int(reciprocal.rounded()))s"
+        }
+        if seconds < 1 {
+            return String(format: "%.3fs", seconds)
+        }
+        return abs(seconds.rounded() - seconds) < 0.0001
+            ? "\(Int(seconds.rounded()))s"
+            : String(format: "%.1fs", seconds)
+    }
 
     /// Profiles that compute a quantified curve (a formula or a
     /// log-log table) render the "Source reference" + graph sections;

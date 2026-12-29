@@ -7,34 +7,6 @@ import PTimerCore
 
 final class ExposureCalculatorViewModelFormatTests: XCTestCase {
     @MainActor
-    func testCoarseLongDurationFormatterSuppressesSubdayNoiseForDayScaleValues() {
-        let viewModel = ExposureCalculatorViewModel(
-            calculator: ExposureCalculator(),
-            timerManager: FakeTimerManaging()
-        )
-        viewModel.scaleMode = .fullStop
-
-        // Threshold: exactly 1 day still reads as raw "Nd"
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(86_400), "1d")
-
-        // Below 1 day — delegates to fine formatter (no regression)
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(86_399), "23:59:59")
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(3_600), "01:00:00")
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(64), "01:04")
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(5.41), "5.4s")
-
-        // 1 d–29 d → raw days
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(522_484.861), "6d")
-
-        // 30 d+ coarsens into months / years so the user never sees
-        // five- or six-digit day strings like "83,602d".
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(33_554_432), "≈1y")
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(24_099_248), "≈9mo 8d")
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(7_223_245_206), "≈229y")
-        XCTAssertEqual(viewModel.formatReciprocityDurationCoarse(50_802_298_894), "≈1610y")
-    }
-
-    @MainActor
     func testCanStartTimerDependsOnValidCalculationInputs() {
         let viewModel = ExposureCalculatorViewModel(
             calculator: ExposureCalculator(),
@@ -55,16 +27,16 @@ final class ExposureCalculatorViewModelFormatTests: XCTestCase {
         )
         viewModel.scaleMode = .fullStop
 
-        XCTAssertEqual(viewModel.formatTimerClock(0), "0s")
-        XCTAssertEqual(viewModel.formatTimerClock(5), "5s")
-        XCTAssertEqual(viewModel.formatTimerClock(59), "59s")
-        XCTAssertEqual(viewModel.formatTimerClock(60), "01:00")
-        XCTAssertEqual(viewModel.formatTimerClock(65), "01:05")
-        XCTAssertEqual(viewModel.formatTimerClock(3599), "59:59")
-        XCTAssertEqual(viewModel.formatTimerClock(3600), "01:00:00")
-        XCTAssertEqual(viewModel.formatTimerClock(90_000), "1d 01:00:00")
-        XCTAssertEqual(viewModel.formatTimerClock(2_592_000), "1mo 00:00:00")
-        XCTAssertEqual(viewModel.formatTimerClock(31_536_000), "1y 00:00:00")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 0), "0s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 5), "5s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 59), "59s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 60), "01:00")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 65), "01:05")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 3599), "59:59")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 3600), "01:00:00")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 90_000), "1d 01:00:00")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 2_592_000), "1mo 00:00:00")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 31_536_000), "1y 00:00:00")
     }
 
     @MainActor
@@ -75,61 +47,8 @@ final class ExposureCalculatorViewModelFormatTests: XCTestCase {
         )
         viewModel.scaleMode = .fullStop
 
-        XCTAssertEqual(viewModel.formatTimerClock(0.9), "0.9s")
-        XCTAssertEqual(viewModel.formatTimerClock(-3), "0s")
-    }
-
-    @MainActor
-    func testFormatTimeDisplayAlwaysShowsRawSecondsAndClock() {
-        let viewModel = ExposureCalculatorViewModel(
-            calculator: ExposureCalculator(),
-            timerManager: FakeTimerManaging()
-        )
-        viewModel.scaleMode = .fullStop
-
-        XCTAssertEqual(viewModel.formatTimeDisplay(0), TimeDisplay(primary: "0s", secondary: "0s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(-3), TimeDisplay(primary: "0s", secondary: "0s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(5), TimeDisplay(primary: "5s", secondary: "5s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(128), TimeDisplay(primary: "02:08", secondary: "128s"))
-    }
-
-    @MainActor
-    func testFormatTimeDisplayBoundaryCases() {
-        let viewModel = ExposureCalculatorViewModel(
-            calculator: ExposureCalculator(),
-            timerManager: FakeTimerManaging()
-        )
-        viewModel.scaleMode = .fullStop
-
-        XCTAssertEqual(viewModel.formatTimeDisplay(0), TimeDisplay(primary: "0s", secondary: "0s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(0.033), TimeDisplay(primary: "0.033s", secondary: "0.033s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(0.125), TimeDisplay(primary: "0.125s", secondary: "0.125s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(0.9), TimeDisplay(primary: "0.9s", secondary: "0.9s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(1), TimeDisplay(primary: "1s", secondary: "1s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(5), TimeDisplay(primary: "5s", secondary: "5s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(21.158), TimeDisplay(primary: "21.158s", secondary: "21.158s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(59.9), TimeDisplay(primary: "59.9s", secondary: "59.9s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(60), TimeDisplay(primary: "01:00", secondary: "60s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(61), TimeDisplay(primary: "01:01", secondary: "61s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(3599), TimeDisplay(primary: "59:59", secondary: "3599s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(3600), TimeDisplay(primary: "01:00:00", secondary: "3600s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(86_399), TimeDisplay(primary: "23:59:59", secondary: "86399s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(86_400), TimeDisplay(primary: "1d 00:00:00", secondary: "86400s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(2_592_000), TimeDisplay(primary: "1mo 00:00:00", secondary: "2592000s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(31_536_000), TimeDisplay(primary: "1y 00:00:00", secondary: "31536000s"))
-    }
-
-    @MainActor
-    func testFormatTimeDisplayPrecisionPolicy() {
-        let viewModel = ExposureCalculatorViewModel(
-            calculator: ExposureCalculator(),
-            timerManager: FakeTimerManaging()
-        )
-        viewModel.scaleMode = .fullStop
-
-        XCTAssertEqual(viewModel.formatTimeDisplay(128.25), TimeDisplay(primary: "02:08.250", secondary: "128.25s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(12.345), TimeDisplay(primary: "12.345s", secondary: "12.345s"))
-        XCTAssertEqual(viewModel.formatTimeDisplay(0.033), TimeDisplay(primary: "0.033s", secondary: "0.033s"))
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: 0.9), "0.9s")
+        XCTAssertEqual(ExposureTimeNotation.timeLeftText(seconds: -3), "0s")
     }
 
     @MainActor
@@ -191,37 +110,6 @@ final class ExposureCalculatorViewModelFormatTests: XCTestCase {
             viewModel.timerTimeContext(for: completed),
             "Completed \(viewModel.formatDateTime(pausedDate)) · just now"
         )
-    }
-
-    @MainActor
-    func testTimerDisplayHandlesLargeDurationsInReadableFormat() {
-        let viewModel = ExposureCalculatorViewModel(
-            calculator: ExposureCalculator(),
-            timerManager: FakeTimerManaging()
-        )
-        viewModel.scaleMode = .fullStop
-
-        XCTAssertEqual(
-            viewModel.formatTimeDisplay(2_592_000),
-            TimeDisplay(primary: "1mo 00:00:00", secondary: "2592000s")
-        )
-        XCTAssertEqual(
-            viewModel.formatTimeDisplay(31_536_000),
-            TimeDisplay(primary: "1y 00:00:00", secondary: "31536000s")
-        )
-    }
-
-    @MainActor
-    func testTimerDisplayPrecisionDoesNotShowExcessiveDecimals() {
-        let viewModel = ExposureCalculatorViewModel(
-            calculator: ExposureCalculator(),
-            timerManager: FakeTimerManaging()
-        )
-        viewModel.scaleMode = .fullStop
-
-        XCTAssertEqual(viewModel.formatTimeDisplay(128).secondary, "128s")
-        XCTAssertEqual(viewModel.formatTimeDisplay(21.158).secondary, "21.158s")
-        XCTAssertFalse(viewModel.formatTimeDisplay(128).secondary.contains(".000"))
     }
 
     @MainActor

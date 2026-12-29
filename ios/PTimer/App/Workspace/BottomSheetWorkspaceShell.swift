@@ -1181,13 +1181,16 @@ struct LargeWorkspaceTimerRowView: View {
                             titleLine(title)
                         }
                     }
-                    if let subtitle = item.identitySubtitle {
-                        Text(subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .accessibilityIdentifier("bottom-sheet-large-row-subtitle-\(item.id.uuidString)")
+                    if item.exposureSourceLabel != nil {
+                        // One line, so the card keeps its height
+                        // (WORKSPACE-CARD-010).
+                        TimerExposureLine(
+                            item: item,
+                            font: .caption,
+                            secondsFont: .caption2,
+                            timeKeepsOneLine: true
+                        )
+                        .accessibilityIdentifier("bottom-sheet-large-row-subtitle-\(item.id.uuidString)")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1299,26 +1302,19 @@ struct LargeWorkspaceTimerRowView: View {
     }
 
     /// Composed primary timer-state value (PTIMER-198). Running/paused:
-    /// the remaining number is dominant and the trailing " left" is a
-    /// smaller, lighter qualifier. Completed/canceled: the terminal word
+    /// the remaining number is dominant and the word around it ("left") is
+    /// a smaller, lighter qualifier. Completed/canceled: the terminal word
     /// is rendered lighter than a running countdown so it stays clear
     /// without dominating a stack of history cards.
     private var primaryStateValue: Text {
         switch item.status {
         case .running, .paused:
-            let suffix = " left"
-            if item.remainingText.hasSuffix(suffix) {
-                let value = String(item.remainingText.dropLast(suffix.count))
-                return Text(value)
-                    .font(.title3.weight(.semibold))
-                    .monospacedDigit()
-                    + Text(suffix)
-                    .font(.footnote.weight(.regular))
-                    .foregroundColor(.secondary)
+            return item.remaining.runs[TimeLeftAttribute.self].reduce(Text(verbatim: "")) { text, run in
+                let part = Text(AttributedString(item.remaining[run.1]))
+                return text + (run.0 == true
+                    ? part.font(.title3.weight(.semibold)).monospacedDigit()
+                    : part.font(.footnote.weight(.regular)).foregroundColor(.secondary))
             }
-            return Text(item.remainingText)
-                .font(.title3.weight(.semibold))
-                .monospacedDigit()
         case .completed, .canceled:
             return Text(item.remainingText)
                 .font(.title3.weight(.regular))
@@ -1342,6 +1338,30 @@ struct LargeWorkspaceTimerRowView: View {
             return .blue
         case .cancel, .remove:
             return .secondary
+        }
+    }
+}
+
+/// `Reciprocity 03:20 (200s)`: the exposure source and the final exposure
+/// value. The source label truncates before the time does.
+struct TimerExposureLine: View {
+    let item: BottomSheetLargeItem
+    let font: Font
+    let secondsFont: Font
+    var timeKeepsOneLine = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(item.exposureSourceLabel ?? "")
+                .font(font)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            if let notation = item.exposureNotation {
+                ExposureTimeText(notation, primaryFont: font, secondsFont: secondsFont, tone: .secondary)
+                    .fixedSize(horizontal: timeKeepsOneLine, vertical: false)
+                    .layoutPriority(1)
+            }
         }
     }
 }

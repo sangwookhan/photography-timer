@@ -3,7 +3,7 @@
 
 package com.sangwook.ptimer.core.exposure
 
-import kotlinx.serialization.json.Json
+import com.sangwook.ptimer.core.SharedFixture
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
@@ -14,7 +14,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-import java.io.File
 import kotlin.math.abs
 
 /**
@@ -24,7 +23,7 @@ import kotlin.math.abs
 class ExposureGoldenTest {
 
     private val calc = ExposureCalculator()
-    private val fixture: JsonObject = loadFixture()
+    private val fixture: JsonObject = SharedFixture.load("exposure-golden.json")
 
     @Test
     fun fullStopLadderMatchesFixture() {
@@ -103,19 +102,5 @@ class ExposureGoldenTest {
             }
             assertEquals("[$desc]", expectedError, actualKey)
         }
-    }
-
-    private fun loadFixture(): JsonObject {
-        var dir: File? = File(System.getProperty("user.dir")).absoluteFile
-        while (dir != null) {
-            val candidate = File(dir, "shared/test-fixtures/exposure-golden.json")
-            if (candidate.exists()) {
-                return Json.parseToJsonElement(candidate.readText()).jsonObject
-            }
-            dir = dir.parentFile
-        }
-        throw IllegalStateException(
-            "exposure-golden.json not found walking up from ${System.getProperty("user.dir")}",
-        )
     }
 }

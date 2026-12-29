@@ -1,0 +1,110 @@
+// Copyright © 2026 Sangwook Han
+// SPDX-License-Identifier: Apache-2.0
+
+package com.sangwook.ptimer.core.exposure
+
+import com.sangwook.ptimer.core.SharedFixture
+import java.util.Locale
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ExposureTimeNotationTest {
+    /** The same file drives iOS `ExposureTimeNotationTests`. */
+    @Test
+    fun exposureTimeNotationMatchesSharedExamples() {
+        val fixture = SharedFixture.load("exposure-time-notation.json")
+        val cases = fixture["cases"]!!.jsonArray.map { it.jsonObject }
+        val invalid = fixture["invalid"]!!.jsonArray.map { it.jsonObject }
+        assertTrue(cases.isNotEmpty() && invalid.isNotEmpty())
+
+        for (case in cases) {
+            fun text(key: String) = case.getValue(key).jsonPrimitive.contentOrNull
+            val id = text("id")
+            val notation = ExposureTimeNotation.of(
+                case.getValue("seconds").jsonPrimitive.double,
+                isApproximate = case.getValue("approximate").jsonPrimitive.boolean,
+            )
+            assertEquals("$id primary", text("primary"), notation.primaryText)
+            assertEquals("$id seconds", text("secondsText"), notation.secondsText)
+            assertEquals("$id full", text("full"), notation.fullText)
+            assertEquals("$id short", text("short"), notation.shortText)
+        }
+        for (case in invalid) {
+            val seconds = when (val special = case["special"]?.jsonPrimitive?.content) {
+                null -> case.getValue("seconds").jsonPrimitive.double
+                "nan" -> Double.NaN
+                "infinity" -> Double.POSITIVE_INFINITY
+                "-infinity" -> Double.NEGATIVE_INFINITY
+                else -> error("Unknown special value $special")
+            }
+            assertInvalid(seconds)
+        }
+    }
+
+    @Test
+    fun thirdStopResultsLandOnLadderLabels() {
+        val labels = ExposureScale.oneThirdStopShutterCameraLabels
+        val steps = ExposureScale.oneThirdStop.shutterSteps
+        var checked = 0
+        for (index in 0 until 39) {
+            for (thirds in 0..90) {
+                val result = ExposureCalculator().calculate(
+                    baseShutterSeconds = steps[index].seconds,
+                    ndStep = NDStep.fromThirdStopCount(thirds),
+                    scaleMode = ExposureScaleMode.ONE_THIRD_STOP,
+                )
+                if (result >= 1) continue
+                assertEquals(
+                    "${labels[index]} + $thirds/3 stops",
+                    labels[minOf(index + thirds, 39)],
+                    ExposureTimeNotation.of(result).shortText,
+                )
+                checked++
+            }
+        }
+        assertTrue("checked $checked", checked >= 780)
+    }
+
+    @Test
+    fun enteredAndSelectedValuesKeepTheirOwnForms() {
+        assertEquals("0s", ExposureTimeNotation.entered(0.0).fullText)
+        assertEquals("1/2 (0.500s)", ExposureTimeNotation.entered(0.5).fullText)
+        assertEquals("-", ExposureTimeNotation.entered(-1.0).fullText)
+
+        val steps = ExposureScale.oneThirdStop.shutterSteps
+        ExposureScale.oneThirdStopShutterCameraLabels.forEachIndexed { index, label ->
+            assertEquals(label, ExposureTimeNotation.selectedShutterText(steps[index].seconds))
+        }
+        assertEquals("03:20", ExposureTimeNotation.selectedShutterText(200.0))
+    }
+
+    @Test
+    fun smallestValueWithoutAReciprocalIsInvalid() = assertInvalid(Double.MIN_VALUE)
+
+    @Test
+    fun digitsDoNotFollowTheDeviceLanguage() {
+        val original = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-EG-u-nu-arab"))
+            assertEquals("1/15 (0.069s)", ExposureTimeNotation.of(0.0687).fullText)
+            assertEquals("3.3s", ExposureTimeNotation.of(3.3).fullText)
+            assertEquals("03:20 (200s)", ExposureTimeNotation.of(200.0).fullText)
+        } finally {
+            Locale.setDefault(original)
+        }
+    }
+
+    private fun assertInvalid(seconds: Double) {
+        val notation = ExposureTimeNotation.of(seconds, isApproximate = true)
+        assertEquals("$seconds", "-", notation.primaryText)
+        assertNull("$seconds", notation.secondsText)
+    }
+}

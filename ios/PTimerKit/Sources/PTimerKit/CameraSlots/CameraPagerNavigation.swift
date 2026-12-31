@@ -67,7 +67,7 @@ public enum CameraPagerNavigation {
                 accessibilityValue: String(localized: "Camera management")
             )
         }
-        let text = "\(activeCameraIndex + 1) of \(displayedCameraCount)"
+        let text = String(localized: "\(activeCameraIndex + 1) of \(displayedCameraCount)")
         return Indicator(
             dotCount: displayedCameraCount + 1,
             activeDot: activeCameraIndex,

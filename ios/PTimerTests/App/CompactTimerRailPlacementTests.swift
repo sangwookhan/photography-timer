@@ -76,7 +76,7 @@ final class CompactTimerRailPlacementTests: XCTestCase {
         ).pointSize
         let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .bold)
         for cardWidth in [BottomSheetCompactDockMetrics.timerCardWidth, 64] {
-            let fit = CompactTimeLeftFit(cardWidth: cardWidth)
+            let fit = CompactCardFit(cardWidth: cardWidth)
             for text in ["23:59:59", "11mo 29d"] {
                 let width = (text as NSString).size(withAttributes: [.font: font]).width
                 XCTAssertLessThan(
@@ -84,6 +84,27 @@ final class CompactTimerRailPlacementTests: XCTestCase {
                     cardWidth - 2 * fit.inset,
                     "\(text) on a \(cardWidth) pt card"
                 )
+            }
+        }
+    }
+
+    /// PTIMER-287: `Canceled` and the total time stay whole beside the status
+    /// icon on both cards at the default text size.
+    func testCompactCardFitsCanceledAndTotalTime() {
+        let traits = UITraitCollection(preferredContentSizeCategory: .large)
+        let valueSize = UIFont.preferredFont(forTextStyle: .title3, compatibleWith: traits).pointSize
+        let valueFont = UIFont.systemFont(ofSize: valueSize, weight: .bold)
+        let totalSize = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits).pointSize
+        let totalFont = UIFont.monospacedDigitSystemFont(ofSize: totalSize, weight: .regular)
+        for cardWidth in [BottomSheetCompactDockMetrics.timerCardWidth, 64] {
+            let fit = CompactCardFit(cardWidth: cardWidth)
+            let inner = cardWidth - 2 * fit.inset
+            let canceled = ("Canceled" as NSString).size(withAttributes: [.font: valueFont]).width
+            XCTAssertLessThan(canceled * fit.minimumScale, inner, "Canceled on a \(cardWidth) pt card")
+            let totalSpace = inner - CompactCardFit.statusIconWidth - 2 * fit.headerSpacing
+            for text in ["01:00", "23:59:59", "≈11mo 29d"] {
+                let width = (text as NSString).size(withAttributes: [.font: totalFont]).width
+                XCTAssertLessThan(width * fit.totalMinimumScale, totalSpace, "\(text) on a \(cardWidth) pt card")
             }
         }
     }

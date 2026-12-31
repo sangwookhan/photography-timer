@@ -68,12 +68,26 @@ public struct ResultRowLabelAction {
     }
 }
 
+/// The orange that says ND is off (FILTER-ND-OFF-005), dark enough to
+/// read as text: light `#A84A00` (5.8:1 on white, 5.2:1 on `#F2F2F7`),
+/// dark `#FF9F0A` (8.3:1 on `#1C1C1E`, 6.8:1 on `#2C2C2E`). System
+/// orange is 2.2:1 on white.
+public enum NDOffColor {
+    public static func text(for colorScheme: ColorScheme) -> Color {
+        colorScheme == .dark
+            ? Color(red: 1, green: 159 / 255, blue: 10 / 255)
+            : Color(red: 168 / 255, green: 74 / 255, blue: 0)
+    }
+}
+
 private struct ResultRowLabelPressStyle: ButtonStyle {
     let onPressChanged: (Bool) -> Void
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.6 : 1)
+            // Still text while pressed: the off orange stays above
+            // 3.9:1 on white and 5.6:1 on the dark card.
+            .opacity(configuration.isPressed ? 0.8 : 1)
             .onChange(of: configuration.isPressed) { _, isPressed in
                 onPressChanged(isPressed)
             }
@@ -88,6 +102,7 @@ private struct ResultRowLabel: View {
     let labelColumnWidth: CGFloat
     let rowMinHeight: CGFloat
     let action: ResultRowLabelAction?
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         if let action {
@@ -95,7 +110,7 @@ private struct ResultRowLabel: View {
             // points; the row keeps its height.
             let reach = max(0, (Self.minimumTargetHeight - rowMinHeight) / 2)
             Button(action: action.onActivate) {
-                text(color: action.isEmphasized ? Color.orange : Color.accentColor)
+                text(color: action.isEmphasized ? NDOffColor.text(for: colorScheme) : Color.accentColor)
                     .frame(minHeight: rowMinHeight)
                     .padding(.vertical, reach)
                     .contentShape(Rectangle())

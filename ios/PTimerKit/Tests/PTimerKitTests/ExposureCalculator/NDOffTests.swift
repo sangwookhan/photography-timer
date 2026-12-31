@@ -135,6 +135,7 @@ final class NDOffTests: XCTestCase {
         // button, which names the row (FILTER-ND-OFF-005).
         XCTAssertEqual(off.adjustedShutterSeconds, reference.adjustedShutterSeconds)
         XCTAssertEqual(off.adjustedShutterAction.targetSeconds, reference.adjustedShutterAction.targetSeconds)
+        XCTAssertEqual(off.adjustedShutterAction.canStartTimer, reference.adjustedShutterAction.canStartTimer)
         XCTAssertEqual(off.reciprocityState, reference.reciprocityState)
         XCTAssertEqual(off.correctedExposure, reference.correctedExposure, "Reciprocity and Corrected Exposure equal the zero-wheel result.")
         XCTAssertEqual(off.correctedExposureAction, reference.correctedExposureAction)

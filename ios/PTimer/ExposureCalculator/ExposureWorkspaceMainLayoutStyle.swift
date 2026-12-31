@@ -1717,6 +1717,7 @@ private struct NDWheelView: View {
     let ndOff: NDWheelOffDisplay
     let pickerHeight: CGFloat
     let style: ExposureWorkspaceMainLayoutStyle
+    @Environment(\.colorScheme) private var colorScheme
 
     private var isCompact: Bool {
         occupiedSpaceCount > 1
@@ -1778,9 +1779,11 @@ private struct NDWheelView: View {
                         .frame(width: 6, height: 6)
                         .accessibilityHidden(true)
                 }
+                // Off: struck through in the off orange and not dimmed
+                // with the wheel, so "ND is out" reads at a glance.
                 Text(trackedDisplay.typeLabel)
                     .font(style.filterWheelLabelFont)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ndOff.isShown ? AnyShapeStyle(NDOffColor.text(for: colorScheme)) : AnyShapeStyle(.secondary))
                     .strikethrough(ndOff.isShown)
                 if let modeLabel = trackedDisplay.modeLabel {
                     Text(modeLabel)
@@ -1794,11 +1797,11 @@ private struct NDWheelView: View {
             .frame(height: style.filterWheelLabelRowHeight)
             .accessibilityHidden(true)
 
+            // Not applied while the shown state is off: dimmed, with
+            // the retained selection still readable (FILTER-ND-OFF-005).
             wheel
+                .opacity(ndOff.isShown ? NDWheelOffDisplay.dimmedOpacity : 1)
         }
-        // Not applied while the shown state is off: dimmed, with the
-        // retained selection still readable (FILTER-ND-OFF-005).
-        .opacity(ndOff.isShown ? NDWheelOffDisplay.dimmedOpacity : 1)
         .animation(.easeInOut(duration: 0.15), value: ndOff.isShown)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(wheelAccessibilityLabel))

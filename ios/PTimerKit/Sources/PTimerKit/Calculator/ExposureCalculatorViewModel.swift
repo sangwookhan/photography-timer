@@ -753,9 +753,11 @@ public final class ExposureCalculatorViewModel: ObservableObject {
             adjustedShutterAction: FilmModeTimerActionState(
                 targetSeconds: result.resultShutterSeconds,
                 canStartTimer: result.resultShutterSeconds > 0,
-                accessibilityLabel: isNDOffShown ? "Start timer from shutter without ND" : "Start timer from adjusted shutter",
+                accessibilityLabel: isNDOffShown
+                    ? String(localized: "Start timer from shutter without ND")
+                    : "Start timer from adjusted shutter",
                 accessibilityHint: isNDOffShown
-                    ? "Starts a timer using the shutter value without ND"
+                    ? String(localized: "Starts a timer using the shutter value without ND")
                     : "Starts a timer using the ND-adjusted shutter value"
             ),
             correctedExposure: reciprocityModel.correctedExposureDisplayState(

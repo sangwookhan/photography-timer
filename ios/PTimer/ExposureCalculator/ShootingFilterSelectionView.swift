@@ -232,13 +232,22 @@ struct ShootingFilterSelectionView: View {
                         Text("Shutter without ND")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
-                        Text(shutter.fullText)
+                        // Like the Main row: the value bold, its
+                        // seconds light.
+                        Text(verbatim: shutter.primaryText)
                             .font(.headline)
                             .monospacedDigit()
+                        if let seconds = shutter.secondsText {
+                            Text(verbatim: seconds)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
                     }
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                    .accessibilityElement(children: .combine)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("Shutter without ND") + Text(verbatim: ", \(shutter.fullText)"))
                     .accessibilityIdentifier("shooting-filters-shutter-without-nd")
                 }
                 Divider()

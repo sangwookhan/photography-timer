@@ -4982,12 +4982,32 @@
         }
       }
     },
+    "Start timer from shutter without ND" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ND 제외 셔터로 타이머 시작"
+          }
+        }
+      }
+    },
     "Start timer from calculated result" : {
       "localizations" : {
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "계산 결과로 타이머 시작"
+          }
+        }
+      }
+    },
+    "Starts a timer using the shutter value without ND" : {
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ND 제외 셔터 값을 사용해 타이머를 시작합니다"
           }
         }
       }

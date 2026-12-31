@@ -159,9 +159,9 @@ current release (see Non-goals).
     is never shown as a fraction or with parentheses. A year/month/day-plus-
     clock decomposition that omits any zero-value larger unit (e.g. a
     388-day-remaining timer reads `1y 23d HH:MM:SS`) lets a timer reader
-    verify the exact time left on the full-screen card. A compact card may
-    omit smaller units, but shall not use the same unit text for months and
-    minutes;
+    verify the exact time left on the full-screen card. A compact card and
+    a canceled record use the shorter form of WORKSPACE-MINI-008
+    (`timers/workspace.md`);
   - a selected Base Shutter value, on the wheel and wherever it is shown
     later, which keeps its EXPOSURE-020 label (`25s`, not `23.8s`);
   - values being entered or offered as choices: editable fields, wheels,

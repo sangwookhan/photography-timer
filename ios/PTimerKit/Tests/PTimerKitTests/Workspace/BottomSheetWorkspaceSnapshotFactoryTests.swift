@@ -299,7 +299,7 @@ final class BottomSheetWorkspaceSnapshotFactoryTests: XCTestCase {
         XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 9.64), "9.6s")
         XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 0.83), "0.8s")
         XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 0.25), "0.3s")
-        XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 3_661), "1h 1m")
+        XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 3_661), "01:01:01")
         XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 90_061), "1d 1h")
         XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: 34_218_061), "1y 1mo")
     }

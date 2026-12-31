@@ -145,6 +145,22 @@ struct CompactTimerCardRailView: View {
     }
 }
 
+/// Room for the time left on a compact card. A side-rail card is narrower
+/// than a strip card, so its time left uses more of the width and shrinks
+/// further to stay whole (WORKSPACE-MINI-008).
+struct CompactTimeLeftFit {
+    static let cardInset: CGFloat = 10
+
+    let inset: CGFloat
+    let minimumScale: CGFloat
+
+    init(cardWidth: CGFloat) {
+        let isNarrow = cardWidth < BottomSheetCompactDockMetrics.timerCardWidth
+        inset = isNarrow ? 4 : Self.cardInset
+        minimumScale = isNarrow ? 0.55 : 0.75
+    }
+}
+
 private struct CompactTimerMiniCardView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isRunningPulseActive = false
@@ -159,7 +175,23 @@ private struct CompactTimerMiniCardView: View {
     }
 
     private var compactPrimaryTextScaleFactor: CGFloat {
-        item.status == .completed ? 0.9 : 0.75
+        switch item.status {
+        case .running, .paused: timeLeftFit.minimumScale
+        case .completed: 0.9
+        case .canceled: 0.75
+        }
+    }
+
+    private var timeLeftFit: CompactTimeLeftFit {
+        CompactTimeLeftFit(cardWidth: cardWidth)
+    }
+
+    /// Lets the time left reach past the card's own inset on a narrow card.
+    private var compactPrimaryTextOutset: CGFloat {
+        switch item.status {
+        case .running, .paused: CompactTimeLeftFit.cardInset - timeLeftFit.inset
+        case .completed, .canceled: 0
+        }
     }
 
     private var compactPrimaryTextColor: Color {
@@ -243,6 +275,7 @@ private struct CompactTimerMiniCardView: View {
                     .minimumScaleFactor(compactPrimaryTextScaleFactor)
                     .foregroundStyle(compactPrimaryTextColor)
                     .padding(.top, 5)
+                    .padding(.horizontal, -compactPrimaryTextOutset)
 
                 Spacer(minLength: 0)
             }
@@ -323,7 +356,7 @@ private struct CompactTimerMiniCardView: View {
             .frame(maxWidth: .infinity, minHeight: 10, alignment: .bottomTrailing)
         }
         .padding(.top, 9)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, CompactTimeLeftFit.cardInset)
         .padding(.bottom, 12)
         .frame(
             width: cardWidth,

@@ -141,7 +141,7 @@ final class TimerExposureTimeNotationTests: XCTestCase {
         check(45, large: "45s left", compact: "45s")
         check(200, large: "03:20 left", compact: "03:20")
         check(100.617, large: "01:40.617 left", compact: "01:40")
-        check(3_661, large: "01:01:01 left", compact: "1h 1m")
+        check(3_661, large: "01:01:01 left", compact: "01:01:01")
         check(4 * day + 6 * 3_600, large: "4d 06:00:00 left", compact: "4d 6h")
         check(388 * day, large: "1y 23d 00:00:00 left", compact: "1y 23d")
 
@@ -155,6 +155,30 @@ final class TimerExposureTimeNotationTests: XCTestCase {
 
         let canceled = snapshot(timer(duration: 400, timeLeft: 200, status: .canceled))
         XCTAssertEqual(canceled.sections.first?.items.first?.remainingAtCancellationText, "03:20 left")
+        let canceledHour = snapshot(timer(duration: 7_200, timeLeft: 3_661, status: .canceled))
+        XCTAssertEqual(canceledHour.sections.first?.items.first?.remainingAtCancellationText, "01:01:01 left")
+    }
+
+    /// iOS and Android read the same examples (WORKSPACE-MINI-008).
+    func testCompactTimeLeftMatchesSharedExamples() throws {
+        struct Fixture: Decodable {
+            struct Case: Decodable {
+                let seconds: Double
+                let text: String
+            }
+            let cases: [Case]
+        }
+        let url = SharedFixtureLocator.fixturesRoot().appendingPathComponent("compact-time-left.json")
+        let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
+
+        XCTAssertFalse(fixture.cases.isEmpty)
+        for example in fixture.cases {
+            XCTAssertEqual(
+                ExposureTimeNotation.compactTimeLeftText(seconds: example.seconds),
+                example.text,
+                "\(example.seconds) s"
+            )
+        }
     }
 
     func testCompactCardDistinguishesMonthsFromMinutes() throws {

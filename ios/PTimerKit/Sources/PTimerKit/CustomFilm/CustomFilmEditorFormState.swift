@@ -721,7 +721,7 @@ extension CustomFilmEditorFormState {
     /// minutes (`1.7m`).
     private static func formulaTermDurationText(_ seconds: Double) -> String {
         if seconds >= 60 {
-            let total = Int(seconds.rounded())
+            let total = Int(saturating: seconds.rounded())
             let mins = total / 60
             let secs = total % 60
             return secs == 0 ? "\(mins)m" : "\(mins)m \(secs)s"

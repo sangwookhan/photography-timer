@@ -181,6 +181,20 @@ final class TimerExposureTimeNotationTests: XCTestCase {
         }
     }
 
+    /// PTIMER-289: a time past the largest `Int` used to stop the app.
+    func testExtremelyLongTimerKeepsShowingTimeLeft() throws {
+        for duration in [1e19, 1e30, .greatestFiniteMagnitude] {
+            for status in [TimerStatus.running, .paused, .canceled] {
+                let snapshot = snapshot(timer(duration: duration, timeLeft: duration, status: status))
+                let large = try XCTUnwrap(snapshot.sections.first?.items.first)
+                let text = status == .canceled ? large.remainingAtCancellationText : large.remainingText
+                XCTAssertTrue(try XCTUnwrap(text).contains("y "), "\(status) \(duration)")
+            }
+        }
+        XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: .infinity), "0.0s")
+        XCTAssertEqual(ExposureTimeNotation.compactTimeLeftText(seconds: .nan), "0.0s")
+    }
+
     func testCompactCardDistinguishesMonthsFromMinutes() throws {
         let days60: TimeInterval = 60 * 86_400
         let running = try XCTUnwrap(snapshot(timer(duration: days60)).compactItems.first)

@@ -145,19 +145,28 @@ struct CompactTimerCardRailView: View {
     }
 }
 
-/// Room for the time left on a compact card. A side-rail card is narrower
-/// than a strip card, so its time left uses more of the width and shrinks
-/// further to stay whole (WORKSPACE-MINI-008).
-struct CompactTimeLeftFit {
+/// Room for the values on a compact card. A side-rail card is narrower than
+/// a strip card, so its time left, `Canceled` and total time use more of the
+/// width and shrink further to stay whole (WORKSPACE-MINI-008).
+struct CompactCardFit {
     static let cardInset: CGFloat = 10
+    static let statusIconWidth: CGFloat = 22
 
     let inset: CGFloat
     let minimumScale: CGFloat
+    let totalMinimumScale: CGFloat
+    /// Space on each side of the spacer between the status icon and the total.
+    let headerSpacing: CGFloat
+
+    /// How far a value reaches past the card's own inset, on each side.
+    var outset: CGFloat { Self.cardInset - inset }
 
     init(cardWidth: CGFloat) {
         let isNarrow = cardWidth < BottomSheetCompactDockMetrics.timerCardWidth
         inset = isNarrow ? 4 : Self.cardInset
         minimumScale = isNarrow ? 0.55 : 0.75
+        totalMinimumScale = isNarrow ? 0.55 : 0.7
+        headerSpacing = isNarrow ? 0 : 5
     }
 }
 
@@ -176,22 +185,13 @@ private struct CompactTimerMiniCardView: View {
 
     private var compactPrimaryTextScaleFactor: CGFloat {
         switch item.status {
-        case .running, .paused: timeLeftFit.minimumScale
+        case .running, .paused, .canceled: fit.minimumScale
         case .completed: 0.9
-        case .canceled: 0.75
         }
     }
 
-    private var timeLeftFit: CompactTimeLeftFit {
-        CompactTimeLeftFit(cardWidth: cardWidth)
-    }
-
-    /// Lets the time left reach past the card's own inset on a narrow card.
-    private var compactPrimaryTextOutset: CGFloat {
-        switch item.status {
-        case .running, .paused: CompactTimeLeftFit.cardInset - timeLeftFit.inset
-        case .completed, .canceled: 0
-        }
+    private var fit: CompactCardFit {
+        CompactCardFit(cardWidth: cardWidth)
     }
 
     private var compactPrimaryTextColor: Color {
@@ -216,7 +216,7 @@ private struct CompactTimerMiniCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 5) {
+            HStack(alignment: .center, spacing: fit.headerSpacing) {
                 ZStack {
                     if shouldAnimateRunningCue {
                         Circle()
@@ -244,7 +244,7 @@ private struct CompactTimerMiniCardView: View {
                                 : compactStatusSymbolOpacity
                         )
                 }
-                .frame(width: 22, height: 22)
+                .frame(width: CompactCardFit.statusIconWidth, height: 22)
                 .animation(
                     shouldAnimateRunningCue
                         ? .easeInOut(duration: 1.1).repeatForever(autoreverses: true)
@@ -260,11 +260,12 @@ private struct CompactTimerMiniCardView: View {
                         .foregroundStyle(compactSecondaryTextColor)
                         .monospacedDigit()
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(fit.totalMinimumScale)
                         .layoutPriority(1)
                 }
             }
             .frame(height: 22, alignment: .top)
+            .padding(.horizontal, -fit.outset)
 
             VStack(spacing: 0) {
                 Text(item.primaryRemainingText)
@@ -275,7 +276,7 @@ private struct CompactTimerMiniCardView: View {
                     .minimumScaleFactor(compactPrimaryTextScaleFactor)
                     .foregroundStyle(compactPrimaryTextColor)
                     .padding(.top, 5)
-                    .padding(.horizontal, -compactPrimaryTextOutset)
+                    .padding(.horizontal, -fit.outset)
 
                 Spacer(minLength: 0)
             }
@@ -356,7 +357,7 @@ private struct CompactTimerMiniCardView: View {
             .frame(maxWidth: .infinity, minHeight: 10, alignment: .bottomTrailing)
         }
         .padding(.top, 9)
-        .padding(.horizontal, CompactTimeLeftFit.cardInset)
+        .padding(.horizontal, CompactCardFit.cardInset)
         .padding(.bottom, 12)
         .frame(
             width: cardWidth,

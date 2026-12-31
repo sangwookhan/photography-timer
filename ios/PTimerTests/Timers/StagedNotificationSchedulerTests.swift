@@ -51,6 +51,22 @@ final class StagedNotificationSchedulerTests: XCTestCase {
         XCTAssertEqual(completion.content.sound, .default)
     }
 
+    /// PTIMER-289: an end time far past any calendar date is still handled.
+    @MainActor
+    func testExtremelyLongTimerSchedulesWithoutStoppingTheApp() async throws {
+        for duration in [1e19, 1e30, .greatestFiniteMagnitude] {
+            let center = FakeUserNotificationCenter()
+            let scheduler = makeScheduler(center: center)
+            let timer = runningTimer(id: UUID(), start: now, duration: duration)
+            center.expectAdds(3)
+            scheduler.scheduleCompletionNotification(for: timer)
+            await center.awaitAdds()
+            XCTAssertEqual(center.addedRequests.count, 3, "\(duration) s")
+            let endDate = try XCTUnwrap(timer.endDate)
+            XCTAssertFalse(endDate.formatted(date: .numeric, time: .standard).isEmpty)
+        }
+    }
+
     @MainActor
     func testMediumTimerSchedulesLatePreAlertAndCompletionOnly() async throws {
         let center = FakeUserNotificationCenter()

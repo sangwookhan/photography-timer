@@ -60,6 +60,13 @@ final class FilterSetLocalizationTests: XCTestCase {
         }
     }
 
+    /// PTIMER-288, L10N-001: the camera position under the shooting page reads
+    /// as on Android, `pager_position_format`.
+    func testCameraPositionIsKorean() throws {
+        let format = try localizedValue("%lld of %lld", locale: "ko")
+        XCTAssertEqual(String(format: format, 1, 4), "4개 중 1번째")
+    }
+
     func testRemovedRemoveActionStringIsGone() throws {
         XCTAssertEqual(try localizedValue("Remove empty filter", locale: "ko"), "MISSING", "The container-level Remove action and its string were removed.")
     }

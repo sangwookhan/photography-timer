@@ -329,13 +329,13 @@ public struct FilmModeDetailsPresenter {
     private static func graphMarkerDuration(_ seconds: Double) -> String {
         let reciprocal = 1 / seconds
         if seconds < 1, abs(reciprocal.rounded() - reciprocal) < 0.05 {
-            return "1/\(Int(reciprocal.rounded()))s"
+            return "1/\(Int(saturating: reciprocal.rounded()))s"
         }
         if seconds < 1 {
             return String(format: "%.3fs", seconds)
         }
         return abs(seconds.rounded() - seconds) < 0.0001
-            ? "\(Int(seconds.rounded()))s"
+            ? "\(Int(saturating: seconds.rounded()))s"
             : String(format: "%.1fs", seconds)
     }
 

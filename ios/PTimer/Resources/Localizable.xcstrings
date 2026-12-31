@@ -510,6 +510,17 @@
         }
       }
     },
+    "%lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld개 중 %1$lld번째"
+          }
+        }
+      }
+    },
     "%lld of %lld · %@" : {
       "localizations" : {
         "ko" : {

@@ -938,8 +938,9 @@ unchanged under the localization contract.
   - choosing a filter, opening Shooting Filters, and Plus;
   - Reset, and opening Reciprocity Details;
   - switching the camera page;
-  - operating an already started timer — pausing, resuming, cancelling or
-    removing it — and opening the timer list or History;
+  - operating an already started timer — pausing, resuming, cancelling,
+    removing or starting it again from its record — and opening the timer
+    list or History;
   - any other operation on any screen of the app;
   - any view lifecycle change under SHELL-064, such as the app leaving the
     foreground or being interrupted briefly, so that ND is on afterwards;
@@ -954,7 +955,8 @@ unchanged under the localization contract.
   while ND is off therefore returns the result to its value with ND on;
   `nd-filters.md` ND-STACK-011 holds from that value.
 
-  Starting a timer is the only operation that shall leave ND off, so that
+  Starting a timer from the calculator's current result is the only
+  operation that shall leave ND off, so that
   further reference shots can be started and recorded. A change that happens
   without the photographer operating the screen and without a lifecycle
   change — a timer running or finishing, an alert arriving, automatic removal

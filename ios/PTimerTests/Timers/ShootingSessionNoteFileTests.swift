@@ -89,6 +89,93 @@ final class ShootingSessionNoteFileTests: XCTestCase {
         XCTAssertEqual(reopened.text, "Fog")
     }
 
+    /// Sessions and notes made while on stay byte for byte through an off
+    /// launch that removes every timer, and show again when on (SESSION-AVAIL-006, -007).
+    func testSessionDataSurvivesOnOffOn() throws {
+        let directory = makeDirectory()
+        func launch(sessions: Bool) -> TimerWorkspaceModel {
+            let dependencies = ViewModelDependencyFactory.production(
+                recordsDirectory: directory, shootingSessionsEnabled: sessions
+            )
+            return WorkspaceCoordinator(dependencies: dependencies).viewModel.shootingSessionWorkspace
+        }
+        func storedSessions() throws -> String {
+            let data = try Data(contentsOf: directory.appending(path: "timer-records.json"))
+            let archive = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            return try XCTUnwrap(archive["sessions"] as? String)
+        }
+
+        let sessionID: UUID
+        do {
+            let on = launch(sessions: true)
+            let long = try XCTUnwrap(on.startTimer(duration: 600, name: "Long", basisSummary: ""))
+            let short = try XCTUnwrap(on.startTimer(duration: 0.05, name: "Short", basisSummary: ""))
+            sessionID = try XCTUnwrap(on.sessions.membership(for: long)?.sessionID)
+            XCTAssertEqual(on.sessions.membership(for: short)?.sessionID, sessionID)
+            let input = on.makeNoteModel(for: sessionID)
+            input.text = "Wind"
+            input.save()
+            XCTAssertNil(input.failure)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            on.reconcileTimersAfterAppBecomesActive()
+            XCTAssertEqual(on.timers.first { $0.id == short }?.status, .completed)
+        }
+        let noteURL = directory.appending(path: "session-notes/\(sessionID.uuidString).json")
+        let note = try Data(contentsOf: noteURL)
+        let sessions = try storedSessions()
+
+        do {
+            let off = launch(sessions: false)
+            XCTAssertEqual(off.timers.count, 2)
+            let long = try XCTUnwrap(off.timers.first { $0.status != .completed }?.id)
+            off.removeTimer(id: long)
+            off.clearCompletedTimers()
+            XCTAssertTrue(off.timers.isEmpty)
+            XCTAssertFalse(off.showsHistoryCard)
+            XCTAssertTrue(off.sessionEntries.isEmpty)
+            XCTAssertEqual(try storedSessions(), sessions)
+            XCTAssertEqual(try Data(contentsOf: noteURL), note)
+            if let export = ProcessInfo.processInfo.environment["PTIMER_R1_FIXTURE_DIR"] {
+                try? FileManager.default.removeItem(atPath: export)
+                try FileManager.default.copyItem(atPath: directory.path, toPath: export)
+            }
+            XCTAssertNotNil(off.startTimer(duration: 600, name: "Off", basisSummary: ""))
+        }
+
+        let on = launch(sessions: true)
+        let started = try XCTUnwrap(on.timers.first?.id)
+        XCTAssertEqual(on.timers.count, 1)
+        XCTAssertEqual(on.sessionEntries.map(\.sessionID), [sessionID])
+        XCTAssertEqual(on.sessionEntries.map(\.noteText), ["Wind"])
+        XCTAssertNil(on.sessions.membership(for: started))
+        XCTAssertFalse(on.sessions.hasPendingAssignments)
+        XCTAssertEqual(try storedSessions(), sessions)
+        XCTAssertEqual(try Data(contentsOf: noteURL), note)
+    }
+
+    /// One rule for both apps: debug builds on, release builds off (SESSION-AVAIL-001).
+    func testShootingSessionAvailabilityMatchesSharedExamples() throws {
+        struct Examples: Decodable {
+            struct Case: Decodable {
+                let buildType: String
+                let shootingSessionsEnabled: Bool
+            }
+            let cases: [Case]
+        }
+        var repositoryRoot = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { repositoryRoot.deleteLastPathComponent() }
+        let data = try Data(contentsOf: repositoryRoot.appending(path: "shared/test-fixtures/shooting-sessions-availability.json"))
+        let examples = try JSONDecoder().decode(Examples.self, from: data)
+        XCTAssertEqual(examples.cases.map(\.buildType), ["debug", "release"])
+        #if DEBUG
+        let buildType = "debug"
+        #else
+        let buildType = "release"
+        #endif
+        let example = try XCTUnwrap(examples.cases.first { $0.buildType == buildType })
+        XCTAssertEqual(FeatureFlags.shootingRecord, example.shootingSessionsEnabled)
+    }
+
     func testUnwritableDirectoryReportsFailure() throws {
         let blocked = makeDirectory()
         try Data().write(to: blocked)

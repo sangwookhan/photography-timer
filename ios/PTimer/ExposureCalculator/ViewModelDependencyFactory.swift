@@ -6,11 +6,28 @@ import os
 import PTimerKit
 import PTimerCore
 
+/// Feature flags fixed by the build. A flag is read here and nowhere else
+/// decides what a build provides.
+enum FeatureFlags {
+    /// Feature flag for the whole shooting record capability (sessions and
+    /// notes today): on in development builds, off in every release build
+    /// (SESSION-AVAIL-001). Every part added to the capability later is put
+    /// behind this same flag (SESSION-AVAIL-009).
+    #if DEBUG
+    static let shootingRecord = true
+    #else
+    static let shootingRecord = false
+    #endif
+}
+
 @MainActor
 enum ViewModelDependencyFactory {
-    /// `recordsDirectory` holds the timer archive and session notes.
+    /// `recordsDirectory` holds the timer archive and session notes. With
+    /// `shootingSessionsEnabled` off, stored sessions and notes are neither
+    /// read nor written and stay as they are.
     static func production(
-        recordsDirectory: URL = .applicationSupportDirectory.appending(path: "PTimer", directoryHint: .isDirectory)
+        recordsDirectory: URL = .applicationSupportDirectory.appending(path: "PTimer", directoryHint: .isDirectory),
+        shootingSessionsEnabled: Bool = FeatureFlags.shootingRecord
     ) -> ViewModelDependencies {
         // The shared audio coordinator: the completion feedback (foreground
         // alarm) and the UI (observing soundingTimerID to offer stop-alarm) use
@@ -43,11 +60,14 @@ enum ViewModelDependencyFactory {
             ),
             filterInventoryStore: UserDefaultsFilterInventoryStore(),
             initialFilterInventory: .samples(),
-            shootingSessionStore: records,
+            shootingSessionStore: shootingSessionsEnabled ? records : NoOpShootingSessionStore(),
             shootingSessionTimingStore: sessionTiming,
-            shootingSessionNoteStore: makeSessionNotes(
-                directory: recordsDirectory.appending(path: "session-notes", directoryHint: .isDirectory)
-            )
+            shootingSessionNoteStore: shootingSessionsEnabled
+                ? makeSessionNotes(
+                    directory: recordsDirectory.appending(path: "session-notes", directoryHint: .isDirectory)
+                )
+                : NoOpShootingSessionNoteStore(),
+            shootingSessionsEnabled: shootingSessionsEnabled
         )
     }
 

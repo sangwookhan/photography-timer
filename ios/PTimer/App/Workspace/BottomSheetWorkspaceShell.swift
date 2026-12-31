@@ -732,6 +732,11 @@ struct BottomSheetLargeWorkspaceView: View {
     var soundingAlarmTimerID: UUID?
     var onStopAlarm: () -> Void = {}
     var sessionWorkspace: TimerWorkspaceModel?
+    /// Nil where the build has no shooting sessions, so rows show no session
+    /// name, cue or link (SESSION-AVAIL-003).
+    private var shownSessionWorkspace: TimerWorkspaceModel? {
+        sessionWorkspace?.isShootingSessionEnabled == true ? sessionWorkspace : nil
+    }
     var onOpenSession: (UUID) -> Void = { _ in }
     var sessionEntries: [ShootingSessionHistoryEntry] = []
     var pendingRepeatReveal: UUID?
@@ -793,8 +798,8 @@ struct BottomSheetLargeWorkspaceView: View {
                                         isAlarmSounding: item.id == soundingAlarmTimerID,
                                         onStopAlarm: onStopAlarm,
                                         isRepeatingPausedTimer: pendingRepeatReveal != nil && !reduceMotion,
-                                        sessionTitle: sessionWorkspace?.sessionLabel(for: item.id),
-                                        onOpenSession: sessionWorkspace?.sessions.membership(for: item.id)
+                                        sessionTitle: shownSessionWorkspace?.sessionLabel(for: item.id),
+                                        onOpenSession: shownSessionWorkspace?.sessions.membership(for: item.id)
                                             .map { membership in { onOpenSession(membership.sessionID) } }
                                     )
                                     // Animate the row position in the list, while its
@@ -1601,7 +1606,8 @@ struct FullScreenTimersWindow: View {
         NavigationStack(path: $sessionPath) {
             VStack(spacing: 0) {
                 timerList
-                if let sessionWorkspace, sessionWorkspace.sessions.hasPendingAssignments {
+                if let sessionWorkspace, sessionWorkspace.isShootingSessionEnabled,
+                   sessionWorkspace.sessions.hasPendingAssignments {
                     Button("Retry session assignment") { sessionWorkspace.retrySessionAssignments() }
                         .buttonStyle(.bordered)
                         .padding(.bottom, 8)
@@ -1612,7 +1618,7 @@ struct FullScreenTimersWindow: View {
                 }
             }
             .navigationDestination(for: UUID.self) { sessionID in
-                if let sessionWorkspace {
+                if let sessionWorkspace, sessionWorkspace.isShootingSessionEnabled {
                     ShootingSessionDetailView(
                         title: sessionWorkspace.sessions.title(for: sessionID),
                         sections: sessionWorkspace.sessions.sections(for: sessionID, from: snapshot),

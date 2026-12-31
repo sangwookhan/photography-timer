@@ -42,7 +42,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = 10
-        versionName = "1.1.15"
+        versionName = "1.1.16"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -64,9 +64,13 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             manifestPlaceholders["appLabel"] = "PTimer Debug"
+            // Feature flags (FLAG-002): every build type states each value,
+            // so a new build type does not compile until it decides.
+            buildConfigField("boolean", "FEATURE_SHOOTING_RECORD", "true")
         }
         release {
             manifestPlaceholders["appLabel"] = "@string/app_name"
+            buildConfigField("boolean", "FEATURE_SHOOTING_RECORD", "false")
             if (hasReleaseSigningConfig) {
                 signingConfig = signingConfigs.getByName("release")
             }

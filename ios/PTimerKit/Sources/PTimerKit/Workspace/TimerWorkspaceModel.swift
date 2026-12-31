@@ -32,6 +32,9 @@ public final class TimerWorkspaceModel: ObservableObject {
     public private(set) var nextTimerOrder = 1
 
     public let sessions: ShootingSessionLedger
+    /// False where the build does not provide the shooting record capability
+    /// (SESSION-AVAIL-001). Screens read it to leave out every session surface.
+    public let isShootingSessionEnabled: Bool
     @Published public var shortenedSessionIntervals = false {
         didSet { timingStore.saveShortenedIntervals(shortenedSessionIntervals) }
     }
@@ -66,8 +69,10 @@ public final class TimerWorkspaceModel: ObservableObject {
         defaultName: @escaping (TimeInterval) -> String,
         sessionStore: ShootingSessionStoring = NoOpShootingSessionStore(),
         timingStore: ShootingSessionTimingStoring = NoOpShootingSessionTimingStore(),
-        noteStore: ShootingSessionNoteStoring = NoOpShootingSessionNoteStore()
+        noteStore: ShootingSessionNoteStoring = NoOpShootingSessionNoteStore(),
+        isShootingSessionEnabled: Bool = true
     ) {
+        self.isShootingSessionEnabled = isShootingSessionEnabled
         self.noteStore = noteStore
         self.timingStore = timingStore
         self.shortenedSessionIntervals = timingStore.loadShortenedIntervals()
@@ -132,10 +137,9 @@ public final class TimerWorkspaceModel: ObservableObject {
                 adjustedShutterSeconds: adjustedShutterSeconds,
                 filterSummary: filterSummary,
                 filterReferenceText: filterReferenceText,
-                sessionActivity: .init(
-                    startedAt: timerManager.currentDate,
-                    policy: sessionPolicy
-                )
+                sessionActivity: isShootingSessionEnabled
+                    ? .init(startedAt: timerManager.currentDate, policy: sessionPolicy)
+                    : nil
             )
         }
         let preparation = metadataPersistenceStore.savePreparingSnapshot(metadataSnapshot(nextOrder: order + 1))
@@ -251,7 +255,7 @@ public final class TimerWorkspaceModel: ObservableObject {
 
     /// The shooting screen reaches History through timer cards, so it needs
     /// its own entry when only sessions with notes remain.
-    public var showsHistoryCard: Bool { timers.isEmpty && !sessionEntries.isEmpty }
+    public var showsHistoryCard: Bool { isShootingSessionEnabled && timers.isEmpty && !sessionEntries.isEmpty }
 
     /// Fires when a start error or a session entry changes what screens show.
     var screenStateChanges: AnyPublisher<Void, Never> {
@@ -472,12 +476,16 @@ public final class TimerWorkspaceModel: ObservableObject {
                 timerMetadata[state.id]?.sessionActivity = .init(startedAt: state.startDate, policy: activity.policy)
             }
         }
-        sessions.reconcile(activities: states.compactMap { state in
-            guard let metadata = timerMetadata[state.id], let activity = metadata.sessionActivity else { return nil }
-            return (state.id, metadata.order, activity)
-        })
+        // Off assigns nothing and reads no notes; the activities already
+        // recorded stay in the metadata for when it is on again.
+        if isShootingSessionEnabled {
+            sessions.reconcile(activities: states.compactMap { state in
+                guard let metadata = timerMetadata[state.id], let activity = metadata.sessionActivity else { return nil }
+                return (state.id, metadata.order, activity)
+            })
 
-        refreshSessionEntries(retained: Set(states.map(\.id)))
+            refreshSessionEntries(retained: Set(states.map(\.id)))
+        }
 
         timers = states
             .map { state in

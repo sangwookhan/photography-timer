@@ -41,7 +41,8 @@ public final class WorkspaceCoordinator: ObservableObject {
             defaultName: TimerStartComposer.defaultName(seconds:),
             sessionStore: dependencies.shootingSessionStore,
             timingStore: dependencies.shootingSessionTimingStore,
-            noteStore: dependencies.shootingSessionNoteStore
+            noteStore: dependencies.shootingSessionNoteStore,
+            isShootingSessionEnabled: dependencies.shootingSessionsEnabled
         )
         // The slot session model is built before `FilmSelectionModel`
         // so the film-selection closure can read the active slot at

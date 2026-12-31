@@ -979,6 +979,7 @@ private struct CameraSlotCalculatorPage: View {
                 cameraSlotTitle: pageState.cameraDisplayName,
                 activeCameraSlotID: pageState.slotID,
                 onRequestRename: pageState.isActive ? onRequestRename : nil,
+                showsNoteAction: viewModel.shootingSessionWorkspace.isShootingSessionEnabled,
                 onWriteNote: pageState.isActive ? onWriteNote : {},
                 onShowAbout: pageState.isActive ? onShowAbout : {},
                 onShowFilterManagement: pageState.isActive ? onShowFilterManagement : {},
@@ -1256,6 +1257,9 @@ private struct CameraNameRow: View {
     /// active page — inactive pages render the title as plain text
     /// so the photographer cannot rename a slot they are not on.
     let onRequestRename: (() -> Void)?
+    /// False where the build has no shooting sessions; the camera name then
+    /// takes the note action's width (SESSION-AVAIL-003).
+    let showsNoteAction: Bool
     let onWriteNote: () -> Void
     let onShowAbout: () -> Void
     let onShowFilterManagement: () -> Void
@@ -1290,11 +1294,13 @@ private struct CameraNameRow: View {
             .dynamicTypeSize(...DynamicTypeSize.large)
 
             HStack(spacing: 0) {
-                Button(action: onWriteNote) { headerGlyph("note.text") }
-                .tint(Color.secondary)
-                .padding(.vertical, -Self.controlOverhang)
-                .accessibilityLabel(Text("Write session note"))
-                .accessibilityIdentifier("shooting-note-button")
+                if showsNoteAction {
+                    Button(action: onWriteNote) { headerGlyph("note.text") }
+                    .tint(Color.secondary)
+                    .padding(.vertical, -Self.controlOverhang)
+                    .accessibilityLabel(Text("Write session note"))
+                    .accessibilityIdentifier("shooting-note-button")
+                }
 
                 // Global Settings (FILTER-FLOW-006): inventory management
                 // and About. Camera-specific Shooting Filters stays on the

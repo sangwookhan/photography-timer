@@ -288,7 +288,8 @@ public final class ExposureCalculatorViewModel: ObservableObject {
             defaultName: TimerStartComposer.defaultName(seconds:),
             sessionStore: dependencies.shootingSessionStore,
             timingStore: dependencies.shootingSessionTimingStore,
-            noteStore: dependencies.shootingSessionNoteStore
+            noteStore: dependencies.shootingSessionNoteStore,
+            isShootingSessionEnabled: dependencies.shootingSessionsEnabled
         )
         let cameraSlotSessionModel = CameraSlotSessionModel()
         let customLibrary = dependencies.customFilmLibrary

@@ -155,15 +155,15 @@ final class ShootingSessionNoteFileTests: XCTestCase {
 
     /// One rule for both apps: debug builds on, release builds off (SESSION-AVAIL-001).
     func testShootingSessionAvailabilityMatchesSharedExamples() throws {
+        struct Case: Decodable {
+            let buildType: String
+            let enabled: Bool
+        }
+        struct Flag: Decodable {
+            let flag: String
+            let cases: [Case]
+        }
         struct Examples: Decodable {
-            struct Flag: Decodable {
-                struct Case: Decodable {
-                    let buildType: String
-                    let enabled: Bool
-                }
-                let flag: String
-                let cases: [Case]
-            }
             let flags: [Flag]
         }
         var repositoryRoot = URL(fileURLWithPath: #filePath)

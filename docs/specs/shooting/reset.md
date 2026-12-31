@@ -44,7 +44,10 @@ cleared until the destructive choice is chosen.
   global Settings menu, with the two actions together at the trailing end in
   that order, with distinct non-overlapping targets and ordinary gaps. A long
   camera name shall truncate before it displaces either action. Showing or
-  hiding Reset shall not move or resize any other control or row.
+  hiding Reset shall not move or resize any other control or row. In a build
+  where shooting sessions are off (SESSION-AVAIL-003), the row holds the
+  camera name and Settings only; RESET-006 and RESET-009 then apply without
+  the note action.
 
 ### Shooting setup group
 

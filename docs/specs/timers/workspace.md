@@ -71,7 +71,11 @@ acting on every timer at once.
 - **WORKSPACE-014** — Session identification and navigation follow
   `timers/shooting-sessions.md`. Session browsing shall preserve the History
   ordering defined by WORKSPACE-011 and WORKSPACE-012, even when records
-  from different sessions interleave.
+  from different sessions interleave. In a build where shooting sessions
+  are off (SESSION-AVAIL-003 in that file), session entries and the History
+  card are absent, so the session parts of WORKSPACE-001, WORKSPACE-002,
+  WORKSPACE-011, and WORKSPACE-036 do not apply and History holds timers
+  only.
 
 ### Full-screen workspace actions
 

@@ -352,7 +352,7 @@ struct ExposureCalculatorScreen: View {
                                 )
                             },
                             soundingAlarmTimerID: alarmPlayer.soundingTimerID,
-                            onStopAlarm: { alarmPlayer.stop() }
+                            onStopAlarm: stopAlarmFromMain
                         )
                         .padding(
                             .bottom,
@@ -733,6 +733,13 @@ struct ExposureCalculatorScreen: View {
     /// the open affordance, and any Timers chrome are all hidden.
     static func hasTimerPresentation(in snapshot: BottomSheetWorkspaceSnapshot) -> Bool {
         !snapshot.compactItems.isEmpty
+    }
+
+    /// Silencing a finished timer from its card beside the camera page
+    /// operates a started timer, so it turns ND on (FILTER-ND-OFF-004).
+    private func stopAlarmFromMain() {
+        viewModel.prepareForInput()
+        alarmPlayer.stop()
     }
 
     /// Routes a compact-card tap to the appropriate full-screen
@@ -1874,7 +1881,7 @@ private extension ExposureCalculatorScreen {
                     Self.handleOverflowTap(in: snapshot, store: bottomSheetStateStore)
                 },
                 soundingAlarmTimerID: alarmPlayer.soundingTimerID,
-                onStopAlarm: { alarmPlayer.stop() }
+                onStopAlarm: stopAlarmFromMain
             ),
             rail,
             contentFrame: contentFrame

@@ -753,8 +753,10 @@ public final class ExposureCalculatorViewModel: ObservableObject {
             adjustedShutterAction: FilmModeTimerActionState(
                 targetSeconds: result.resultShutterSeconds,
                 canStartTimer: result.resultShutterSeconds > 0,
-                accessibilityLabel: "Start timer from adjusted shutter",
-                accessibilityHint: "Starts a timer using the ND-adjusted shutter value"
+                accessibilityLabel: isNDOffShown ? "Start timer from shutter without ND" : "Start timer from adjusted shutter",
+                accessibilityHint: isNDOffShown
+                    ? "Starts a timer using the shutter value without ND"
+                    : "Starts a timer using the ND-adjusted shutter value"
             ),
             correctedExposure: reciprocityModel.correctedExposureDisplayState(
                 for: bindingState
@@ -1521,7 +1523,8 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     public var targetShutterDisplayState: TargetShutterDisplayState {
         TargetShutterPresenter.makeDisplayState(
             targetSeconds: targetShutterModel.targetSeconds,
-            comparisonSource: targetShutterComparisonSource
+            comparisonSource: targetShutterComparisonSource,
+            isNDOffShown: isNDOffShown
         )
     }
 

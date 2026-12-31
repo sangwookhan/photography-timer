@@ -4,6 +4,43 @@
 import Foundation
 import PTimerCore
 
+/// What the Adjusted Shutter row's label shows and offers
+/// (FILTER-ND-OFF-003/005). While the shown state is off the row and
+/// every other place that names the result read "Shutter without ND".
+public struct AdjustedShutterLabelState: Equatable, Sendable {
+    public let isNDOffShown: Bool
+    /// False while the ND wheels sum to zero: the label is plain text
+    /// with its ordinary wording (FILTER-ND-OFF-002).
+    public let isPressable: Bool
+
+    public init(isNDOffShown: Bool = false, isPressable: Bool = false) {
+        self.isNDOffShown = isNDOffShown
+        self.isPressable = isPressable
+    }
+
+    /// The result's one-line name: the Target Shutter comparison and
+    /// text for assistive technology.
+    public var name: String {
+        isNDOffShown ? String(localized: "Shutter without ND") : String(localized: "Adjusted Shutter")
+    }
+
+    /// The row label, two lines in English.
+    public var rowTitle: String {
+        isNDOffShown ? String(localized: "Shutter\nwithout ND") : String(localized: "Adjusted\nShutter")
+    }
+
+    /// The state assistive technology reads on the label button.
+    public var accessibilityValue: String {
+        isNDOffShown ? String(localized: "ND off") : String(localized: "ND on")
+    }
+}
+
+extension CameraSlotPageState {
+    public var adjustedShutterLabel: AdjustedShutterLabelState {
+        AdjustedShutterLabelState(isNDOffShown: isNDOffShown, isPressable: isActive && (canTurnNDOff || isNDOffShown))
+    }
+}
+
 /// ND off (FILTER-ND-OFF): the active camera can leave its ND wheels
 /// out of the result while every wheel keeps its selection. It is a
 /// temporary result state (SHELL-064) that helps one action, starting
@@ -81,6 +118,19 @@ extension ExposureCalculatorViewModel {
         isNDOffPreviewing = false
         ndOffCameraSlotID = wasOff ? nil : cameraSlotSessionModel.activeSlotID
         invalidateRequiredNDGuidance()
+    }
+
+    /// The shutter without ND that Shooting Filters shows
+    /// (FILTER-ND-OFF-008): Base Shutter adjusted by the working
+    /// auxiliary selection alone, before any reciprocity correction.
+    /// The same calculation as Main's row of that name.
+    public func shutterWithoutND(mounts: [MountedAuxiliaryFilter]) -> ExposureTimeNotation? {
+        let result = calculatorModel.calculate(
+            baseShutterSeconds: calculatorModel.effectiveBaseShutter,
+            ndStep: NDStep(stops: auxiliaryFiltersSubtotal(mounts))
+        )
+        guard case .success(let value) = result else { return nil }
+        return ExposureTimeNotation(seconds: value.resultShutterSeconds)
     }
 
     /// The filter entries a timer records: the mounted auxiliary items

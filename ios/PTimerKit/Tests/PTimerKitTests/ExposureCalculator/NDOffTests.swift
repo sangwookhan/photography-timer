@@ -131,7 +131,13 @@ final class NDOffTests: XCTestCase {
         let off = try XCTUnwrap(viewModel.filmModeExposureResultState)
         let reference = try XCTUnwrap(zeroWheels.filmModeExposureResultState)
         let corrected = try XCTUnwrap(off.correctedExposure.correctedExposureSeconds)
-        XCTAssertEqual(off, reference, "Reciprocity and Corrected Exposure equal the zero-wheel result.")
+        // Everything but the wording of the Adjusted Shutter timer
+        // button, which names the row (FILTER-ND-OFF-005).
+        XCTAssertEqual(off.adjustedShutterSeconds, reference.adjustedShutterSeconds)
+        XCTAssertEqual(off.adjustedShutterAction.targetSeconds, reference.adjustedShutterAction.targetSeconds)
+        XCTAssertEqual(off.reciprocityState, reference.reciprocityState)
+        XCTAssertEqual(off.correctedExposure, reference.correctedExposure, "Reciprocity and Corrected Exposure equal the zero-wheel result.")
+        XCTAssertEqual(off.correctedExposureAction, reference.correctedExposureAction)
         XCTAssertEqual(off.adjustedShutterSeconds, pow(2, 2.5), accuracy: 1e-9)
         XCTAssertGreaterThan(corrected, off.adjustedShutterSeconds, "The film applies a numeric correction here.")
         XCTAssertEqual(viewModel.targetShutterDisplayState, zeroWheels.targetShutterDisplayState)
@@ -305,6 +311,89 @@ final class NDOffTests: XCTestCase {
         guided.beginNDOffPreview()
         XCTAssertEqual(guided.requiredNDGuidancePhase, .ordinary)
         XCTAssertTrue(guided.isNDOffShown)
+    }
+
+    // MARK: V1 — wording
+
+    func testAdjustedShutterWordingFollowsShownNDState() throws {
+        let viewModel = try makeScene(base: thirtieth, wheels: [10, 6], auxiliary: [2.5]).viewModel
+        let slotID = try XCTUnwrap(viewModel.activeCameraSlotID)
+        viewModel.setTargetShutter(60)
+        func label() -> AdjustedShutterLabelState { viewModel.cameraSlotPageState(for: slotID).adjustedShutterLabel }
+        func comparisonName() -> String? {
+            guard case .available(let state) = viewModel.targetShutterDisplayState else { return nil }
+            return state.comparison?.label
+        }
+        let on = AdjustedShutterLabelState(isNDOffShown: false, isPressable: true)
+        let off = AdjustedShutterLabelState(isNDOffShown: true, isPressable: true)
+        XCTAssertEqual([on.rowTitle, on.name, on.accessibilityValue], ["Adjusted\nShutter", "Adjusted Shutter", "ND on"])
+        XCTAssertEqual([off.rowTitle, off.name, off.accessibilityValue], ["Shutter\nwithout ND", "Shutter without ND", "ND off"])
+
+        // On, previewing, off: the row, the Target comparison and the
+        // text for assistive technology change together.
+        XCTAssertEqual(label(), on)
+        XCTAssertEqual(comparisonName(), "Adjusted Shutter")
+        viewModel.beginNDOffPreview()
+        XCTAssertEqual(label(), off)
+        XCTAssertEqual(comparisonName(), "Shutter without ND")
+        viewModel.cancelNDOffPreview()
+        XCTAssertEqual(label(), on)
+        viewModel.toggleNDOff()
+        XCTAssertEqual(label(), off)
+        XCTAssertEqual(comparisonName(), "Shutter without ND")
+
+        // The same switch through assistive technology turns ND on.
+        viewModel.toggleNDOff()
+        XCTAssertEqual(label(), on)
+        XCTAssertEqual(comparisonName(), "Adjusted Shutter")
+
+        // Film: the Adjusted Shutter row's timer button follows.
+        viewModel.selectPresetFilm(try XCTUnwrap(viewModel.availablePresetFilms.first { $0.canonicalStockName == "Tri-X 400" }))
+        XCTAssertEqual(viewModel.filmModeExposureResultState?.adjustedShutterAction.accessibilityLabel, "Start timer from adjusted shutter")
+        viewModel.toggleNDOff()
+        XCTAssertEqual(viewModel.filmModeExposureResultState?.adjustedShutterAction.accessibilityLabel, "Start timer from shutter without ND")
+
+        // ND wheels summing to zero: plain text, ordinary wording.
+        let zero = try makeScene(base: thirtieth, wheels: [0], auxiliary: [2.5]).viewModel
+        let zeroLabel = zero.cameraSlotPageState(for: try XCTUnwrap(zero.activeCameraSlotID)).adjustedShutterLabel
+        XCTAssertEqual(zeroLabel, AdjustedShutterLabelState(isNDOffShown: false, isPressable: false))
+
+        // Korean, from the app's string catalog.
+        let catalog = SharedFixtureLocator.fixturesRoot()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("ios/PTimer/Resources/Localizable.xcstrings")
+        let strings = try XCTUnwrap(
+            (JSONSerialization.jsonObject(with: Data(contentsOf: catalog)) as? [String: Any])?["strings"] as? [String: Any]
+        )
+        func korean(_ key: String) -> String? {
+            (((strings[key] as? [String: Any])?["localizations"] as? [String: Any])?["ko"] as? [String: Any])
+                .flatMap { ($0["stringUnit"] as? [String: Any])?["value"] as? String }
+        }
+        XCTAssertEqual([on.rowTitle, on.name].map(korean), ["ND 적용 셔터", "ND 적용 셔터"])
+        XCTAssertEqual([off.rowTitle, off.name].map(korean), ["ND 제외 셔터", "ND 제외 셔터"])
+    }
+
+    // MARK: V5 — Shooting Filters
+
+    func testShutterWithoutNDFollowsWorkingSelection() throws {
+        let scene = try makeScene(base: thirtieth, wheels: [10, 6], auxiliary: [2.5])
+        let viewModel = scene.viewModel
+        viewModel.selectPresetFilm(try XCTUnwrap(viewModel.availablePresetFilms.first { $0.canonicalStockName == "Tri-X 400" }))
+        let working = viewModel.mountedAuxiliaryFilters.map(\.mount)
+        XCTAssertEqual(working.count, 1)
+
+        // It follows the working selection, whatever is committed, and
+        // is the value before reciprocity even with a film.
+        XCTAssertEqual(viewModel.shutterWithoutND(mounts: [])?.fullText, "1/30 (0.033s)")
+        XCTAssertEqual(viewModel.shutterWithoutND(mounts: working)?.fullText, "1/5 (0.189s)")
+
+        // Main's row of that name shows the same value.
+        viewModel.toggleNDOff()
+        XCTAssertEqual(
+            viewModel.filmModeExposureResultState.map { ExposureTimeNotation(seconds: $0.adjustedShutterSeconds).fullText },
+            "1/5 (0.189s)"
+        )
+        XCTAssertEqual(viewModel.shutterWithoutND(mounts: working)?.fullText, "1/5 (0.189s)", "It does not depend on the ND state.")
     }
 
     // MARK: - Helpers

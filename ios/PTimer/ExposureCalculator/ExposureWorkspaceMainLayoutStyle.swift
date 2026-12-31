@@ -1003,6 +1003,7 @@ struct VariableSectionView: View {
     var requiredNDGeneration: Int = 0
     var onRequiredNDTransitionComplete: (RequiredNDGuidanceModel.Phase, Int) -> Void = { _, _ in }
     var onFilterStatusInteraction: () -> Void = {}
+    var ndOff = NDWheelOffDisplay()
     let style: ExposureWorkspaceMainLayoutStyle
 
     /// Candidate choice while the Plus wheel is being browsed
@@ -1101,6 +1102,7 @@ struct VariableSectionView: View {
                         if $0 != nil { onFilterStatusInteraction() }
                     },
                     totalDisplayState: ndStackTotalDisplayState,
+                    ndOff: ndOff,
                     pickerHeight: style.pickerHeight,
                     style: style
                 )
@@ -1466,6 +1468,7 @@ private struct NDFilterGroupView: View {
     /// which renders it in the status region (FILTER-PLUS-002).
     let onBrowsingChoiceChanged: (FilterPlusChoice?) -> Void
     let totalDisplayState: NDStackTotalDisplayState
+    let ndOff: NDWheelOffDisplay
     let pickerHeight: CGFloat
     let style: ExposureWorkspaceMainLayoutStyle
 
@@ -1543,6 +1546,7 @@ private struct NDFilterGroupView: View {
                         onTouchEnded: { onWheelTouchEnded(slot.id) },
                         onOverscrollReleased: { onWheelOverscrollReleased(slot.id, $0) },
                         totalDisplayState: totalDisplayState,
+                        ndOff: ndOff,
                         pickerHeight: pickerHeight,
                         style: style
                     )
@@ -1599,6 +1603,41 @@ private struct NDFilterGroupView: View {
         return Text(
             "\(totalDisplayState.wheelCount) filters, total \(totalDisplayState.totalStopsText) stops"
         )
+    }
+}
+
+/// How the ND wheels show ND off (FILTER-ND-OFF-004/005): dimmed while
+/// the shown state is off, covered while the applied state is off.
+struct NDWheelOffDisplay {
+    static let dimmedOpacity: Double = 0.4
+
+    var isShown = false
+    var isApplied = false
+    var onTurnOn: () -> Void = {}
+}
+
+/// Covers one wheel's viewport while ND is off. A touch that reaches it
+/// turns ND on and goes no further, so the wheel does not move. The
+/// camera pager, an ancestor, still sees a sideways swipe.
+struct NDOffWheelCover: UIViewRepresentable {
+    let onTouch: () -> Void
+
+    func makeUIView(context: Context) -> CoverView {
+        let view = CoverView()
+        view.onTouch = onTouch
+        return view
+    }
+
+    func updateUIView(_ view: CoverView, context: Context) {
+        view.onTouch = onTouch
+    }
+
+    final class CoverView: UIView {
+        var onTouch: () -> Void = {}
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            onTouch()
+        }
     }
 }
 
@@ -1675,6 +1714,7 @@ private struct NDWheelView: View {
     /// value so a successful assistive adjustment ends with the Total
     /// (FILTER-A11Y-005).
     let totalDisplayState: NDStackTotalDisplayState
+    let ndOff: NDWheelOffDisplay
     let pickerHeight: CGFloat
     let style: ExposureWorkspaceMainLayoutStyle
 
@@ -1741,6 +1781,7 @@ private struct NDWheelView: View {
                 Text(trackedDisplay.typeLabel)
                     .font(style.filterWheelLabelFont)
                     .foregroundStyle(.secondary)
+                    .strikethrough(ndOff.isShown)
                 if let modeLabel = trackedDisplay.modeLabel {
                     Text(modeLabel)
                         .font(style.filterWheelLabelFont)
@@ -1755,6 +1796,10 @@ private struct NDWheelView: View {
 
             wheel
         }
+        // Not applied while the shown state is off: dimmed, with the
+        // retained selection still readable (FILTER-ND-OFF-005).
+        .opacity(ndOff.isShown ? NDWheelOffDisplay.dimmedOpacity : 1)
+        .animation(.easeInOut(duration: 0.15), value: ndOff.isShown)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(wheelAccessibilityLabel))
         // The dynamic value VoiceOver speaks after each successful
@@ -1826,6 +1871,15 @@ private struct NDWheelView: View {
                 style: style,
                 layout: layout
             )
+        }
+        .overlay {
+            // While ND is off the first touch on a wheel only turns ND
+            // on; the cover keeps that touch from the wheel
+            // (FILTER-ND-OFF-004).
+            if ndOff.isApplied {
+                NDOffWheelCover(onTouch: ndOff.onTurnOn)
+                    .accessibilityHidden(true)
+            }
         }
     }
 

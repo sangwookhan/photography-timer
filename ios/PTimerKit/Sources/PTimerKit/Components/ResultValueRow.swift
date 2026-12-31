@@ -34,14 +34,87 @@ public struct ResultRowLayout: Sendable {
     }
 }
 
+/// Makes a result row's label a button (FILTER-ND-OFF-003): the host
+/// learns when the press starts and ends, and when it is released
+/// inside. A press the system cancels — a sideways drag that turns the
+/// page, a call — ends without `onActivate`.
+public struct ResultRowLabelAction {
+    /// Draws the label in the emphasis color: the row is showing its
+    /// temporary value.
+    public var isEmphasized: Bool
+    public var accessibilityLabel: String
+    public var accessibilityValue: String
+    public var accessibilityHint: String
+    public var accessibilityIdentifier: String
+    public var onPressChanged: (Bool) -> Void
+    public var onActivate: () -> Void
+
+    public init(
+        isEmphasized: Bool,
+        accessibilityLabel: String,
+        accessibilityValue: String,
+        accessibilityHint: String,
+        accessibilityIdentifier: String,
+        onPressChanged: @escaping (Bool) -> Void,
+        onActivate: @escaping () -> Void
+    ) {
+        self.isEmphasized = isEmphasized
+        self.accessibilityLabel = accessibilityLabel
+        self.accessibilityValue = accessibilityValue
+        self.accessibilityHint = accessibilityHint
+        self.accessibilityIdentifier = accessibilityIdentifier
+        self.onPressChanged = onPressChanged
+        self.onActivate = onActivate
+    }
+}
+
+private struct ResultRowLabelPressStyle: ButtonStyle {
+    let onPressChanged: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .onChange(of: configuration.isPressed) { _, isPressed in
+                onPressChanged(isPressed)
+            }
+    }
+}
+
 private struct ResultRowLabel: View {
+    /// The smallest comfortable interactive height (SHELL-030).
+    static let minimumTargetHeight: CGFloat = 44
+
     let title: String
     let labelColumnWidth: CGFloat
+    let rowMinHeight: CGFloat
+    let action: ResultRowLabelAction?
 
     var body: some View {
+        if let action {
+            // The target reaches above and below a row lower than 44
+            // points; the row keeps its height.
+            let reach = max(0, (Self.minimumTargetHeight - rowMinHeight) / 2)
+            Button(action: action.onActivate) {
+                text(color: action.isEmphasized ? Color.orange : Color.accentColor)
+                    .frame(minHeight: rowMinHeight)
+                    .padding(.vertical, reach)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(ResultRowLabelPressStyle(onPressChanged: action.onPressChanged))
+            .padding(.vertical, -reach)
+            .accessibilityLabel(action.accessibilityLabel)
+            .accessibilityValue(action.accessibilityValue)
+            .accessibilityHint(action.accessibilityHint)
+            .accessibilityIdentifier(action.accessibilityIdentifier)
+        } else {
+            text(color: .secondary)
+        }
+    }
+
+    private func text(color: Color) -> some View {
         Text(title)
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(color)
             // PTIMER-183: English labels keep their intentional two-line
             // layout (an explicit newline in the source string). Localized
             // labels drop that newline in translation and prefer one line,
@@ -79,6 +152,7 @@ public struct ResultValueRow: View {
     }
 
     private let title: String
+    private let labelAction: ResultRowLabelAction?
     private let value: Value
     private let valueAccessibilityIdentifier: String
     private let canStartTimer: Bool
@@ -93,6 +167,7 @@ public struct ResultValueRow: View {
 
     public init(
         title: String,
+        labelAction: ResultRowLabelAction? = nil,
         value: Value,
         valueAccessibilityIdentifier: String,
         canStartTimer: Bool,
@@ -103,6 +178,7 @@ public struct ResultValueRow: View {
         layout: ResultRowLayout
     ) {
         self.title = title
+        self.labelAction = labelAction
         self.value = value
         self.valueAccessibilityIdentifier = valueAccessibilityIdentifier
         self.canStartTimer = canStartTimer
@@ -115,7 +191,12 @@ public struct ResultValueRow: View {
 
     public var body: some View {
         HStack(spacing: Self.columnSpacing) {
-            ResultRowLabel(title: title, labelColumnWidth: layout.labelColumnWidth)
+            ResultRowLabel(
+                title: title,
+                labelColumnWidth: layout.labelColumnWidth,
+                rowMinHeight: layout.rowMinHeight,
+                action: labelAction
+            )
 
             switch value {
             case let .duration(notation, color):

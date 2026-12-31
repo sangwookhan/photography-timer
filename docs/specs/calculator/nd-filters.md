@@ -95,7 +95,8 @@ construction rather than by clamping after the fact.
 - **ND-STACK-002** — The effective ND value shall be the sum, in stops, of
   every ND wheel's committed value plus mounted auxiliary contributions
   defined in `filter-sets.md`; only this combined sum shall be passed into
-  exposure calculation.
+  exposure calculation. While the camera's ND is off (`filter-sets.md`,
+  FILTER-ND-OFF-001), the ND wheels' values are left out of that sum.
 - **ND-STACK-003** — The stack's sum shall never exceed 30 stops. Each
   wheel's selectable range is truncated to the budget remaining after the
   other ND wheels' committed values and mounted auxiliary contributions
@@ -173,6 +174,8 @@ construction rather than by clamping after the fact.
   non-blocking overlay shall show the effective total in stops (`Total N
   stops`), updating live during interaction and fading out shortly after the
   last change. At the 30-stop cap it shall read `Total 30 stops · Maximum`.
+  While ND is shown off, the total and the marker follow `filter-sets.md`
+  FILTER-ND-OFF-005.
   The overlay shall never intercept touch. FILTER-STACK-008 owns the common
   status-row geometry and Total prominence, including mixed/auxiliary stacks.
   During qualifying Base interaction, `target-shutter.md` TARGET-ND-GUIDE

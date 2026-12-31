@@ -45,8 +45,9 @@ extension ExposureTimeNotation {
             .appending(safeSeconds >= Double(secondsPerDay) ? " \(clock)" : clock)
     }
 
-    /// Compact card: one decimal under 10 s, then whole seconds, then at
-    /// most two units. Months read `mo`, never the `m` of minutes.
+    /// Compact card and canceled record: one decimal under 10 s, then whole
+    /// seconds, a clock from 1 minute up to 1 day, then at most two units.
+    /// Months read `mo`, never the `m` of minutes.
     public static func compactTimeLeftText(seconds: Double) -> String {
         let clamped = max(seconds, 0)
 
@@ -62,6 +63,15 @@ extension ExposureTimeNotation {
 
         if roundedDown < 3_600 {
             return String(format: "%02d:%02d", roundedDown / 60, roundedDown % 60)
+        }
+
+        if roundedDown < 86_400 {
+            return String(
+                format: "%02d:%02d:%02d",
+                roundedDown / 3_600,
+                roundedDown % 3_600 / 60,
+                roundedDown % 60
+            )
         }
 
         let units: [(label: String, seconds: Int)] = [

@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -440,7 +441,7 @@ private fun MiniTimerCard(
     val primaryText = when (card.status) {
         TimerStatus.completed -> stringResource(R.string.status_done)
         TimerStatus.canceled -> stringResource(R.string.status_canceled)
-        else -> ExposureTimeNotation.timeLeftText(card.remainingSeconds)
+        else -> ExposureTimeNotation.compactTimeLeftText(card.remainingSeconds)
     }
     val primaryStyle = MaterialTheme.typography.titleMedium.copy(
         fontSize = if (readablePhoneText) 18.sp else MaterialTheme.typography.titleMedium.fontSize,
@@ -449,10 +450,21 @@ private fun MiniTimerCard(
     )
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    // Keep full precision. Widen only the phone strip's card, never the existing side rail.
+    // Widen only the phone strip's card, never the existing side rail. From one
+    // hour it has room for `HH:MM:SS` in every state, so its width does not change
+    // when `1d` becomes `23:59:59` or the timer ends.
     val cardWidth = if (readablePhoneText) {
-        val widest = maxOf(primaryText.length, ExposureTimeNotation.timeLeftText(card.durationSeconds).length)
-        val measured = measurer.measure("8".repeat(widest), primaryStyle, maxLines = 1, softWrap = false).size.width
+        fun widthOf(text: String, style: TextStyle) =
+            measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
+        val timeLength = maxOf(
+            if (terminal) 0 else primaryText.length,
+            ExposureTimeNotation.compactTimeLeftText(card.durationSeconds).length,
+            if (card.durationSeconds >= 3_600) "HH:MM:SS".length else 0,
+        )
+        val measured = maxOf(
+            widthOf("8".repeat(timeLength), primaryStyle.copy(fontFamily = FontFamily.Monospace)),
+            widthOf(primaryText, primaryStyle),
+        )
         maxOf(96.dp, with(density) { measured.toDp() } + 22.dp)
     } else 96.dp
     // Tall portrait card mirroring the iOS compact dock, top→bottom:
@@ -472,7 +484,9 @@ private fun MiniTimerCard(
         border = if (isAlarmSounding) BorderStroke(2.dp, MaterialTheme.colorScheme.error) else null,
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 9.dp),
+            // The 96 dp card holds `HH:MM:SS` only with the narrower sides.
+            modifier = Modifier.fillMaxSize()
+                .padding(horizontal = if (readablePhoneText) 10.dp else 8.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             // Top row: status dot + label (left), compact total/reference time
@@ -819,7 +833,7 @@ private fun TimerCard(
                     if (leftSeconds != null) {
                         stringResource(
                             R.string.timer_canceled_left,
-                            time, rel, ExposureTimeNotation.timeLeftText(leftSeconds),
+                            time, rel, ExposureTimeNotation.compactTimeLeftText(leftSeconds),
                         )
                     } else {
                         stringResource(R.string.timer_canceled, time, rel)

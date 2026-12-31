@@ -1,7 +1,8 @@
 // Copyright © 2026 Sangwook Han
 // SPDX-License-Identifier: Apache-2.0
 
-import CoreGraphics
+import PTimerKit
+import UIKit
 import XCTest
 @testable import PTimer
 
@@ -63,5 +64,27 @@ final class CompactTimerRailPlacementTests: XCTestCase {
         XCTAssertEqual(CompactTimerCardRailView.visibleCardCount(itemCount: 3, hiddenCount: 0, availableHeight: 3 * 116 + 2 * 10), 3)
         // One slot: only the overflow entry.
         XCTAssertEqual(CompactTimerCardRailView.visibleCardCount(itemCount: 2, hiddenCount: 0, availableHeight: 130), 0)
+    }
+
+    /// WORKSPACE-MINI-008: at the default text size a long clock and a long
+    /// two-unit time left stay whole on the strip card and on the narrowest
+    /// rail card. Times left of 100 years or more are wider and not covered.
+    func testCompactCardFitsHourTimeLeft() {
+        let size = UIFont.preferredFont(
+            forTextStyle: .title3,
+            compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)
+        ).pointSize
+        let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .bold)
+        for cardWidth in [BottomSheetCompactDockMetrics.timerCardWidth, 64] {
+            let fit = CompactTimeLeftFit(cardWidth: cardWidth)
+            for text in ["23:59:59", "11mo 29d"] {
+                let width = (text as NSString).size(withAttributes: [.font: font]).width
+                XCTAssertLessThan(
+                    width * fit.minimumScale,
+                    cardWidth - 2 * fit.inset,
+                    "\(text) on a \(cardWidth) pt card"
+                )
+            }
+        }
     }
 }

@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
@@ -30,16 +31,21 @@ import org.junit.Test
 class TimerNotationLayoutTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun state(seconds: Double, subtitle: String) = ShootingUiState(
+    private fun state(
+        seconds: Double,
+        subtitle: String,
+        left: Double = 7.0,
+        status: TimerStatus = TimerStatus.paused,
+    ) = ShootingUiState(
         active = listOf(
             TimerCardState(
                 id = UUID.randomUUID(),
                 order = 1,
                 identity = TimerIdentity(title = "Camera 1", subtitle = subtitle, filmName = "No film"),
-                status = TimerStatus.paused,
-                remainingSeconds = 7.0,
+                status = status,
+                remainingSeconds = left,
                 endDate = Instant.EPOCH,
-                remainingAtCancelSeconds = null,
+                remainingAtCancelSeconds = left.takeIf { status == TimerStatus.canceled },
                 durationSeconds = seconds,
             ),
         ),
@@ -49,14 +55,18 @@ class TimerNotationLayoutTest {
     private fun boundsOf(text: String): Rect =
         rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
-    private fun wholeBounds(text: String): Rect {
-        val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+    private fun layoutOf(text: String): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
-        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
-        val layout = layouts.single()
+        rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        return layouts.single()
+    }
+
+    private fun wholeBounds(text: String): Rect {
+        val layout = layoutOf(text)
         assertTrue("$text is cut", ceil(layout.multiParagraph.maxIntrinsicWidth) <= layout.size.width)
         assertEquals(text, 1, layout.lineCount)
-        return node.boundsInRoot
+        return boundsOf(text)
     }
 
     @Test fun exposureLineKeepsTheCardsSize() {
@@ -103,5 +113,53 @@ class TimerNotationLayoutTest {
             rule.waitForIdle()
             wholeBounds(text)
         }
+    }
+
+    @Test fun miniCardShowsItsWholeTimeLeft() {
+        val shown = mutableStateOf(state(1.0, ""))
+        val isPhoneStrip = mutableStateOf(false)
+        rule.setContent {
+            PTimerTheme { MiniTimerBar(state = shown.value, onOpen = {}, readablePhoneText = isPhoneStrip.value) }
+        }
+        fun show(duration: Double, left: Double, status: TimerStatus = TimerStatus.paused) {
+            rule.runOnIdle { shown.value = state(duration, "", left = left, status = status) }
+            rule.waitForIdle()
+        }
+        val day = 86_400.0
+        for (phoneStrip in listOf(false, true)) {
+            rule.runOnIdle { isPhoneStrip.value = phoneStrip }
+            for ((duration, left, text) in listOf(
+                Triple(9_600.0, 9_544.557, "02:39:04"),
+                Triple(day, day - 0.1, "23:59:59"),
+                Triple(400 * day, 359 * day, "11mo 29d"),
+            )) {
+                show(duration, left)
+                wholeBounds(text)
+            }
+        }
+
+        // The phone strip's card keeps its width while a one-day timer runs and ends.
+        fun cardWidth() = rule.onNode(hasClickAction()).fetchSemanticsNode().boundsInRoot.width
+        // The total reads "1d" too, so the time left is not looked up by its text here.
+        show(day, day)
+        val full = cardWidth()
+        show(day, day - 0.1)
+        assertEquals(full, cardWidth(), 0f)
+        show(day, day - 0.1, TimerStatus.canceled)
+        assertEquals(full, cardWidth(), 0f)
+
+        // Under an hour, a canceled card is only as wide as its own word needs.
+        show(200.0, 100.0, TimerStatus.canceled)
+        val word = ceil(layoutOf("Canceled").multiParagraph.maxIntrinsicWidth)
+        with(rule.density) { assertTrue(cardWidth() <= maxOf(96.dp.toPx(), word + 22.dp.toPx()) + 1f) }
+    }
+
+    @Test fun canceledRecordUsesCompactTimeLeft() {
+        val shown = state(9_600.0, "", left = 9_544.557, status = TimerStatus.canceled)
+        rule.setContent {
+            PTimerTheme { FullTimerList(state = shown, onEvent = {}, onCollapse = {}, focusId = null) }
+        }
+        rule.onNodeWithText("02:39:04", substring = true, useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("02:39:04.", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 }

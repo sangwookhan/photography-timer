@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    { "seconds": -1, "text": "0.0s" },
+    { "seconds": 0, "text": "0.0s" },
+    { "seconds": 0.25, "text": "0.3s" },
+    { "seconds": 9.64, "text": "9.6s" },
+    { "seconds": 9.97, "text": "10.0s" },
+    { "seconds": 10.9, "text": "10s" },
+    { "seconds": 59.9996, "text": "59s" },
+    { "seconds": 60, "text": "01:00" },
+    { "seconds": 187.5, "text": "03:07" },
+    { "seconds": 3599.9996, "text": "59:59" },
+    { "seconds": 3600, "text": "01:00:00" },
+    { "seconds": 9544.557, "text": "02:39:04" },
+    { "seconds": 86399.9, "text": "23:59:59" },
+    { "seconds": 86400, "text": "1d" },
+    { "seconds": 86700, "text": "1d 5m" },
+    { "seconds": 367200, "text": "4d 6h" },
+    { "seconds": 4924800, "text": "1mo 27d" },
+    { "seconds": 33523200, "text": "1y 23d" }
+  ]
+}

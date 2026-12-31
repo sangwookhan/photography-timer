@@ -118,6 +118,20 @@ class ExposureTimeNotationTest {
         assertEquals(listOf(bound), bound.unbrokenPieces)
     }
 
+    /** WORKSPACE-MINI-008: one compact form for the time left on iOS and Android. */
+    @Test
+    fun compactTimeLeftMatchesSharedExamples() {
+        val cases = SharedFixture.load("compact-time-left.json")["cases"]!!.jsonArray.map { it.jsonObject }
+        assertTrue(cases.isNotEmpty())
+        for (case in cases) {
+            val seconds = case.getValue("seconds").jsonPrimitive.double
+            assertEquals("$seconds", case.getValue("text").jsonPrimitive.content, ExposureTimeNotation.compactTimeLeftText(seconds))
+        }
+        for (seconds in listOf(Double.NaN, Double.POSITIVE_INFINITY)) {
+            assertEquals("$seconds", "0.0s", ExposureTimeNotation.compactTimeLeftText(seconds))
+        }
+    }
+
     /** EXPOSURE-066: the time left keeps its own text, without fractions or parentheses. */
     @Test
     fun timeLeftTextIsUnchanged() {
@@ -134,6 +148,7 @@ class ExposureTimeNotationTest {
             200.0 to "03:20",
             128.25 to "02:08.250",
             3_728.0 to "01:02:08",
+            9_544.557 to "02:39:04.557",
             388 * 86_400.0 to "1y 23d 00:00:00",
         )) {
             assertEquals("$seconds", expected, text(seconds))

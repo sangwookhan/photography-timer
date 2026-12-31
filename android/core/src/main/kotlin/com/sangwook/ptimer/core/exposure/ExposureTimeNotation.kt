@@ -194,6 +194,33 @@ data class ExposureTimeNotation private constructor(
             return "00:$secondText"
         }
 
+        /**
+         * The time left on a compact card and in a canceled record
+         * (WORKSPACE-MINI-008): one decimal under 10 s, then whole units with
+         * the rest dropped. Port of iOS `compactTimeLeftText`.
+         */
+        fun compactTimeLeftText(seconds: Double): String {
+            val safeSeconds = nonNegative(seconds)
+            if (safeSeconds < 10) return String.format(Locale.ROOT, "%.1fs", roundedUp(safeSeconds * 10) / 10)
+
+            val total = safeSeconds.toLong()
+            if (total < 60) return "${total}s"
+            if (total < 3_600) return String.format(Locale.ROOT, "%02d:%02d", total / 60, total % 60)
+            if (total < 86_400) {
+                return String.format(Locale.ROOT, "%02d:%02d:%02d", total / 3_600, total % 3_600 / 60, total % 60)
+            }
+
+            var remainder = total
+            return COMPACT_UNITS.mapNotNull { (unitSeconds, label) ->
+                val count = remainder / unitSeconds
+                remainder %= unitSeconds
+                if (count > 0) "$count$label" else null
+            }.take(2).joinToString(" ")
+        }
+
+        private val COMPACT_UNITS =
+            listOf(31_536_000L to "y", 2_592_000L to "mo", 86_400L to "d", 3_600L to "h", 60L to "m")
+
         private const val TIME_LEFT_TOLERANCE = 0.000_001
 
         private fun nonNegative(seconds: Double): Double =

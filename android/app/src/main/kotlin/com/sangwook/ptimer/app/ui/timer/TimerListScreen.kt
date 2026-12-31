@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -453,17 +454,17 @@ private fun MiniTimerCard(
     // hour it has room for `HH:MM:SS` in every state, so its width does not change
     // when `1d` becomes `23:59:59` or the timer ends.
     val cardWidth = if (readablePhoneText) {
-        val widest = maxOf(
-            primaryText.length,
+        fun widthOf(text: String, style: TextStyle) =
+            measurer.measure(text, style, maxLines = 1, softWrap = false).size.width
+        val timeLength = maxOf(
+            if (terminal) 0 else primaryText.length,
             ExposureTimeNotation.compactTimeLeftText(card.durationSeconds).length,
             if (card.durationSeconds >= 3_600) "HH:MM:SS".length else 0,
         )
-        val measured = measurer.measure(
-            "8".repeat(widest),
-            primaryStyle.copy(fontFamily = FontFamily.Monospace),
-            maxLines = 1,
-            softWrap = false,
-        ).size.width
+        val measured = maxOf(
+            widthOf("8".repeat(timeLength), primaryStyle.copy(fontFamily = FontFamily.Monospace)),
+            widthOf(primaryText, primaryStyle),
+        )
         maxOf(96.dp, with(density) { measured.toDp() } + 22.dp)
     } else 96.dp
     // Tall portrait card mirroring the iOS compact dock, top→bottom:

@@ -55,14 +55,18 @@ class TimerNotationLayoutTest {
     private fun boundsOf(text: String): Rect =
         rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
-    private fun wholeBounds(text: String): Rect {
-        val node = rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+    private fun layoutOf(text: String): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
-        node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
-        val layout = layouts.single()
+        rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        return layouts.single()
+    }
+
+    private fun wholeBounds(text: String): Rect {
+        val layout = layoutOf(text)
         assertTrue("$text is cut", ceil(layout.multiParagraph.maxIntrinsicWidth) <= layout.size.width)
         assertEquals(text, 1, layout.lineCount)
-        return node.boundsInRoot
+        return boundsOf(text)
     }
 
     @Test fun exposureLineKeepsTheCardsSize() {
@@ -143,6 +147,11 @@ class TimerNotationLayoutTest {
         assertEquals(full, cardWidth(), 0f)
         show(day, day - 0.1, TimerStatus.canceled)
         assertEquals(full, cardWidth(), 0f)
+
+        // Under an hour, a canceled card is only as wide as its own word needs.
+        show(200.0, 100.0, TimerStatus.canceled)
+        val word = ceil(layoutOf("Canceled").multiParagraph.maxIntrinsicWidth)
+        with(rule.density) { assertTrue(cardWidth() <= maxOf(96.dp.toPx(), word + 22.dp.toPx()) + 1f) }
     }
 
     @Test fun canceledRecordUsesCompactTimeLeft() {

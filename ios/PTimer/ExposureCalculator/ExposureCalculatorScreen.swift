@@ -596,6 +596,7 @@ struct ExposureCalculatorScreen: View {
         .onDisappear { viewModel.invalidateRequiredNDGuidance() }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase != .active { viewModel.invalidateRequiredNDGuidance() }
+            if newPhase != .active { viewModel.prepareForInput() }
             guard newPhase == .active else {
                 return
             }

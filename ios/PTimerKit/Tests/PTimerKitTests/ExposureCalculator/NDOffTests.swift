@@ -242,8 +242,8 @@ final class NDOffTests: XCTestCase {
         XCTAssertEqual(try seconds(viewModel), onSeconds)
 
         // Screen-side inputs call the same place: opening Shooting
-        // Filters, then the app leaving the foreground.
-        for _ in ["Shooting Filters", "leaving the foreground"] {
+        // Filters, then the scene phase leaving active.
+        for _ in ["Shooting Filters", "scene phase not active"] {
             viewModel.toggleNDOff()
             XCTAssertTrue(viewModel.isNDOffApplied)
             viewModel.prepareForInput()

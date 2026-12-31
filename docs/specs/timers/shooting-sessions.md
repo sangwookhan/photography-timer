@@ -13,6 +13,7 @@
 | SESSION-NOTE | The text note kept with a session, its retention and durability |
 | SESSION-PERSIST | Membership durability and failure behavior |
 | SESSION-DEBUG | Shortened session windows in iPhone debug builds |
+| SESSION-AVAIL | The shooting record feature flag: which builds provide the capability, and what an off build keeps |
 
 ## Purpose
 
@@ -23,6 +24,53 @@ and read it later, and can start by writing the note before any timer. A session
 all exposures were made at one place or on one physical outing.
 
 ## Requirements
+
+### Availability
+
+- **SESSION-AVAIL-001** — This capability is behind the shooting record
+  feature flag (`cross-cutting/feature-flags.md`). Under FLAG-002 it is on
+  in development (debug) builds and off in every release build, on iOS and
+  Android alike, on every distribution path.
+- **SESSION-AVAIL-002** — Every other requirement in this document applies
+  only while the capability is on. Where `shooting/reset.md` and
+  `timers/workspace.md` name the note action or session entries, those
+  clauses apply to the controls that remain while it is off.
+- **SESSION-AVAIL-003** — While off, no session surface shall be present: the
+  shooting-screen note action and its input, session names and the pending or
+  unassigned cues on Timer records, session links and destinations, session
+  entries in History, the History card of WORKSPACE-036, assignment retry,
+  and the debug toggle of SESSION-DEBUG-001. No empty space shall be kept for
+  a removed surface. On the shooting screen the camera name shall take the
+  note action's width and Settings shall stay in place.
+- **SESSION-AVAIL-004** — While off, starting or repeating a timer shall
+  record no session activity and create no membership or unfinished
+  assignment. Unfinished assignments shall not be retried, and notes shall
+  be neither read nor written.
+- **SESSION-AVAIL-005** — Being off shall not change ordinary timer use:
+  starting, the notice and stopped countdown when a new Timer record cannot
+  be saved (SESSION-PERSIST-007), pausing and resuming, the pause deadline
+  and automatic cancellation under `timers/lifecycle.md`, repeating,
+  deleting, alerts, and the chronological History of WORKSPACE-011 and
+  WORKSPACE-012.
+- **SESSION-AVAIL-006** — Being off shall not delete, rewrite, or convert
+  stored session identities, confirmed memberships, unfinished assignments,
+  recorded activities, or notes, and shall not change the stored format.
+  Saving and removing timers while off shall keep the stored session data of
+  every surviving Timer record, and every note, as it was.
+- **SESSION-AVAIL-007** — When the capability is on again over the same
+  data, confirmed memberships and notes shall appear as they were, and
+  unfinished assignments from before shall be retried under
+  SESSION-PERSIST-004. Timers started while off shall stay unassigned under
+  SESSION-012 and shall not count as session activity.
+- **SESSION-AVAIL-008** — A development build provides the part of this
+  capability its platform has implemented. iPhone implements this document.
+  Android has not implemented sessions yet, so its development build has no
+  session surface; SESSION-AVAIL-001 still fixes its release builds as off.
+- **SESSION-AVAIL-009** — The shooting record feature flag covers the whole
+  shooting record capability, not only the requirements in this document
+  today. Under FLAG-005 and FLAG-006, every part added later, on either
+  platform, shall be behind the same flag from its first build, and the
+  flag stays until the capability as a whole is approved for release.
 
 ### Identity and scope
 
@@ -305,7 +353,7 @@ the shooting screen under SESSION-NOTE-015. The debug-only alternative is define
 
 - **SESSION-DEBUG-001** — An iPhone debug build shall expose one toggle,
   `Shorten session intervals`, under the Settings debug tools. The toggle
-  shall not be available in a production build.
+  shall not be available in a production build (SESSION-AVAIL-003).
 - **SESSION-DEBUG-002** — With the toggle off, W is 3,600 seconds and M is
   28,800 seconds. With it on, W is 60 seconds and M is 480 seconds. All
   other admission rules remain identical, including gap ≤ W and span < M.

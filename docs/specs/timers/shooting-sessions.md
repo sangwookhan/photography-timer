@@ -67,6 +67,11 @@ all exposures were made at one place or on one physical outing.
   capability its platform has implemented. iPhone implements this document.
   Android has not implemented sessions yet, so its development build has no
   session surface; SESSION-AVAIL-001 still fixes its release builds as off.
+- **SESSION-AVAIL-009** — SESSION-AVAIL-001 covers the whole shooting record
+  capability, not only the requirements in this document today. Every part
+  added to it later, on either platform, shall be behind the same
+  availability from its first build, and shall stay so until the capability
+  as a whole is approved for release.
 
 ### Identity and scope
 

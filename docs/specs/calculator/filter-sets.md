@@ -930,7 +930,7 @@ unchanged under the localization contract.
   `cross-cutting/presentation.md` SHELL-064, and the one action it helps is
   starting a timer. While a camera's applied state is off, every screen
   operation other than starting a timer shall therefore turn that camera's ND
-  on, and so shall the app leaving the foreground. This covers:
+  on, and so shall any change in the platform's view lifecycle. This covers:
   - on the ND wheels: a tap, a vertical drag, an adjustment through assistive
     technology, the removal gesture, adding a wheel and changing a wheel's
     source;
@@ -941,7 +941,8 @@ unchanged under the localization contract.
   - operating an already started timer — pausing, resuming, cancelling or
     removing it — and opening the timer list or History;
   - any other operation on any screen of the app;
-  - the app leaving the foreground, so that ND is on when it returns;
+  - any view lifecycle change under SHELL-064, such as the app leaving the
+    foreground or being interrupted briefly, so that ND is on afterwards;
   - pressing the label again, as FILTER-ND-OFF-003 states.
 
   The operation shall then be handled as usual with ND on. The one exception
@@ -955,9 +956,9 @@ unchanged under the localization contract.
 
   Starting a timer is the only operation that shall leave ND off, so that
   further reference shots can be started and recorded. A change that happens
-  without the photographer operating the screen — a timer running or
-  finishing, an alert arriving, the screen rotating, automatic removal of a
-  zero-stop wheel — shall not turn ND on. While ND is on, nothing but the
+  without the photographer operating the screen and without a lifecycle
+  change — a timer running or finishing, an alert arriving, automatic removal
+  of a zero-stop wheel — shall not turn ND on. While ND is on, nothing but the
   label turns ND off.
 - **FILTER-ND-OFF-005** — While the shown state is off:
   - the Adjusted Shutter row's label shall read **Shutter without ND** in
@@ -977,9 +978,8 @@ unchanged under the localization contract.
 - **FILTER-ND-OFF-006** — The ND state belongs to its camera. While the app
   stays alive it shall stay off until an operation of FILTER-ND-OFF-004 turns
   it on; starting a timer keeps it. Because switching the camera
-  page and the app leaving the foreground turn it on, only the camera whose
-  page is showing can be off, and only while the app stays in the
-  foreground. It shall not be persisted: after relaunch every
+  page and any view lifecycle change turn it on, only the camera whose
+  page is showing can be off, and only while its screen stays active. It shall not be persisted: after relaunch every
   camera's ND is on. Reset turns it on under `shooting/reset.md` RESET-011.
 - **FILTER-ND-OFF-007** — A timer started while ND is off shall capture the
   auxiliary contributions alone as its canonical total and shall record the

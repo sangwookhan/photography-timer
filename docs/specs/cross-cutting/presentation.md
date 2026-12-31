@@ -287,11 +287,15 @@ Typography eligibility does not determine compact timer placement.
   exists to help one action, which the requirement defining the state shall
   name. While such a state is applied, every screen operation by the user
   other than that one action shall first return the display to its ordinary
-  state and shall then be handled as its own requirements say. The app
-  leaving the foreground shall return it too, so the ordinary state is
-  showing on return. A change that happens without the user operating the
-  screen — a timer running or finishing, an alert arriving, the screen
-  rotating — shall not end the state. The state shall not be persisted.
+  state and shall then be handled as its own requirements say. Any change
+  in the platform's view lifecycle for the screen showing the state shall
+  return it too — on each platform, whatever that platform reports as the
+  screen ceasing to be active, however briefly, including leaving the
+  foreground — so the ordinary state is showing afterwards. The app shall
+  follow the platform's lifecycle as reported and shall not tell brief
+  interruptions from longer ones. A change that happens without the user
+  operating the screen and without a lifecycle change — a timer running or
+  finishing, an alert arriving — shall not end the state. The state shall not be persisted.
   Every temporary result state added later shall follow this rule. ND off
   (`calculator/filter-sets.md`, FILTER-ND-OFF-004) is such a state; its one
   action is starting a timer.

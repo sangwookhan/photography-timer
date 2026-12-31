@@ -5,7 +5,7 @@
 
 | Prefix | Owns |
 | --- | --- |
-| SHELL | Orientation, screen structure, density tiers, accessibility, and touch targets |
+| SHELL | Orientation, screen structure, density tiers, accessibility, touch targets, and temporary result states |
 
 ## Purpose
 
@@ -279,6 +279,22 @@ Typography eligibility does not determine compact timer placement.
   use the same original graphic on both platforms, with consistent visual
   proportions and meaning. Native icon differences shall not justify two
   separately drawn versions of an app-specific graphic.
+
+### Temporary result states
+
+- **SHELL-064** — A temporary result state is one that shows the current
+  result differently for a while without changing the shooting settings. It
+  exists to help one action, which the requirement defining the state shall
+  name. While such a state is applied, every screen operation by the user
+  other than that one action shall first return the display to its ordinary
+  state and shall then be handled as its own requirements say. The app
+  leaving the foreground shall return it too, so the ordinary state is
+  showing on return. A change that happens without the user operating the
+  screen — a timer running or finishing, an alert arriving, the screen
+  rotating — shall not end the state. The state shall not be persisted.
+  Every temporary result state added later shall follow this rule. ND off
+  (`calculator/filter-sets.md`, FILTER-ND-OFF-004) is such a state; its one
+  action is starting a timer.
 
 ## Non-goals
 

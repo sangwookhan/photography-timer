@@ -926,11 +926,11 @@ unchanged under the localization contract.
   `cross-cutting/presentation.md` SHELL-030 without changing row geometry, and
   no new control or row shall be added to Main. Assistive technology shall be
   able to learn the current state and make the same switch.
-- **FILTER-ND-OFF-004** — While a camera's applied state is off, every
-  operation the photographer makes on the shooting screen other than starting
-  a timer shall turn that camera's ND on. This covers every operation that
-  changes a calculation input of that camera, opens another surface from its
-  page or leaves its page, and the app leaving the foreground:
+- **FILTER-ND-OFF-004** — ND off is a temporary result state under
+  `cross-cutting/presentation.md` SHELL-064, and the one action it helps is
+  starting a timer. While a camera's applied state is off, every screen
+  operation other than starting a timer shall therefore turn that camera's ND
+  on, and so shall the app leaving the foreground. This covers:
   - on the ND wheels: a tap, a vertical drag, an adjustment through assistive
     technology, the removal gesture, adding a wheel and changing a wheel's
     source;
@@ -938,6 +938,9 @@ unchanged under the localization contract.
   - choosing a filter, opening Shooting Filters, and Plus;
   - Reset, and opening Reciprocity Details;
   - switching the camera page;
+  - operating an already started timer — pausing, resuming, cancelling or
+    removing it — and opening the timer list or History;
+  - any other operation on any screen of the app;
   - the app leaving the foreground, so that ND is on when it returns;
   - pressing the label again, as FILTER-ND-OFF-003 states.
 
@@ -950,11 +953,12 @@ unchanged under the localization contract.
   while ND is off therefore returns the result to its value with ND on;
   `nd-filters.md` ND-STACK-011 holds from that value.
 
-  Only the following shall leave ND off: starting a timer, so that further
-  reference shots can be started and recorded; operating an already started
-  timer (pausing it, cancelling it, viewing the timer list); and automatic
-  removal of a zero-stop wheel, which is not an operation of the
-  photographer. While ND is on, nothing but the label turns ND off.
+  Starting a timer is the only operation that shall leave ND off, so that
+  further reference shots can be started and recorded. A change that happens
+  without the photographer operating the screen — a timer running or
+  finishing, an alert arriving, the screen rotating, automatic removal of a
+  zero-stop wheel — shall not turn ND on. While ND is on, nothing but the
+  label turns ND off.
 - **FILTER-ND-OFF-005** — While the shown state is off:
   - the Adjusted Shutter row's label shall read **Shutter without ND** in
     English and **ND 제외 셔터** in Korean;
@@ -972,7 +976,7 @@ unchanged under the localization contract.
   Row heights and the main screen's vertical content budget shall not change.
 - **FILTER-ND-OFF-006** — The ND state belongs to its camera. While the app
   stays alive it shall stay off until an operation of FILTER-ND-OFF-004 turns
-  it on; starting and operating timers keep it. Because switching the camera
+  it on; starting a timer keeps it. Because switching the camera
   page and the app leaving the foreground turn it on, only the camera whose
   page is showing can be off, and only while the app stays in the
   foreground. It shall not be persisted: after relaunch every
@@ -1213,7 +1217,7 @@ behavior and availability of these paths shall match.
 | Camera and restart | Use different candidate sets, mounted items, and last ND sources on two cameras; switch and restart. Each restores independently. Assigning the same physical set to both is allowed. |
 | ND off for a reference shot | Digital, Base Shutter 1/30, one mounted 2.5-stop Color item, ND wheels totaling 16 stops. Press and hold the Adjusted Shutter label: the label reads Shutter without ND, the ND wheels look not applied and the row shows `1/5 (0.189s)`. Slide off the label and release: everything returns to the 18.5-stop result. Press again and release inside: the row stays at `1/5 (0.189s)`, Total shows 2.5 stops and the wheels still hold 16 stops. Start a timer: its record shows 2.5 stops and the Color item only. Press and hold the label: the 18.5-stop result is previewed; release inside and it stays, with the wheels unchanged. |
 | ND off, preview interrupted | With ND on, hold the label and drag sideways until the camera page switches: the page switches and that camera's ND is still on. With ND on, hold the label and press Start with another finger: the preview ends and the timer runs for the 18.5-stop result. |
-| ND off, anything but Start turns it on | With ND off, start a timer, pause it and cancel it: ND is still off, and a second timer can be started for the same 2.5-stop result. Send the app to the background and return: ND is on. Tap the selected value of an ND wheel: ND turns on and no wheel value moves. With ND off again, drag a wheel vertically: ND turns on and the wheel does not move on that first drag; the next drag moves it as usual. With ND off again, change Base Shutter to 1/15: ND turns on and the row shows the 18.5-stop result for 1/15. With ND off again, add an ND wheel: ND turns on, the new wheel is at zero and the row shows the 18.5-stop result. With ND off again, swipe sideways across the ND wheels to the next camera and return: ND is on. Each of opening Shooting Filters, opening Reciprocity Details, choosing a filter, changing the notation, changing Target Shutter and changing the film does the same. |
+| ND off, anything but Start turns it on | With ND off, start a timer and let it run to its end, then start a second one: ND is still off and both record the 2.5-stop result. Pause the running timer: ND turns on. With ND off again, send the app to the background and return: ND is on. Tap the selected value of an ND wheel: ND turns on and no wheel value moves. With ND off again, drag a wheel vertically: ND turns on and the wheel does not move on that first drag; the next drag moves it as usual. With ND off again, change Base Shutter to 1/15: ND turns on and the row shows the 18.5-stop result for 1/15. With ND off again, add an ND wheel: ND turns on, the new wheel is at zero and the row shows the 18.5-stop result. With ND off again, swipe sideways across the ND wheels to the next camera and return: ND is on. Each of opening Shooting Filters, opening Reciprocity Details, choosing a filter, changing the notation, changing Target Shutter and changing the film does the same. |
 | ND off with film | Select a film, mount an auxiliary item and set a non-zero ND. Turn ND off: Adjusted Shutter, Reciprocity, Corrected Exposure and any Target Shutter difference equal the values shown when every ND wheel is set to zero, and the Target Shutter comparison names the value Shutter without ND. Open Reciprocity Details: ND turns on and Details shows the Adjusted Shutter with ND. Turn ND off again and open Shooting Filters: ND turns on, and the sheet's Shutter without ND equals the value Main's row showed while ND was off. |
 | ND off at the limit | ND wheels totaling 27.5 stops and a mounted 2.5-stop item. Turn ND off: Total shows 2.5 stops with no Maximum marker. Open Shooting Filters: ND turns on, Total reads 30 stops with the Maximum marker, and mounting one more contributing item is rejected as usual. |
 | ND off availability and lifetime | With every ND wheel contributing zero, the label does not respond. With a non-zero ND and no auxiliary item, it does. Turn ND off on one of two cameras, switch to the other camera and return: both are on. Turn ND off and relaunch: both are on and the wheels keep their values. Reset on an off camera turns ND on. |

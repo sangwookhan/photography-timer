@@ -37,6 +37,7 @@ itself.
 | Schema evolution, decode isolation, quarantine | `cross-cutting/persistence.md` |
 | Orientation, shooting-screen structure, density, accessibility, touch targets | `cross-cutting/presentation.md` |
 | English/Korean product terminology | `cross-cutting/localization.md` |
+| Feature flags for capabilities still in development | `cross-cutting/feature-flags.md` |
 
 A new independent capability is proposed in a Spec PR in the appropriate
 directory. Its approved contract reaches main with a conforming implementation

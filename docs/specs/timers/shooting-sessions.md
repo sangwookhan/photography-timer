@@ -13,7 +13,7 @@
 | SESSION-NOTE | The text note kept with a session, its retention and durability |
 | SESSION-PERSIST | Membership durability and failure behavior |
 | SESSION-DEBUG | Shortened session windows in iPhone debug builds |
-| SESSION-AVAIL | Which builds provide the capability, and what an off build keeps |
+| SESSION-AVAIL | The shooting record feature flag: which builds provide the capability, and what an off build keeps |
 
 ## Purpose
 
@@ -27,11 +27,10 @@ all exposures were made at one place or on one physical outing.
 
 ### Availability
 
-- **SESSION-AVAIL-001** — This capability shall be on in development (debug)
-  builds and off in every release build, on iOS and Android alike. A release
-  build is off on every distribution path: tester distribution, store review,
-  and public release. No user setting, remote configuration, or detection of
-  the distribution channel shall turn it on.
+- **SESSION-AVAIL-001** — This capability is behind the shooting record
+  feature flag (`cross-cutting/feature-flags.md`). Under FLAG-002 it is on
+  in development (debug) builds and off in every release build, on iOS and
+  Android alike, on every distribution path.
 - **SESSION-AVAIL-002** — Every other requirement in this document applies
   only while the capability is on. Where `shooting/reset.md` and
   `timers/workspace.md` name the note action or session entries, those
@@ -67,11 +66,11 @@ all exposures were made at one place or on one physical outing.
   capability its platform has implemented. iPhone implements this document.
   Android has not implemented sessions yet, so its development build has no
   session surface; SESSION-AVAIL-001 still fixes its release builds as off.
-- **SESSION-AVAIL-009** — SESSION-AVAIL-001 covers the whole shooting record
-  capability, not only the requirements in this document today. Every part
-  added to it later, on either platform, shall be behind the same
-  availability from its first build, and shall stay so until the capability
-  as a whole is approved for release.
+- **SESSION-AVAIL-009** — The shooting record feature flag covers the whole
+  shooting record capability, not only the requirements in this document
+  today. Under FLAG-005 and FLAG-006, every part added later, on either
+  platform, shall be behind the same flag from its first build, and the
+  flag stays until the capability as a whole is approved for release.
 
 ### Identity and scope
 

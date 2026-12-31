@@ -263,7 +263,7 @@ public struct TargetShutterInputState: Equatable {
         let resolved = seedSeconds.flatMap { value -> TimeInterval? in
             value.isFinite && value > 0 ? value : nil
         } ?? TimeInterval(defaultSeedSeconds)
-        return min(max(1, Int(resolved.rounded())), maxTotalSeconds)
+        return min(max(1, Int(saturating: resolved.rounded())), maxTotalSeconds)
     }
 
     /// Clamps a positive Quick preset to `[1, max]`.

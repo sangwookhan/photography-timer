@@ -164,4 +164,13 @@ class ExposureTimeNotationTest {
             )
         }
     }
+
+    @Test
+    fun timeLeftTextStaysReadablePastTheLongRange() {
+        for (seconds in listOf(1e19, 1e30, 1e300)) {
+            val text = ExposureTimeNotation.timeLeftText(seconds)
+            assertTrue(text, text.startsWith("292471208677y 6mo "))
+            assertEquals("≈292471208677y", ExposureTimeNotation.of(seconds).fullText)
+        }
+    }
 }

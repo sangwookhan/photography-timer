@@ -96,7 +96,7 @@ final class ExposureTimeNotationTests: XCTestCase {
             XCTAssertNil(notation.secondsText)
         }
         // A finite value beyond every integer type still formats.
-        XCTAssertTrue(ExposureTimeNotation(seconds: .greatestFiniteMagnitude).fullText.hasSuffix("y"))
+        XCTAssertEqual(ExposureTimeNotation(seconds: .greatestFiniteMagnitude).fullText, "≈292471208677y")
     }
 
     func testApproximateMarkerAppearsOnce() {
@@ -111,5 +111,13 @@ final class ExposureTimeNotationTests: XCTestCase {
     func testEnteredZeroReadsZeroSeconds() {
         XCTAssertEqual(ExposureTimeNotation.entered(seconds: 0).fullText, "0s")
         XCTAssertEqual(ExposureTimeNotation.entered(seconds: 0.5).fullText, "1/2 (0.500s)")
+    }
+
+    /// PTIMER-290
+    func testTimeLeftTextStaysReadablePastTheIntRange() {
+        for seconds in [1e19, 1e30, 1e300] {
+            let text = ExposureTimeNotation.timeLeftText(seconds: seconds)
+            XCTAssertTrue(text.hasPrefix("292471208677y 6mo "), text)
+        }
     }
 }

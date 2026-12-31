@@ -4,8 +4,10 @@
 package com.sangwook.ptimer.app.vm
 
 import com.sangwook.ptimer.app.notify.TimerAlarmPlayer
+import com.sangwook.ptimer.app.notify.TimerAlertPlanner
 import com.sangwook.ptimer.core.persistence.PersistentWorkspaceSnapshot
 import com.sangwook.ptimer.core.persistence.WorkspacePersistenceStoring
+import com.sangwook.ptimer.core.persistence.WorkspaceSnapshotCodec
 import com.sangwook.ptimer.app.persistence.PersistenceWriter
 import com.sangwook.ptimer.core.timer.TimerIdentity
 import com.sangwook.ptimer.core.timer.TimerStatus
@@ -18,7 +20,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
+import kotlin.math.pow
 
 class ShootingViewModelTest {
 
@@ -333,5 +337,43 @@ class ShootingViewModelTest {
         // Sound stopped, but the completed timer/history is untouched.
         assertEquals(historyBefore, sut.uiState.value.history)
         assertTrue(sut.uiState.value.history.any { it.id == id })
+    }
+
+    // PTIMER-290: 292 years is the longest span a Long count of nanoseconds holds.
+    @Test
+    fun extremelyLongTimersSurviveClockChangesAndRelaunch() {
+        for (duration in listOf(9.3e9, 30 * 2.0.pow(30), 6.6e14, 1e19, 1e300)) {
+            val store = FakeStore()
+            var now = t0
+            fun sut() = vm(store) { now }
+            fun ShootingViewModel.card() = uiState.value.active.single()
+            fun assertLeft(card: TimerCardState) {
+                assertEquals("time left of $duration", duration, card.remainingSeconds, maxOf(200_000.0, duration * 1e-9))
+                TimerAlertPlanner.plan(listOf(card)) { Instant.ofEpochMilli(it).atZone(ZoneOffset.MAX).toString() }
+            }
+
+            val first = sut()
+            first.onEvent(ShootingIntent.StartTimer(duration, identity))
+            assertLeft(first.card())
+            now = t0.minusSeconds(86_400)
+            first.tick(now)
+            assertLeft(first.card())
+
+            fun relaunched(): ShootingViewModel {
+                val saved = WorkspaceSnapshotCodec.encode(store.saved!!)
+                return sut().also { it.restore(WorkspaceSnapshotCodec.decode(saved)!!) }
+            }
+            val second = relaunched()
+            assertLeft(second.card())
+            second.onEvent(ShootingIntent.Pause(second.card().id))
+            now = t0
+            val third = relaunched()
+            assertEquals(TimerStatus.paused, third.card().status)
+            assertLeft(third.card())
+            third.onEvent(ShootingIntent.Resume(third.card().id))
+            assertLeft(third.card())
+            third.onEvent(ShootingIntent.Cancel(third.card().id))
+            assertEquals(TimerStatus.canceled, relaunched().uiState.value.history.single().status)
+        }
     }
 }

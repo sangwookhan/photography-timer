@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
 import com.sangwook.ptimer.core.exposure.ExposureTimePhrase
 import kotlin.math.max
+import kotlin.math.min
 
 /** Space between the primary value and the seconds on one line. */
 private val ExposureTimeSpacing = 5.dp
@@ -77,7 +79,10 @@ internal fun ExposureTimeText(
         )
         val oneLineWidth = measurables[0].maxIntrinsicWidth(Constraints.Infinity) +
             if (secondsWidth > 0) ExposureTimeSpacing.roundToPx() + secondsWidth else 0
-        val primary = measurables[0].measure(loose)
+        // A time wider than the space shrinks instead of losing its end.
+        val primary = measurables[0].measure(loose.copy(maxWidth = Constraints.Infinity))
+        val primaryScale = min(1f, constraints.maxWidth / primary.width.coerceAtLeast(1).toFloat())
+        val primaryWidth = (primary.width * primaryScale).toInt()
         val seconds = measurables.getOrNull(1)?.measure(loose)
 
         if (oneLineWidth <= constraints.maxWidth) {
@@ -94,10 +99,14 @@ internal fun ExposureTimeText(
                 seconds?.place(left + oneLineWidth - seconds.width, secondsTop)
             }
         } else {
-            val width = constraints.constrainWidth(max(primary.width, seconds?.width ?: 0))
+            val width = constraints.constrainWidth(max(primaryWidth, seconds?.width ?: 0))
             val height = constraints.constrainHeight(primary.height + (seconds?.height ?: 0))
             layout(width, height) {
-                primary.place(horizontalAlignment.align(primary.width, width, layoutDirection), 0)
+                primary.placeWithLayer(horizontalAlignment.align(primaryWidth, width, layoutDirection), 0) {
+                    scaleX = primaryScale
+                    scaleY = primaryScale
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                }
                 seconds?.place(horizontalAlignment.align(seconds.width, width, layoutDirection), primary.height)
             }
         }

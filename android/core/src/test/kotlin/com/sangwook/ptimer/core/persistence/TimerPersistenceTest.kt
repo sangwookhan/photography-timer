@@ -152,4 +152,17 @@ class TimerPersistenceTest {
         assertEquals(PersistenceLoadOutcome.loaded, result.outcome)
         assertTrue(result.snapshot.timers.isEmpty())
     }
+
+    @Test
+    fun endLimitedByAnEarlierVersionIsRestoredToTheRealEnd() {
+        val duration = 3.221225472e10
+        val limit = Long.MAX_VALUE / 1e9
+        val running = PersistentTimerSnapshot.from(
+            TimerState.Running(id, duration, t0, endDate = t0.plusNanos(Long.MAX_VALUE)),
+        )
+        assertEquals(duration - 60, running.restore(at(60.0)).remainingTime(at(60.0)), 1e-3)
+
+        val paused = PersistentTimerSnapshot.from(TimerState.Paused(id, duration, t0, limit, at(60.0)))
+        assertEquals(duration, paused.restore(at(90.0)).remainingTime(at(90.0)), 0.0)
+    }
 }

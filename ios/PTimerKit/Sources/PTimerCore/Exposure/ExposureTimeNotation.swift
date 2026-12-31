@@ -132,7 +132,8 @@ private extension ExposureTimeNotation {
 
         let total = roundedUp(seconds)
         guard total < 86_400 else {
-            return dayParts(days: floor(total / 86_400))
+            // Stops where the time left stops, so an enormous time stays short.
+            return dayParts(days: floor(min(total, Double(Int.max)) / 86_400))
         }
         let hours = floor(total / 3_600)
         let minutes = floor(total.truncatingRemainder(dividingBy: 3_600) / 60)

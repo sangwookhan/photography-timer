@@ -50,6 +50,15 @@ final class CustomFilmEditorPreviewGraphTests: XCTestCase {
         }
     }
 
+    /// PTIMER-289: a mistyped exponent makes times past the largest `Int`.
+    func test_farTooLargeExponent_doesNotStopTheApp() {
+        for exponent in ["13.1", "131", "1310"] {
+            let form = makeValidForm(exponent: exponent, validThrough: "")
+            _ = CustomFilmEditorPreviewGraphPresenter.graphDisplayState(for: form)
+            _ = CustomFilmEditorPreviewPresenter.rows(form: form)
+        }
+    }
+
     // MARK: - Viewport range matches Details
 
     /// The Details graph extends the viewport one decade below 1 s

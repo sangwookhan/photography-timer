@@ -74,7 +74,7 @@ public final class ReciprocityModel {
             return "\(Int(safeSeconds.rounded()))s"
         }
 
-        let roundedSeconds = Int(safeSeconds.rounded())
+        let roundedSeconds = Int(saturating: safeSeconds.rounded())
         let minutes = roundedSeconds / 60
         if roundedSeconds < 3600 {
             return "\(minutes)m"

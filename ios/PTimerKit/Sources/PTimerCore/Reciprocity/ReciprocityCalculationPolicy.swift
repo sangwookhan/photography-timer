@@ -1106,7 +1106,7 @@ private extension ReciprocityCalculationPolicyEvaluator {
 
         private func formatBoundarySeconds(_ value: Double) -> String {
             if abs(value.rounded() - value) < 0.000_001 {
-                return "\(Int(value.rounded())) sec"
+                return "\(Int(saturating: value.rounded())) sec"
             }
 
             return String(format: "%.3f sec", value)

@@ -579,7 +579,7 @@ private struct CustomFilmEditorDurationSheet: View {
         textBinding.wrappedValue = next < 1
             ? String(format: "%.1fs", next)
             : next == next.rounded()
-                ? "\(Int(next.rounded()))s"
+                ? String(format: "%.0fs", next)
                 : String(format: "%.1fs", next)
     }
 }

@@ -21,23 +21,23 @@ extension ExposureTimeNotation {
         let secondsPerMonth = 30 * secondsPerDay
         let secondsPerYear = 365 * secondsPerDay
 
-        let years = Int(safeSeconds / Double(secondsPerYear))
+        let years = Int(saturating: safeSeconds / Double(secondsPerYear))
         var remainder = safeSeconds - (Double(years) * Double(secondsPerYear))
-        let months = Int(remainder / Double(secondsPerMonth))
+        let months = Int(saturating: remainder / Double(secondsPerMonth))
         remainder -= Double(months) * Double(secondsPerMonth)
-        let days = Int(remainder / Double(secondsPerDay))
+        let days = Int(saturating: remainder / Double(secondsPerDay))
         remainder -= Double(days) * Double(secondsPerDay)
-        let hours = Int(remainder / Double(secondsPerHour))
+        let hours = Int(saturating: remainder / Double(secondsPerHour))
         remainder -= Double(hours) * Double(secondsPerHour)
-        let minutes = Int(remainder / Double(secondsPerMinute))
+        let minutes = Int(saturating: remainder / Double(secondsPerMinute))
         remainder -= Double(minutes) * Double(secondsPerMinute)
         let secondText = clockSeconds(remainder)
 
         guard safeSeconds >= Double(secondsPerHour) else {
-            return String(format: "%02d:%@", minutes, secondText)
+            return String(format: "%02ld:%@", minutes, secondText)
         }
 
-        let clock = String(format: "%02d:%02d:%@", hours, minutes, secondText)
+        let clock = String(format: "%02ld:%02ld:%@", hours, minutes, secondText)
         return [(years, "y"), (months, "mo"), (days, "d")]
             .filter { $0.0 > 0 }
             .map { "\($0.0)\($0.1)" }
@@ -49,13 +49,13 @@ extension ExposureTimeNotation {
     /// seconds, a clock from 1 minute up to 1 day, then at most two units.
     /// Months read `mo`, never the `m` of minutes.
     public static func compactTimeLeftText(seconds: Double) -> String {
-        let clamped = max(seconds, 0)
+        let clamped = normalizedTimeLeft(seconds)
 
         if clamped < 10 {
             return String(format: "%.1fs", (clamped * 10).rounded() / 10)
         }
 
-        let roundedDown = Int(clamped.rounded(.down))
+        let roundedDown = Int(saturating: clamped)
 
         if roundedDown < 60 {
             return "\(roundedDown)s"
@@ -117,11 +117,11 @@ extension ExposureTimeNotation {
 
     private static func clockSeconds(_ seconds: Double) -> String {
         if abs(seconds.rounded() - seconds) < 0.0001 {
-            return String(format: "%02d", Int(seconds.rounded()))
+            return String(format: "%02ld", Int(saturating: seconds.rounded()))
         }
 
-        let wholeSeconds = Int(seconds)
-        let milliseconds = Int(((seconds - Double(wholeSeconds)) * 1_000).rounded())
+        let wholeSeconds = Int(saturating: seconds)
+        let milliseconds = Int(saturating: ((seconds - Double(wholeSeconds)) * 1_000).rounded())
 
         if milliseconds == 1_000 {
             return String(format: "%02d", wholeSeconds + 1)

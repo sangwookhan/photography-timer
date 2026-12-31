@@ -195,7 +195,7 @@ public enum CustomFilmEditorPreviewGraphPresenter {
         if seconds >= 3_600 {
             let hours = seconds / 3_600
             return hours == hours.rounded()
-                ? "\(Int(hours))h"
+                ? "\(Int(saturating: hours))h"
                 : String(format: "%.1fh", hours)
         }
         if seconds >= 60 {

@@ -33,7 +33,8 @@ selected reciprocity evaluation without changing its forward rules.
   Adjusted Shutter. In film workflow with a quantified Corrected Exposure,
   the comparison value shall be the Corrected Exposure. In film workflow
   without a quantified Corrected Exposure, no comparison value shall be
-  available.
+  available. While the camera's ND is off or its off state is previewed
+  (`filter-sets.md`, FILTER-ND-OFF-001), these are the values shown without ND.
 - **TARGET-003** — The system shall not fabricate a stop difference when no
   comparison value is available; the row shall surface a calm unavailable
   indicator while the target itself remains visible.
@@ -184,7 +185,7 @@ selected reciprocity evaluation without changing its forward rules.
   commitment as the restoration trigger.
 
 - **TARGET-ND-GUIDE-021** — A new Base interaction shall use current inputs.
-  ND or auxiliary interaction, selected-Set/inventory change, film/profile
+  ND or auxiliary interaction, turning ND off or on (including its preview), selected-Set/inventory change, film/profile
   change, Target change, camera switch, disabling guidance or leaving Main
   shall end the previous guidance and restore ordinary status. Old results or
   delayed restoration callbacks shall not overwrite a newer interaction.

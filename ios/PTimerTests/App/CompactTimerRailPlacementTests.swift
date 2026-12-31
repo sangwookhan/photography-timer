@@ -66,8 +66,9 @@ final class CompactTimerRailPlacementTests: XCTestCase {
         XCTAssertEqual(CompactTimerCardRailView.visibleCardCount(itemCount: 2, hiddenCount: 0, availableHeight: 130), 0)
     }
 
-    /// WORKSPACE-MINI-008: at the default text size the longest times left
-    /// stay whole on the strip card and on the narrowest rail card.
+    /// WORKSPACE-MINI-008: at the default text size a long clock and a long
+    /// two-unit time left stay whole on the strip card and on the narrowest
+    /// rail card. Times left of 100 years or more are wider and not covered.
     func testCompactCardFitsHourTimeLeft() {
         let size = UIFont.preferredFont(
             forTextStyle: .title3,

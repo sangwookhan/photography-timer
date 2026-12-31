@@ -225,7 +225,10 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     public var shootingSessionWorkspace: TimerWorkspaceModel { timerWorkspaceModel }
     public var shortenedSessionIntervals: Bool {
         get { timerWorkspaceModel.shortenedSessionIntervals }
-        set { timerWorkspaceModel.shortenedSessionIntervals = newValue }
+        set {
+            prepareForInput()
+            timerWorkspaceModel.shortenedSessionIntervals = newValue
+        }
     }
 
     public var timerCancellationNoticeModel: TimerCancellationNoticeModel {
@@ -1671,7 +1674,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// policy. Returns the new timer ID for workspace focus.
     @discardableResult
     public func cloneTimer(from source: RunningTimerItem) -> UUID? {
-        cancelNDOffPreview()
+        prepareForInput()
         return timerWorkspaceModel.startTimer(cloning: source)
     }
 

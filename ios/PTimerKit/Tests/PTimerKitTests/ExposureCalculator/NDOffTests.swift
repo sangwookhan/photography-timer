@@ -241,15 +241,20 @@ final class NDOffTests: XCTestCase {
         XCTAssertEqual(wheelStops(viewModel), [10, 6, 0])
         XCTAssertEqual(try seconds(viewModel), onSeconds)
 
-        // Screen-side inputs call the same place: opening Shooting
-        // Filters, then the scene phase leaving active.
-        for _ in ["Shooting Filters", "scene phase not active"] {
-            viewModel.toggleNDOff()
-            XCTAssertTrue(viewModel.isNDOffApplied)
-            viewModel.prepareForInput()
-            XCTAssertFalse(viewModel.isNDOffApplied)
-            XCTAssertEqual(try seconds(viewModel), onSeconds)
-        }
+        // Starting a timer again from its record is a timer-list
+        // operation, not Start: it turns ND on.
+        viewModel.toggleNDOff()
+        viewModel.cloneTimer(from: try XCTUnwrap(viewModel.timers.first))
+        XCTAssertFalse(viewModel.isNDOffApplied)
+
+        // An edit on another screen turns ND on too.
+        viewModel.toggleNDOff()
+        viewModel.deleteCustomFilm(id: "none")
+        XCTAssertFalse(viewModel.isNDOffApplied)
+        viewModel.toggleNDOff()
+        viewModel.renameFilterSet(id: try XCTUnwrap(viewModel.filterInventory.filterSets.first?.id), name: "Renamed")
+        XCTAssertFalse(viewModel.isNDOffApplied)
+        XCTAssertEqual(try seconds(viewModel), onSeconds)
     }
 
     // MARK: S6 — preview

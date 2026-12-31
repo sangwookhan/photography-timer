@@ -34,6 +34,7 @@ extension ExposureCalculatorViewModel {
     /// the Details sheet read the new formula immediately. The
     /// selection itself is preserved by id; no slot reset occurs.
     public func addCustomFilm(_ film: FilmIdentity) {
+        prepareForInput()
         customFilmLibrary.add(film)
         cameraSlotSessionModel.updateInactiveSnapshots { _, snapshot in
             guard snapshot.selectedPresetFilm?.id == film.id else { return nil }
@@ -66,6 +67,7 @@ extension ExposureCalculatorViewModel {
     /// qualifier, and (when applicable) the custom-profile summary
     /// line.
     public func deleteCustomFilm(id: String) {
+        prepareForInput()
         if selectedPresetFilm?.id == id {
             clearSelectedPresetFilm()
         }

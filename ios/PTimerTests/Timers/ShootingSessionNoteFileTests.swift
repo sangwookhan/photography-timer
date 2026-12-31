@@ -156,24 +156,29 @@ final class ShootingSessionNoteFileTests: XCTestCase {
     /// One rule for both apps: debug builds on, release builds off (SESSION-AVAIL-001).
     func testShootingSessionAvailabilityMatchesSharedExamples() throws {
         struct Examples: Decodable {
-            struct Case: Decodable {
-                let buildType: String
-                let shootingSessionsEnabled: Bool
+            struct Flag: Decodable {
+                struct Case: Decodable {
+                    let buildType: String
+                    let enabled: Bool
+                }
+                let flag: String
+                let cases: [Case]
             }
-            let cases: [Case]
+            let flags: [Flag]
         }
         var repositoryRoot = URL(fileURLWithPath: #filePath)
         for _ in 0..<4 { repositoryRoot.deleteLastPathComponent() }
-        let data = try Data(contentsOf: repositoryRoot.appending(path: "shared/test-fixtures/shooting-sessions-availability.json"))
+        let data = try Data(contentsOf: repositoryRoot.appending(path: "shared/test-fixtures/feature-flags.json"))
         let examples = try JSONDecoder().decode(Examples.self, from: data)
-        XCTAssertEqual(examples.cases.map(\.buildType), ["debug", "release"])
+        let flag = try XCTUnwrap(examples.flags.first { $0.flag == "shootingRecord" })
+        XCTAssertEqual(flag.cases.map(\.buildType), ["debug", "release"])
         #if DEBUG
         let buildType = "debug"
         #else
         let buildType = "release"
         #endif
-        let example = try XCTUnwrap(examples.cases.first { $0.buildType == buildType })
-        XCTAssertEqual(FeatureFlags.shootingRecord, example.shootingSessionsEnabled)
+        let example = try XCTUnwrap(flag.cases.first { $0.buildType == buildType })
+        XCTAssertEqual(FeatureFlags.shootingRecord, example.enabled)
     }
 
     func testUnwritableDirectoryReportsFailure() throws {

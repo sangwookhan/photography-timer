@@ -6,8 +6,10 @@ import os
 import PTimerKit
 import PTimerCore
 
-/// Feature flags fixed by the build. A flag is read here and nowhere else
-/// decides what a build provides.
+/// Feature flags. A feature still in development lives on the main branch
+/// and stays out of every release build behind its flag until it is complete:
+/// a flag is on in debug builds and off in release builds. To add a flag, add
+/// one line here; nothing else decides what a build provides.
 enum FeatureFlags {
     /// Feature flag for the whole shooting record capability (sessions and
     /// notes today): on in development builds, off in every release build

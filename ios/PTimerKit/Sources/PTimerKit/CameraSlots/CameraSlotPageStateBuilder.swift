@@ -28,7 +28,12 @@ public struct CameraSlotPageStateBuilder {
         public let selectedFilm: FilmIdentity?
         public let selectedProfileOverride: ReciprocityProfile?
         public let targetShutterSeconds: TimeInterval?
-        public init(slotID: CameraSlotID, cameraDisplayName: String, isActive: Bool, baseShutter: Double, ndStep: NDStep, scaleMode: ExposureScaleMode, selectedFilm: FilmIdentity?, selectedProfileOverride: ReciprocityProfile?, targetShutterSeconds: TimeInterval?) {
+        /// ND off shown state and whether ND can be turned off
+        /// (FILTER-ND-OFF-001/002). Active slot only; an inactive
+        /// slot is always on.
+        public let isNDOffShown: Bool
+        public let canTurnNDOff: Bool
+        public init(slotID: CameraSlotID, cameraDisplayName: String, isActive: Bool, baseShutter: Double, ndStep: NDStep, scaleMode: ExposureScaleMode, selectedFilm: FilmIdentity?, selectedProfileOverride: ReciprocityProfile?, targetShutterSeconds: TimeInterval?, isNDOffShown: Bool = false, canTurnNDOff: Bool = false) {
             self.slotID = slotID
             self.cameraDisplayName = cameraDisplayName
             self.isActive = isActive
@@ -38,6 +43,8 @@ public struct CameraSlotPageStateBuilder {
             self.selectedFilm = selectedFilm
             self.selectedProfileOverride = selectedProfileOverride
             self.targetShutterSeconds = targetShutterSeconds
+            self.isNDOffShown = isNDOffShown
+            self.canTurnNDOff = canTurnNDOff
         }
     }
 
@@ -66,7 +73,9 @@ public struct CameraSlotPageStateBuilder {
             filmSelectionDisplayState: filmDisplay,
             isFilmWorkflowActive: inputs.selectedFilm != nil,
             isActive: inputs.isActive,
-            targetShutterSeconds: inputs.targetShutterSeconds
+            targetShutterSeconds: inputs.targetShutterSeconds,
+            isNDOffShown: inputs.isNDOffShown,
+            canTurnNDOff: inputs.canTurnNDOff
         )
     }
 

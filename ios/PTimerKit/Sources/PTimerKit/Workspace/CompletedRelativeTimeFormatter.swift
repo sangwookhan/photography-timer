@@ -20,7 +20,7 @@ public struct CompletedRelativeTimeFormatter {
     }
 
     private func string(from completionDate: Date, relativeTo referenceDate: Date, style: Style) -> String {
-        let elapsedSeconds = max(0, Int(referenceDate.timeIntervalSince(completionDate).rounded(.down)))
+        let elapsedSeconds = max(0, Int(saturating: referenceDate.timeIntervalSince(completionDate).rounded(.down)))
 
         switch elapsedSeconds {
         case ..<60:

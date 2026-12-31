@@ -11,6 +11,7 @@ import com.sangwook.ptimer.core.timer.pausedRemainingTime
 import com.sangwook.ptimer.core.timer.plusSecondsDouble
 import com.sangwook.ptimer.core.timer.remainingAtCancel
 import com.sangwook.ptimer.core.timer.status
+import com.sangwook.ptimer.core.timer.NANOSECOND_SPAN_LIMIT
 import com.sangwook.ptimer.core.timer.TIMER_STABILITY_EPSILON
 import com.sangwook.ptimer.core.timer.secondsBetween
 import kotlinx.serialization.KSerializer
@@ -63,7 +64,7 @@ data class PersistentTimerSnapshot(
 ) {
     fun restore(now: Instant): TimerState = when (status) {
         SnapshotStatus.running -> {
-            val expected = expectedCompletionAt
+            val expected = expectedCompletionAt?.let(::withoutOldEndLimit)
             when {
                 expected == null -> makeCompleted(now)
                 secondsBetween(now, expected) <= TIMER_STABILITY_EPSILON -> makeCompleted(expected)
@@ -76,7 +77,7 @@ data class PersistentTimerSnapshot(
         }
         SnapshotStatus.paused -> {
             val pAt = pausedAt
-            val pRemaining = pausedRemainingDuration
+            val pRemaining = pausedRemainingDuration?.let(::withoutOldRemainingLimit)
             if (pAt == null || pRemaining == null) {
                 makeCompleted(completedAt)
             } else {
@@ -95,6 +96,14 @@ data class PersistentTimerSnapshot(
             status = TimerStatus.canceled,
         )
     }
+
+    // Up to 1.1.14 a running timer's end stopped about 292 years after its
+    // start, whatever its duration. Records saved then get their real end back.
+    private fun withoutOldEndLimit(end: Instant): Instant =
+        if (duration > NANOSECOND_SPAN_LIMIT) maxOf(end, startDate.plusSecondsDouble(duration)) else end
+
+    private fun withoutOldRemainingLimit(remaining: Double): Double =
+        if (duration > NANOSECOND_SPAN_LIMIT && remaining <= NANOSECOND_SPAN_LIMIT) duration else remaining
 
     private fun makeCompleted(completionDate: Instant?): TimerState = TimerState.fromLegacy(
         id, duration, startDate,

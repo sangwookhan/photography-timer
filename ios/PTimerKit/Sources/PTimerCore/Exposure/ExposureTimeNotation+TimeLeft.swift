@@ -9,7 +9,8 @@ extension ExposureTimeNotation {
     /// Full-screen card: exact to the millisecond, larger zero units
     /// omitted, e.g. `1y 23d 00:00:00`.
     public static func timeLeftText(seconds: Double) -> String {
-        let safeSeconds = normalizedTimeLeft(seconds)
+        // Within `Int`, like the compact text, so the units below stay exact.
+        let safeSeconds = min(normalizedTimeLeft(seconds), Double(Int.max))
 
         if safeSeconds < 60 {
             return "\(trimmedMilliseconds(safeSeconds))s"

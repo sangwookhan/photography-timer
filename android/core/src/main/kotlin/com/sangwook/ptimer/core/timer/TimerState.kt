@@ -6,6 +6,8 @@ package com.sangwook.ptimer.core.timer
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToLong
 
@@ -17,12 +19,39 @@ import kotlin.math.roundToLong
 /** 1 microsecond tolerance for the timer state machine's wall-clock comparisons. */
 const val TIMER_STABILITY_EPSILON: Double = 0.000_001
 
-internal fun secondsBetween(from: Instant, to: Instant): Double =
-    Duration.between(from, to).toNanos() / 1_000_000_000.0
+/** Longest span, in seconds, that a `Long` count of nanoseconds holds (about 292 years). */
+internal const val NANOSECOND_SPAN_LIMIT: Double = Long.MAX_VALUE / 1_000_000_000.0
 
-/** Adds a Double-seconds interval to an Instant (nanosecond precision). */
-fun Instant.plusSecondsDouble(seconds: Double): Instant =
-    this.plusNanos((seconds * 1_000_000_000.0).roundToLong())
+/**
+ * The latest end a timer can have, about 146 million years away. Half the
+ * `Long` millisecond range, so alarms and notifications can still do
+ * arithmetic on it. A timer that ends here shows its full duration as time
+ * left.
+ */
+val LATEST_TIMER_END: Instant = Instant.ofEpochMilli(Long.MAX_VALUE / 2)
+
+internal fun secondsBetween(from: Instant, to: Instant): Double {
+    val span = Duration.between(from, to)
+    // `toNanos()` throws past the limit.
+    return if (abs(span.seconds.toDouble()) < NANOSECOND_SPAN_LIMIT - 1) {
+        span.toNanos() / 1_000_000_000.0
+    } else {
+        span.seconds + span.nano / 1_000_000_000.0
+    }
+}
+
+/**
+ * Adds a Double-seconds interval to an Instant (nanosecond precision), no
+ * later than [LATEST_TIMER_END].
+ */
+fun Instant.plusSecondsDouble(seconds: Double): Instant {
+    if (abs(seconds) < NANOSECOND_SPAN_LIMIT - 1) {
+        return plusNanos((seconds * 1_000_000_000.0).roundToLong())
+    }
+    if (seconds >= LATEST_TIMER_END.epochSecond - epochSecond) return LATEST_TIMER_END
+    val whole = floor(seconds)
+    return plusSeconds(whole.toLong()).plusNanos(((seconds - whole) * 1_000_000_000.0).roundToLong())
+}
 
 enum class TimerStatus { running, paused, completed, canceled }
 
@@ -134,7 +163,8 @@ val TimerState.remainingAtCancel: Double?
     get() = (this as? TimerState.Canceled)?.remainingAtCancel
 
 fun TimerState.remainingTime(at: Instant): Double = when (this) {
-    is TimerState.Running -> sanitizeRemainingTime(secondsBetween(at, endDate))
+    is TimerState.Running ->
+        if (endDate >= LATEST_TIMER_END) duration else sanitizeRemainingTime(secondsBetween(at, endDate))
     is TimerState.Paused -> sanitizeRemainingTime(pausedRemainingTime)
     is TimerState.Completed, is TimerState.Canceled -> 0.0
 }

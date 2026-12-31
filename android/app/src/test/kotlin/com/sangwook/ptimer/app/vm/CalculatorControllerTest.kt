@@ -6,6 +6,7 @@ package com.sangwook.ptimer.app.vm
 import com.sangwook.ptimer.app.calc.ShootingCalculator
 import com.sangwook.ptimer.core.catalog.LaunchPresetFilmCatalogV2
 import com.sangwook.ptimer.core.customfilm.CustomFilmBuilder
+import com.sangwook.ptimer.core.customfilm.CustomFormulaFilmInput
 import com.sangwook.ptimer.core.customfilm.CustomTableFilmInput
 import com.sangwook.ptimer.core.exposure.ExposureScale
 import com.sangwook.ptimer.core.persistence.PersistentSlotSession
@@ -847,5 +848,35 @@ class CalculatorControllerTest {
         assertTrue(draft.isTable)
         assertEquals("My Table", draft.label)
         assertEquals(listOf("1" to "1.3", "10" to "15"), draft.anchors)
+    }
+
+    // PTIMER-290: the shooting screen, Details, and the editor preview with a
+    // mistyped exponent, before and after a relaunch.
+    @Test
+    fun farTooLargeExponentKeepsEveryScreenWorkingAfterRelaunch() {
+        for (exponent in listOf(5.3, 13.1, 131.0, 1310.0)) {
+            val input = CustomFormulaFilmInput(
+                filmLabel = "Film", profileName = "Film", iso = 100,
+                coefficientSeconds = 1.0, referenceMeteredTimeSeconds = 1.0, exponent = exponent,
+                noCorrectionThroughSeconds = 1.0,
+            )
+            val film = CustomFilmBuilder.buildFormulaFilm(input, "film", "profile")!!
+            val first = CalculatorController(films = listOf(film))
+            first.selectFilm(film.id)
+            first.setShutterIndex(ExposureScale.oneThirdStop.shutterSteps.lastIndex)
+            for (stops in listOf(0, 10, 30)) {
+                first.setNdIndex(stops)
+                val relaunched = CalculatorController(
+                    films = listOf(film), initialCameraList = first.exportCameraList(),
+                )
+                for (controller in listOf(first, relaunched)) {
+                    assertNotNull(controller.detailsState())
+                    assertNotNull(controller.previewFormulaGraph(input))
+                    controller.previewFormulaCheckpoints(input)
+                }
+                assertEquals(first.state.value.correctedNotation, relaunched.state.value.correctedNotation)
+                assertEquals(first.state.value.correctedStartEnabled, relaunched.state.value.correctedStartEnabled)
+            }
+        }
     }
 }

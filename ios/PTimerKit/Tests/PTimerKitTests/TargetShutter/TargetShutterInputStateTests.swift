@@ -422,4 +422,10 @@ final class TargetShutterInputStateTests: XCTestCase {
         // Committed draft stays put through the whole live sequence.
         XCTAssertEqual(state.draftSeconds, 60)
     }
+
+    /// PTIMER-290
+    func testExtremelyLongSeedStopsAtTheMaximum() {
+        let state = TargetShutterInputState.initial(seedSeconds: 1e30, quickPresets: presets)
+        XCTAssertEqual(state.draftSeconds, TargetShutterInputState.maxTotalSeconds)
+    }
 }

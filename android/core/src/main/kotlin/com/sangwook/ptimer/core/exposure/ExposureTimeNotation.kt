@@ -126,7 +126,8 @@ data class ExposureTimeNotation private constructor(
             }
 
             val total = roundedUp(seconds)
-            if (total >= 86_400) return dayParts(floor(total / 86_400))
+            // Stops where the time left stops, so an enormous time stays short.
+            if (total >= 86_400) return dayParts(floor(total.coerceAtMost(Long.MAX_VALUE.toDouble()) / 86_400))
             val hours = floor(total / 3_600)
             val clock = listOf(floor(total % 3_600 / 60), total % 60)
             return Parts(
@@ -152,7 +153,8 @@ data class ExposureTimeNotation private constructor(
          * parentheses.
          */
         fun timeLeftText(seconds: Double): String {
-            val safeSeconds = nonNegative(seconds)
+            // Within `Long`, like the compact text, so the units below stay exact.
+            val safeSeconds = nonNegative(seconds).coerceAtMost(Long.MAX_VALUE.toDouble())
 
             if (safeSeconds < 1) return "${trimmedMilliseconds(safeSeconds)}s"
             if (safeSeconds < 60) return shortSecondsText(safeSeconds)

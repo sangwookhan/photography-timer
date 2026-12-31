@@ -85,4 +85,12 @@ final class CompletedRelativeTimeFormatterTests: XCTestCase {
             completedAt.addingTimeInterval(7_200)
         )
     }
+
+    /// PTIMER-290
+    func testDatesFarOutsideTheIntRangeDoNotStopTheApp() {
+        let formatter = CompletedRelativeTimeFormatter()
+        let now = Date(timeIntervalSince1970: 1_000)
+        XCTAssertEqual(formatter.string(from: now.addingTimeInterval(1e30), relativeTo: now), "just now")
+        XCTAssertTrue(formatter.string(from: now.addingTimeInterval(-1e30), relativeTo: now).hasSuffix("days ago"))
+    }
 }

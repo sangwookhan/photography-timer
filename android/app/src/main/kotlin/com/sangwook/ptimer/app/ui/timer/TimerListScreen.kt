@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -787,12 +788,21 @@ private fun TimerCard(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.Bottom,
                     ) {
+                        // Shrinks before it would cut the clock or squeeze
+                        // "left" into a column (PTIMER-290).
+                        val countdownStyle = MaterialTheme.typography.headlineSmall
                         Text(
                             ExposureTimeNotation.timeLeftText(card.remainingSeconds),
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = countdownStyle,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = countdownStyle.fontSize * 0.5f,
+                                maxFontSize = countdownStyle.fontSize,
+                            ),
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
@@ -800,6 +810,7 @@ private fun TimerCard(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 2.dp),
+                            maxLines = 1,
                         )
                     }
                 TimerStatus.completed, TimerStatus.canceled ->

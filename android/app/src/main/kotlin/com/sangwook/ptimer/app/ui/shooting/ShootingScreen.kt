@@ -121,6 +121,7 @@ import com.sangwook.ptimer.app.vm.CustomFilmEditingPresenter
 import com.sangwook.ptimer.app.vm.CustomFilmDraft
 import com.sangwook.ptimer.app.vm.FilterWheelAdjustmentDirection
 import com.sangwook.ptimer.app.vm.FilterWheelAdjustmentOutcome
+import com.sangwook.ptimer.app.vm.FilterWheelUiState
 import com.sangwook.ptimer.core.customfilm.CustomFilmCheckpointRow
 import com.sangwook.ptimer.core.customfilm.CustomFilmReferencePointRow
 import com.sangwook.ptimer.core.customfilm.CustomFormulaFilmInput
@@ -134,7 +135,9 @@ import com.sangwook.ptimer.core.reciprocity.CustomProfileSourceType
 import com.sangwook.ptimer.core.reciprocity.ReciprocityGraph
 import com.sangwook.ptimer.core.slots.CameraSlotId
 import com.sangwook.ptimer.core.target.TargetShutterDisplayState
+import com.sangwook.ptimer.ui.component.RowRailWidth
 import com.sangwook.ptimer.ui.component.SnapWheel
+import com.sangwook.ptimer.ui.component.scaledValue
 
 
 /**
@@ -636,40 +639,47 @@ fun ShootingScreen(
                         // width (FILTER-STACK-008) instead of starting at
                         // the filter sub-column; the wheels come back
                         // through the slot to sit beside Base Shutter.
-                        FilterStackGroup(
-                            onRequiredNDComplete = onRequiredNDComplete,
-                            onInvalidateRequiredND = onInvalidateRequiredND,
-                            onPrepareForInput = {
-                                if (writesActiveSlot) onPrepareForInput()
-                            },
-                            state = pageState,
-                            onWheelActive = if (writesActiveSlot) onNdWheelActive else { _, _ -> },
-                            onWheelValue = if (writesActiveSlot) onNdWheelValue else { _, _ -> },
-                            onAddFilterWheel = if (writesActiveSlot) onAddFilterWheel else { _ -> },
-                            onAdjustFilterWheel = if (writesActiveSlot) {
-                                onAdjustFilterWheel
-                            } else {
-                                { _, _ -> FilterWheelAdjustmentOutcome.Boundary }
-                            },
-                            onOverscrollRemove = if (writesActiveSlot) onRemoveNdWheelOverscroll else { _ -> },
-                            onOpenShootingFilters = if (writesActiveSlot) onOpenShootingFilters else fun() {},
-                            // Narrower sides than the other cards so the
-                            // one-row header gives each notation option
-                            // a full 48dp at 360dp (owner decision on #67).
-                            modifier = Modifier.padding(
-                                horizontal = NdCardHorizontalPadding,
-                                vertical = CardRowPadding,
-                            ),
-                        ) { wheels ->
-                            val baseShutterCaption = stringResource(R.string.shooting_base_shutter)
-                            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                                val split = ndCardColumnSplit(
-                                    available = maxWidth - NdColumnGutter,
-                                    baseShutterCaption = baseShutterCaption,
-                                    shutterLabels = pageState.shutterLabels,
-                                    wheelCount = pageState.occupiedFilterSpaces,
-                                    plusVisible = pageState.plus.isVisible,
-                                )
+                        //
+                        // The split is resolved out here because its numeric
+                        // scale reaches the status region's Total as well.
+                        val baseShutterCaption = stringResource(R.string.shooting_base_shutter)
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            // Whole pixels, as the padding below is laid out.
+                            val sides = with(LocalDensity.current) { (NdCardHorizontalPadding.roundToPx() * 2).toDp() }
+                            val split = ndCardColumnSplit(
+                                available = maxWidth - sides - NdColumnGutter,
+                                baseShutterCaption = baseShutterCaption,
+                                shutterLabels = pageState.shutterLabels,
+                                wheels = pageState.filterWheels,
+                                wheelCount = pageState.occupiedFilterSpaces,
+                                plusVisible = pageState.plus.isVisible,
+                            )
+                            FilterStackGroup(
+                                onRequiredNDComplete = onRequiredNDComplete,
+                                onInvalidateRequiredND = onInvalidateRequiredND,
+                                onPrepareForInput = {
+                                    if (writesActiveSlot) onPrepareForInput()
+                                },
+                                state = pageState,
+                                onWheelActive = if (writesActiveSlot) onNdWheelActive else { _, _ -> },
+                                onWheelValue = if (writesActiveSlot) onNdWheelValue else { _, _ -> },
+                                onAddFilterWheel = if (writesActiveSlot) onAddFilterWheel else { _ -> },
+                                onAdjustFilterWheel = if (writesActiveSlot) {
+                                    onAdjustFilterWheel
+                                } else {
+                                    { _, _ -> FilterWheelAdjustmentOutcome.Boundary }
+                                },
+                                onOverscrollRemove = if (writesActiveSlot) onRemoveNdWheelOverscroll else { _ -> },
+                                onOpenShootingFilters = if (writesActiveSlot) onOpenShootingFilters else fun() {},
+                                // Narrower sides than the other cards so the
+                                // one-row header gives each notation option
+                                // a full 48dp at 360dp (owner decision on #67).
+                                modifier = Modifier.padding(
+                                    horizontal = NdCardHorizontalPadding,
+                                    vertical = CardRowPadding,
+                                ),
+                                valueScale = split.valueScale,
+                            ) { wheels ->
                                 // Two bands: the one header row, then the
                                 // pickers. Whatever height the header takes
                                 // is the height BOTH columns reserve, so the
@@ -730,6 +740,7 @@ fun ShootingScreen(
                                                 dense = isDenseFilterWheelRow(
                                                     pageState.occupiedFilterSpaces,
                                                 ),
+                                                valueScale = split.valueScale,
                                             )
                                         }
                                         Spacer(Modifier.width(NdColumnGutter))
@@ -1122,12 +1133,17 @@ private val CustomFilmDraftSaver: Saver<CustomFilmDraft?, Any> = mapSaver(
 
 /**
  * How the mixed-stack card divides its content row between the Base
- * Shutter column and the ND column.
+ * Shutter column and the ND column, and the scale both columns draw
+ * their values at: 1 unless the row's longest values need less.
  */
 private data class NdCardColumnSplit(
     val shutterWidth: Dp,
     val ndWidth: Dp,
+    val valueScale: Float = 1f,
 )
+
+/** Floor of [NdCardColumnSplit.valueScale], in percent. */
+private const val WheelValueMinPercent = 70
 
 /**
  * The width one filter wheel wants: what
@@ -1171,12 +1187,20 @@ private val FilterWheelWantedWidth = 48.dp
  *     column wraps it instead of clipping it, which is why it sits
  *     below them in this ordering rather than above.
  *  4. Anything left over is split evenly.
+ *
+ * On a phone that even split can leave a wheel narrower than the longest
+ * value it holds (`14 2/3`). Only then does Base Shutter hand over the
+ * width its own longest value does not use, and only if that is still not
+ * enough do all the wheels step down together (SHELL-027). Both come from
+ * every row the wheels hold, not the centered one, so nothing moves while
+ * a wheel turns (SHELL-026).
  */
 @Composable
 private fun ndCardColumnSplit(
     available: Dp,
     baseShutterCaption: String,
     shutterLabels: List<String>,
+    wheels: List<FilterWheelUiState>,
     wheelCount: Int,
     plusVisible: Boolean,
 ): NdCardColumnSplit {
@@ -1210,9 +1234,9 @@ private fun ndCardColumnSplit(
     val shutterNeed = maxOf(valueNeed, captionNeed)
     // What the wheel row is laid out from, mirrored from FilterStackGroup
     // so the column the card hands over is the column the wheels divide.
-    val wheelsNeed = (if (LocalPhoneShooting.current) 61.dp else FilterWheelWantedWidth) * wheelCount +
-        FilterWheelRowSpacing * (wheelCount - 1) +
+    val wheelsSpacing = FilterWheelRowSpacing * (wheelCount - 1) +
         (if (plusVisible) FilterPlusControlWidth + FilterWheelRowSpacing else 0.dp)
+    val wheelsNeed = (if (LocalPhoneShooting.current) 61.dp else FilterWheelWantedWidth) * wheelCount + wheelsSpacing
     val ndNeed = wheelsNeed
 
     val shutterWidth = if (shutterNeed + ndNeed <= available) {
@@ -1221,7 +1245,31 @@ private fun ndCardColumnSplit(
         shutterNeed.coerceAtMost((available - ndNeed).coerceAtLeast(valueNeed))
     }.coerceIn(0.dp, available)
 
-    return NdCardColumnSplit(shutterWidth, ndWidth = available - shutterWidth)
+    val split = NdCardColumnSplit(shutterWidth, ndWidth = available - shutterWidth)
+    if (!LocalPhoneShooting.current) return split
+
+    val wheelLabels = wheels.flatMap { wheel -> wheel.rows.map { it.compactValueText } }.distinct()
+    return remember(split, available, wheelLabels, shutterLabels, wheelCount, plusVisible, valueStyle, density, layoutDirection) {
+        val longestValue = wheelLabels.maxByOrNull { textWidth(it, valueStyle) }.orEmpty()
+        val longestShutter = shutterLabels.maxByOrNull { textWidth(it, valueStyle) }.orEmpty()
+        val wheelWidth = filterWheelWidth(split.ndWidth, wheelCount, plusVisible)
+        val fits = with(density) {
+            wheelWidth.roundToPx() - RowRailWidth.roundToPx() >= textWidth(longestValue, valueStyle).roundToPx()
+        }
+        if (fits) return@remember split
+
+        // A column is laid out in whole pixels, so each wheel asks for one more.
+        val pixel = with(density) { 1.toDp() }
+        fun shutterAt(scale: Float) = textWidth(longestShutter, valueStyle.scaledValue(scale))
+        fun ndAt(scale: Float) =
+            (textWidth(longestValue, valueStyle.scaledValue(scale)) + RowRailWidth + pixel) * wheelCount + wheelsSpacing
+
+        val scale = (100 downTo WheelValueMinPercent).map { it / 100f }
+            .firstOrNull { shutterAt(it) + ndAt(it) <= available }
+            ?: (WheelValueMinPercent / 100f)
+        val yielded = (available - ndAt(scale)).coerceAtLeast(shutterAt(scale)).coerceAtMost(shutterWidth)
+        NdCardColumnSplit(yielded, ndWidth = available - yielded, valueScale = scale)
+    }
 }
 
 /**

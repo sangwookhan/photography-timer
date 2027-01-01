@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -191,6 +192,10 @@ internal fun snapWheelItemHeight(minimum: Dp): Dp {
 
 private const val RowHeightProbe = "0"
 
+/** A wheel value's style at [scale]; the line height stays. */
+internal fun TextStyle.scaledValue(scale: Float): TextStyle =
+    if (scale == 1f) this else copy(fontSize = fontSize * scale)
+
 /**
  * Reusable snap wheel (the Android analogue of the iOS picker wheel; used for
  * base shutter, ND, and target shutter).
@@ -247,6 +252,9 @@ fun SnapWheel(
      *  (FILTER-A11Y-005). */
     accessibilityValue: String? = null,
     highlightSelection: Boolean = false,
+    /** Scales every row's text, never the row height, so wheels drawn at
+     *  one scale keep the axis they share (FILTER-STACK-007). */
+    valueScale: Float = 1f,
 ) {
     require(visibleCount % 2 == 1) { "visibleCount must be odd so one item sits dead-center" }
     val halfVisible = visibleCount / 2
@@ -603,7 +611,7 @@ fun SnapWheel(
                             isCenter -> MaterialTheme.typography.titleMedium
                             dense -> MaterialTheme.typography.bodySmall
                             else -> MaterialTheme.typography.bodyLarge
-                        },
+                        }.scaledValue(valueScale),
                         color = LocalContentColor.current.copy(alpha = alpha),
                         // The rows are inside the wheel's cleared semantics,
                         // so only the laid-out text can show a silent clip.

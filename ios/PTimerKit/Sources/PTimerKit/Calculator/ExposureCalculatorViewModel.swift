@@ -123,6 +123,11 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// True while the label's press shows the opposite of the applied
     /// state (FILTER-ND-OFF-003).
     @Published public internal(set) var isNDOffPreviewing = false
+    /// True after another input cancelled the preview: releasing the
+    /// label then changes nothing (FILTER-ND-OFF-010).
+    var isNDOffPressInterrupted = false
+    /// True from the Base Shutter wheel's first touch until it settles.
+    private(set) var isBaseShutterMoving = false
     private let requiredNDGuidance = RequiredNDGuidanceModel()
     public var requiredNDGuidanceDisplayState: RequiredNDGuidanceDisplayState? {
         requiredNDGuidance.result.map(RequiredNDGuidanceDisplayState.init)
@@ -141,6 +146,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
 
     public func beginBaseShutterInteraction() {
         prepareForInput()
+        isBaseShutterMoving = true
         guard showRequiredND, let target = targetShutterModel.targetSeconds,
               activeCameraSlotID != nil else { return }
         let profile = filmSelectionModel.selectedProfileOverride ?? selectedPresetFilm?.profiles.first
@@ -148,6 +154,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func finishBaseShutterInteraction() {
+        isBaseShutterMoving = false
         clearLiveBaseShutterPreview()
         requiredNDGuidance.settle(base: baseShutter)
     }
@@ -1427,7 +1434,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func startTimer() {
-        cancelNDOffPreview()
+        interruptNDOffPreview()
         guard case .success(let result) = calculationResult else {
             return
         }
@@ -1455,7 +1462,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func startFilmAdjustedShutterTimer() {
-        cancelNDOffPreview()
+        interruptNDOffPreview()
         guard let filmModeResult = filmModeExposureResultState,
               let targetDuration = filmModeResult.adjustedShutterAction.targetSeconds,
               filmModeResult.adjustedShutterAction.canStartTimer,
@@ -1472,7 +1479,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func startFilmCorrectedExposureTimer() {
-        cancelNDOffPreview()
+        interruptNDOffPreview()
         guard let filmModeResult = filmModeExposureResultState,
               let targetDuration = filmModeResult.correctedExposureAction.targetSeconds,
               filmModeResult.correctedExposureAction.canStartTimer,
@@ -1570,7 +1577,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// active camera-slot identity so the dock can label it
     /// distinctly from Adjusted Shutter / Corrected Exposure timers.
     public func startTargetShutterTimer() {
-        cancelNDOffPreview()
+        interruptNDOffPreview()
         guard let target = targetShutterModel.targetSeconds,
               target.isFinite,
               target > 0 else {
@@ -1655,7 +1662,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func startTimer(from resultShutter: TimeInterval) {
-        cancelNDOffPreview()
+        interruptNDOffPreview()
         // External / manual entry: the caller passed in a precomputed
         // shutter, not a calculation result derived from the active
         // slot. The timer must not inherit the active slot's
@@ -1940,6 +1947,12 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// transient assistive candidate.
     public var isNDWheelInteractionQuiet: Bool {
         ndWheelInteractionState == .idle && touchedNDWheelIDs.isEmpty
+    }
+
+    /// No ND wheel is under a finger, moving, or holding a value that
+    /// is not committed yet.
+    var areNDWheelsSettled: Bool {
+        unresolvedNDWheelIDs.isEmpty && touchedNDWheelIDs.isEmpty && pendingNDWheelCommits.isEmpty
     }
 
     /// LAYOUT presence of the Plus wheel, deliberately separate from
@@ -2652,6 +2665,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// the outgoing slot's transient UI state (v2 §2.2).
     func resetNDWheelInteractionState() {
         ndWheelGeneration += 1
+        isBaseShutterMoving = false
         ndWheelInteractionState = .idle
         unresolvedNDWheelIDs.removeAll()
         touchedNDWheelIDs.removeAll()

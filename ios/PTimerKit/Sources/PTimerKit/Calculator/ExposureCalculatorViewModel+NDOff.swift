@@ -84,6 +84,7 @@ extension ExposureCalculatorViewModel {
         let wasPreviewing = isNDOffPreviewing
         let wasOff = ndOffCameraSlotID != nil
         guard wasPreviewing || wasOff else { return false }
+        if wasPreviewing { isNDOffPressInterrupted = true }
         isNDOffPreviewing = false
         ndOffCameraSlotID = nil
         invalidateRequiredNDGuidance()
@@ -92,26 +93,44 @@ extension ExposureCalculatorViewModel {
 
     /// Starts showing the opposite of the applied state while the
     /// label is pressed (FILTER-ND-OFF-003). No response while ND is
-    /// on and cannot be turned off.
+    /// on and cannot be turned off, or while a wheel still moves.
     public func beginNDOffPreview() {
-        guard !isNDOffPreviewing, isNDOffApplied || canTurnNDOff else { return }
+        isNDOffPressInterrupted = false
+        guard !isNDOffPreviewing, isNDOffApplied || canTurnNDOff, areWheelsSettled else { return }
         isNDOffPreviewing = true
         invalidateRequiredNDGuidance()
     }
 
     /// Ends a preview without changing the applied state: a release
-    /// outside the label, a press the system cancelled, or Start.
+    /// outside the label or a press the system cancelled.
     public func cancelNDOffPreview() {
         guard isNDOffPreviewing else { return }
         isNDOffPreviewing = false
         invalidateRequiredNDGuidance()
     }
 
+    /// Ends a preview because Start was pressed during it.
+    func interruptNDOffPreview() {
+        guard isNDOffPreviewing else { return }
+        isNDOffPressInterrupted = true
+        cancelNDOffPreview()
+    }
+
+    /// No Base Shutter or ND wheel is moving, so turning ND off cannot
+    /// drop the value a wheel is about to settle on (FILTER-ND-OFF-002).
+    private var areWheelsSettled: Bool {
+        !isBaseShutterMoving && areNDWheelsSettled
+    }
+
     /// Switches the applied state: a release inside the label, or the
     /// same switch through assistive technology. Ends any preview.
     public func toggleNDOff() {
+        guard !isNDOffPressInterrupted else {
+            isNDOffPressInterrupted = false
+            return
+        }
         let wasOff = isNDOffApplied
-        guard wasOff || canTurnNDOff else {
+        guard wasOff || canTurnNDOff, areWheelsSettled else {
             cancelNDOffPreview()
             return
         }

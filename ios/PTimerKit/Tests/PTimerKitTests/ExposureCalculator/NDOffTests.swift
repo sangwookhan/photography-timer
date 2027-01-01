@@ -309,6 +309,8 @@ final class NDOffTests: XCTestCase {
         viewModel.startTimer()
         XCTAssertFalse(viewModel.isNDOffPreviewing)
         XCTAssertTrue(viewModel.isNDOffApplied)
+        viewModel.toggleNDOff()
+        XCTAssertTrue(viewModel.isNDOffApplied, "Releasing the label after Start interrupted it changes nothing.")
         let timer = try XCTUnwrap(viewModel.timers.first)
         XCTAssertEqual(timer.duration, offSeconds, accuracy: 1e-9)
         XCTAssertEqual(try XCTUnwrap(timer.ndStops), 2.5, accuracy: 1e-9)
@@ -324,10 +326,32 @@ final class NDOffTests: XCTestCase {
         guided.setTargetShutter(1024)
         guided.beginBaseShutterInteraction()
         guided.updateLiveBaseShutter(2)
+        guided.beginNDOffPreview()
+        XCTAssertFalse(guided.isNDOffShown, "The label waits for the Base Shutter wheel.")
+        guided.finishBaseShutterInteraction()
         XCTAssertNotEqual(guided.requiredNDGuidancePhase, .ordinary)
         guided.beginNDOffPreview()
         XCTAssertEqual(guided.requiredNDGuidancePhase, .ordinary)
         XCTAssertTrue(guided.isNDOffShown)
+    }
+
+    /// A wheel that is still settling keeps its value: the label does
+    /// not respond until the wheel stops (FILTER-ND-OFF-002).
+    func testNDOffWaitsForMovingWheel() async throws {
+        let viewModel = try makeScene(base: thirtieth, wheels: [10, 6], auxiliary: [2.5]).viewModel
+        // Setting the scene's wheels starts their reshaping window.
+        for _ in 0..<40 where !viewModel.isNDWheelInteractionQuiet {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        let wheelID = viewModel.ndFilterWheelIDs[0]
+        viewModel.filterWheelDidObserveRow(.standard(NDStep(stops: 9)), wheelID: wheelID, generation: viewModel.ndWheelGeneration)
+
+        viewModel.beginNDOffPreview()
+        viewModel.toggleNDOff()
+        XCTAssertFalse(viewModel.isNDOffShown)
+
+        viewModel.filterWheelDidSelect(.standard(NDStep(stops: 9)), wheelID: wheelID, generation: viewModel.ndWheelGeneration)
+        XCTAssertEqual(viewModel.ndFilterSteps.map(\.stops), [9, 6])
     }
 
     // MARK: V1 — wording

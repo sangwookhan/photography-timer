@@ -609,8 +609,10 @@ struct ExposureCalculatorScreen: View {
         // is a screen operation: it turns ND on (FILTER-ND-OFF-004).
         .onChange(of: presentedSurfaces) { _, _ in viewModel.prepareForInput() }
         .onChange(of: scenePhase) { _, newPhase in
-            if newPhase != .active { viewModel.invalidateRequiredNDGuidance() }
-            if newPhase != .active { viewModel.prepareForInput() }
+            if newPhase != .active {
+                viewModel.invalidateRequiredNDGuidance()
+                viewModel.prepareForInput()
+            }
             guard newPhase == .active else {
                 return
             }
@@ -1030,6 +1032,7 @@ private struct CameraSlotCalculatorPage: View {
                 // model and shown only on the active page (the main screen).
                 activeModelSummary: pageState.isActive ? viewModel.activeFilmModelSummary : nil,
                 modelSelection: pageState.isActive ? viewModel.filmDetailsModelSelection : nil,
+                takesRepeatedModelTap: pageState.isActive && viewModel.isNDOffApplied,
                 onSelectModel: { profileID in
                     guard pageState.isActive else { return }
                     viewModel.selectProfileVariant(profileID: profileID)
@@ -1488,6 +1491,7 @@ private struct FilmSetupView: View {
     /// drives the inline segmented model selector.
     let modelSelection: FilmModeDetailsModelSelectionState?
     /// Switches the active model inline (main-screen segmented control).
+    let takesRepeatedModelTap: Bool
     let onSelectModel: (String) -> Void
     let showsResetAction: Bool
     let onResetFilmModeContext: () -> Void
@@ -1546,7 +1550,8 @@ private struct FilmSetupView: View {
                 // while the main calculation values stay visible.
                 ReciprocityModelSegmentedSelector(
                     selection: modelSelection,
-                    onSelect: onSelectModel
+                    onSelect: onSelectModel,
+                    takesRepeatedTap: takesRepeatedModelTap
                 )
             } else if let activeModelSummary {
                 // Single-model film: one compact line, no selector.
@@ -1691,6 +1696,9 @@ private struct FilmSelectionRow: View {
 private struct ReciprocityModelSegmentedSelector: View {
     let selection: FilmModeDetailsModelSelectionState
     let onSelect: (String) -> Void
+    /// True while ND is off: a tap on the current segment, which the
+    /// control itself never reports, has to turn ND on.
+    let takesRepeatedTap: Bool
 
     var body: some View {
         Picker(
@@ -1705,6 +1713,18 @@ private struct ReciprocityModelSegmentedSelector: View {
             }
         }
         .pickerStyle(.segmented)
+        .overlay {
+            if takesRepeatedTap {
+                HStack(spacing: 0) {
+                    ForEach(selection.options) { option in
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture { onSelect(option.id) }
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+        }
         .accessibilityIdentifier("reciprocity-model-segmented-selector")
     }
 }

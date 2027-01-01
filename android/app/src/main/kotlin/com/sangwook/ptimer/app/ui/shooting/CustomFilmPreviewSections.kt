@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -42,6 +44,8 @@ import com.sangwook.ptimer.core.customfilm.CustomTableFittedFormula
 import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
 import com.sangwook.ptimer.core.reciprocity.ReciprocityGraph
 import com.sangwook.ptimer.ui.theme.StatusWarning
+import java.math.BigDecimal
+import java.math.RoundingMode
 /**
  * Inline "App-derived formula preview" under the table editor (iOS
  * PTIMER-179/180): the power-law fit from the current anchors, inspection-only,
@@ -92,13 +96,14 @@ internal fun FittedFormulaSection(
                         TimeCell(row.meteredSeconds, weight = TIME_COLUMN_WEIGHT)
                         TimeCell(row.sourceCorrectedSeconds, weight = TIME_COLUMN_WEIGHT, isSubdued = true)
                         TimeCell(row.fittedCorrectedSeconds, weight = TIME_COLUMN_WEIGHT)
-                        Text("%+.2f st".format(row.stopError), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, modifier = Modifier.weight(ERROR_COLUMN_WEIGHT).alignByBaseline())
+                        StopErrorCell(row.stopError)
                     }
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "${localizedCoreText(f.quality.displayLabel)} · worst ${fitNum(f.worstAbsoluteStopError)} st",
+                localizedCoreText(f.quality.displayLabel) + " · " +
+                    stringResource(R.string.cf_fit_worst_error, fitNum(f.worstAbsoluteStopError)),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = when (f.quality) {
@@ -135,7 +140,9 @@ internal fun FittedFormulaSection(
     }
 }
 
-internal fun fitNum(value: Double): String = ((value * 10000).toLong() / 10000.0).toString()
+/** Rounds to four decimals like the formula editor's numbers, and keeps `0.0` for zero. */
+internal fun fitNum(value: Double): String =
+    BigDecimal(value).setScale(4, RoundingMode.HALF_UP).toDouble().toString()
 
 /**
  * "Preview" reciprocity curve at the foot of a custom-film editor (matches the
@@ -266,13 +273,10 @@ internal fun ReferencePointsSection(rows: List<CustomFilmReferencePointRow>) {
                 TimeCell(row.meteredSeconds, weight = TIME_COLUMN_WEIGHT)
                 TimeCell(row.formulaCorrectedSeconds, weight = TIME_COLUMN_WEIGHT)
                 TimeCell(row.referenceCorrectedSeconds, weight = TIME_COLUMN_WEIGHT, isSubdued = true)
-                Text(
-                    row.stopError?.let { "%+.2f st".format(it) } ?: "—",
-                    style = MaterialTheme.typography.labelMedium,
-                    textAlign = TextAlign.End,
+                StopErrorCell(
+                    row.stopError,
                     color = row.stopError?.let { if (kotlin.math.abs(it) <= 0.1) MaterialTheme.colorScheme.onSurfaceVariant else StatusWarning }
                         ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(ERROR_COLUMN_WEIGHT).alignByBaseline(),
                 )
             }
         }
@@ -291,6 +295,28 @@ internal fun ReferencePointsSection(rows: List<CustomFilmReferencePointRow>) {
  */
 private const val TIME_COLUMN_WEIGHT = 1.2f
 private const val ERROR_COLUMN_WEIGHT = 0.9f
+
+/** Two decimals with a sign. A value that rounds to zero has no sign. */
+internal fun signedStops(stops: Double): String {
+    val text = "%+.2f".format(stops)
+    return if (text.any { it.isDigit() && it.digitToInt() != 0 }) text else text.drop(1)
+}
+
+/** The stop error of an editor table on one line. At large text sizes it shrinks to fit its column. */
+@Composable
+private fun RowScope.StopErrorCell(stops: Double?, color: Color = Color.Unspecified) {
+    val style = MaterialTheme.typography.labelMedium
+    Text(
+        stops?.let { stringResource(R.string.cf_stop_error, signedStops(it)) } ?: "—",
+        style = style,
+        color = color,
+        textAlign = TextAlign.End,
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.25.sp),
+        modifier = Modifier.weight(ERROR_COLUMN_WEIGHT).alignByBaseline(),
+    )
+}
 
 /** One time of an editor table. The seconds move below the value when the column is narrow. */
 @Composable

@@ -23,11 +23,14 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -40,6 +43,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +68,10 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.VerticalAlignmentLine
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -73,6 +81,7 @@ import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
@@ -470,6 +479,99 @@ internal fun FormulaTemplate() {
     )
 }
 
+/**
+ * The filled equation under [FormulaTemplate]. Each value is a chip that opens its
+ * editor. When one line is too narrow it breaks before `×` or `+`, never inside a term.
+ */
+@Composable
+internal fun FormulaEquation(
+    tc0: String,
+    tm0: String,
+    exponent: String,
+    offset: String,
+    editing: EditField?,
+    onToggle: (EditField) -> Unit,
+) {
+    EquationLines {
+        EquationTerm {
+            EquationText("=")
+            FormulaChip("${tc0}s", editing == EditField.Tc0) { onToggle(EditField.Tc0) }
+        }
+        EquationTerm {
+            EquationText("×")
+            Paren("(")
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                // Measured last, so a very long Tm₀ cannot push the exponent out.
+                modifier = Modifier.weight(1f, fill = false).width(IntrinsicSize.Max),
+            ) {
+                EquationText("Tm")
+                HorizontalDivider(
+                    Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp),
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                FormulaChip("${tm0}s", editing == EditField.Tm0) { onToggle(EditField.Tm0) }
+            }
+            Paren(")")
+            Box(Modifier.offset(y = (-12).dp)) {
+                FormulaChip(exponent, editing == EditField.P, compact = true) { onToggle(EditField.P) }
+            }
+        }
+        EquationTerm {
+            EquationText("+")
+            FormulaChip("${offset}s", editing == EditField.B) { onToggle(EditField.B) }
+        }
+    }
+}
+
+private val EquationSpacing = 6.dp
+
+@Composable
+private fun EquationTerm(content: @Composable RowScope.() -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EquationSpacing),
+        content = content,
+    )
+}
+
+/** Where a chip's outline ends, inside the wider touch area a short chip reserves. */
+private val ChipEnd = VerticalAlignmentLine(::maxOf)
+
+/**
+ * Terms on as few lines as they need. A line is full when its last chip's outline
+ * would leave it: the invisible touch margin after that chip may pass the end.
+ */
+@Composable
+private fun EquationLines(content: @Composable () -> Unit) {
+    Layout(content, Modifier.fillMaxWidth()) { terms, constraints ->
+        val spacing = EquationSpacing.roundToPx()
+        val lines = mutableListOf(mutableListOf<Placeable>())
+        var x = 0
+        for (term in terms.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }) {
+            if (lines.last().isNotEmpty() && x + term[ChipEnd] > constraints.maxWidth) {
+                lines += mutableListOf<Placeable>()
+                x = 0
+            }
+            lines.last() += term
+            x += term.width + spacing
+        }
+        val heights = lines.map { line -> line.maxOf { it.height } }
+        layout(constraints.maxWidth, heights.sum()) {
+            var top = 0
+            lines.zip(heights) { line, height ->
+                var left = 0
+                for (term in line) {
+                    term.placeRelative(left, top + (height - term.height) / 2)
+                    left += term.width + spacing
+                }
+                top += height
+            }
+        }
+    }
+}
+
 /** Tall, light parenthesis bracketing the Tm/Tm₀ fraction (iOS: 30pt light). */
 @Composable
 internal fun Paren(text: String) {
@@ -538,7 +640,10 @@ internal fun FormulaChip(value: String, selected: Boolean, compact: Boolean = fa
             style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(
+            modifier = Modifier.layout { measurable, constraints ->
+                val text = measurable.measure(constraints)
+                layout(text.width, text.height, mapOf(ChipEnd to text.width)) { text.place(0, 0) }
+            }.padding(
                 horizontal = if (compact) 5.dp else 7.dp,
                 vertical = if (compact) 2.dp else 3.dp,
             ),

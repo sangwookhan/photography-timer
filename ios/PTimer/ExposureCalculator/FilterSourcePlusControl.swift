@@ -57,6 +57,9 @@ struct FilterSourcePlusControl: View {
     /// Candidate choice while browsing, `nil` when idle. The parent
     /// renders the expanded, non-blocking label.
     let onBrowsingChanged: (FilterPlusChoice?) -> Void
+    /// Browsing alone is a screen operation: it turns ND on even when
+    /// nothing is added (FILTER-ND-OFF-004).
+    var onOperate: () -> Void = {}
 
     /// Classifies the current touch (tap / browse); `nil` between
     /// touches.
@@ -197,6 +200,7 @@ struct FilterSourcePlusControl: View {
                 @unknown default: return
                 }
                 guard choices.indices.contains(next) else { return }
+                onOperate()
                 assistiveCandidate = choices[next]
             }
             .accessibilityActions {
@@ -232,6 +236,7 @@ struct FilterSourcePlusControl: View {
                 guard gesture?.moved(translation: value.translation) == true else {
                     return
                 }
+                onOperate()
                 if wasBrowsing {
                     browsingHaptic.selectionChanged()
                 }

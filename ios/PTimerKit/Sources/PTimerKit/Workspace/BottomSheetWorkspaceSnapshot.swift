@@ -277,9 +277,7 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
                 return BottomSheetLargeItem(
                     id: timer.id,
                     title: identityTitle,
-                    exposureSourceLabel: timer.identitySnapshot.map {
-                        TimerCardIdentityPresenter.sourceLabel(for: $0.exposureSource)
-                    },
+                    exposureSourceLabel: TimerCardIdentityPresenter.sourceLabel(for: timer),
                     exposureNotation: timer.identitySnapshot == nil || timer.duration <= 0
                         ? nil
                         : ExposureTimeNotation(seconds: timer.duration),
@@ -334,7 +332,7 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
             tintSlot: tintSlot,
             fullCameraLabel: snapshot.flatMap(TimerCardIdentityPresenter.fullCameraLabel(for:)),
             filmDescriptor: snapshot.map(TimerCardIdentityPresenter.filmDescriptor(for:)),
-            sourceLabel: snapshot.map { TimerCardIdentityPresenter.sourceLabel(for: $0.exposureSource) }
+            sourceLabel: TimerCardIdentityPresenter.sourceLabel(for: timer)
         )
     }
 
@@ -397,9 +395,9 @@ public struct BottomSheetWorkspaceSnapshot: Equatable {
                 components.append(camera)
             }
             components.append(TimerCardIdentityPresenter.filmDescriptor(for: snapshot))
-            components.append(
-                "\(TimerCardIdentityPresenter.sourceLabel(for: snapshot.exposureSource)) timer"
-            )
+            if let source = TimerCardIdentityPresenter.sourceLabel(for: timer) {
+                components.append("\(source) timer")
+            }
         } else {
             // Pre-snapshot timer: fall back to the legacy name so
             // VoiceOver still has something concrete to say.

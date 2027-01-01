@@ -352,7 +352,7 @@ struct ExposureCalculatorScreen: View {
                                 )
                             },
                             soundingAlarmTimerID: alarmPlayer.soundingTimerID,
-                            onStopAlarm: stopAlarmFromMain
+                            onStopAlarm: { alarmPlayer.stop() }
                         )
                         .padding(
                             .bottom,
@@ -735,13 +735,6 @@ struct ExposureCalculatorScreen: View {
         !snapshot.compactItems.isEmpty
     }
 
-    /// Silencing a finished timer from its card beside the camera page
-    /// operates a started timer, so it turns ND on (FILTER-ND-OFF-004).
-    private func stopAlarmFromMain() {
-        viewModel.prepareForInput()
-        alarmPlayer.stop()
-    }
-
     /// Routes a compact-card tap to the appropriate full-screen
     /// focus. Active/paused cards focus the row by id so the row
     /// scrolls into view; completed cards focus the
@@ -829,6 +822,8 @@ struct ExposureWorkspaceMainContent: View {
     @Binding var isUtilityPageShowing: Bool
     let onShowCameraManagement: (CameraManagementOrigin) -> Void
 
+    private static let pagerSpace = "camera-pager"
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !viewModel.isCameraListEditable {
@@ -865,6 +860,13 @@ struct ExposureWorkspaceMainContent: View {
                     // Inside the pager, so the page does not cut off the
                     // name row's targets above the row.
                     .padding(.top, style.topPadding)
+                    // A sideways swipe turns ND on as soon as the page
+                    // moves, even when it settles back (FILTER-ND-OFF-004).
+                    .onGeometryChange(for: Bool.self) { page in
+                        abs(page.frame(in: .named(Self.pagerSpace)).minX) > 1
+                    } action: { hasMoved in
+                        if hasMoved, slotID == viewModel.activeCameraSlotID { viewModel.prepareForInput() }
+                    }
                     .tag(CameraPagerPage.camera(slotID))
                 }
                 CameraManagementUtilityPage(
@@ -891,6 +893,7 @@ struct ExposureWorkspaceMainContent: View {
             // `cameraListRevision`).
             .id(viewModel.cameraListRevision)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .coordinateSpace(.named(Self.pagerSpace))
             }
         }
         // VoiceOver users get explicit slot-step actions on the
@@ -1009,7 +1012,8 @@ private struct CameraSlotCalculatorPage: View {
                 onSetShowRequiredND: { viewModel.showRequiredND = $0 },
                 style: style,
                 shortenedSessionIntervals: viewModel.shortenedSessionIntervals,
-                onSetShortenedSessionIntervals: { viewModel.shortenedSessionIntervals = $0 }
+                onSetShortenedSessionIntervals: { viewModel.shortenedSessionIntervals = $0 },
+                onOpenSettings: { viewModel.prepareForInput() }
             )
             .layoutPriority(1)
         } filmSetup: {
@@ -1094,7 +1098,12 @@ private struct CameraSlotCalculatorPage: View {
                 filterSourceName: { viewModel.filterSourceName($0) },
                 formatShutterStepLabel: viewModel.formatShutterStepLabel,
                 ndNotationMode: viewModel.ndNotationMode,
-                onSelectNotationMode: { viewModel.ndNotationMode = $0 },
+                onSelectNotationMode: {
+                    // Choosing the current notation again is still a
+                    // screen operation (FILTER-ND-OFF-004).
+                    viewModel.prepareForInput()
+                    viewModel.ndNotationMode = $0
+                },
                 onBaseShutterInteractionBegin: {
                     guard pageState.isActive else { return }
                     viewModel.beginBaseShutterInteraction()
@@ -1307,6 +1316,7 @@ private struct CameraNameRow: View {
 
     var shortenedSessionIntervals = false
     var onSetShortenedSessionIntervals: (Bool) -> Void = { _ in }
+    var onOpenSettings: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 8) {
@@ -1350,6 +1360,8 @@ private struct CameraNameRow: View {
                         .menuActionDismissBehavior(.disabled)
                         .accessibilityHint("Show total attenuation needed while adjusting Base.")
                         .accessibilityIdentifier("settings-required-nd")
+                        // `Menu` reports its opening only through its content.
+                        .onAppear(perform: onOpenSettings)
                     } header: {
                         Text("Show total attenuation needed while adjusting Base.")
                     }
@@ -1881,7 +1893,7 @@ private extension ExposureCalculatorScreen {
                     Self.handleOverflowTap(in: snapshot, store: bottomSheetStateStore)
                 },
                 soundingAlarmTimerID: alarmPlayer.soundingTimerID,
-                onStopAlarm: stopAlarmFromMain
+                onStopAlarm: { alarmPlayer.stop() }
             ),
             rail,
             contentFrame: contentFrame

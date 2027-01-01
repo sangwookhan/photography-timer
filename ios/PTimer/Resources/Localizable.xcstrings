@@ -266,6 +266,18 @@
         }
       }
     },
+    "Exposure without ND" : {
+      "comment" : "Timer source label for a film timer started from the adjusted shutter with no ND contributing.",
+      "extractionState" : "stale",
+      "localizations" : {
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ND 제외 노출"
+          }
+        }
+      }
+    },
     "Shutter without ND" : {
       "localizations" : {
         "ko" : {

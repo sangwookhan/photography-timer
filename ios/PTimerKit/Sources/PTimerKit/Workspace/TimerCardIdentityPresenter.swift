@@ -79,15 +79,31 @@ public enum TimerCardIdentityPresenter {
     /// Human-readable source label used in the expanded sheet's
     /// subtitle (`"Adjusted Shutter · 16 stops - 1/30s"`). Centralised
     /// so the same wording appears wherever the source is rendered.
-    public static func sourceLabel(for source: ExposureTimerSource) -> String {
-        switch source {
+    /// `nil` for a timer started without an exposure source.
+    public static func sourceLabel(for timer: RunningTimerItem) -> String? {
+        switch timer.exposureSource {
+        case .none: return nil
         case .digitalResult: return String(localized: "Calculated")
-        case .filmAdjustedShutter: return String(localized: "Adjusted Exposure")
+        case .filmAdjustedShutter:
+            return recordsNoND(timer)
+                ? String(localized: "Exposure without ND")
+                : String(localized: "Adjusted Exposure")
         // PTIMER-183: the compact Timers/history row uses the shorter
         // "Reciprocity" label; the main result card and Reciprocity
         // Details keep "Corrected Exposure".
         case .filmCorrectedExposure: return String(localized: "Reciprocity")
         case .targetShutter: return String(localized: "Target Exposure")
         }
+    }
+
+    /// Whether the record shows that no ND contributed: the auxiliary
+    /// filters it lists account for its whole total (FILTER-ND-OFF-007).
+    /// Older records that list no filters at all cannot tell.
+    private static func recordsNoND(_ timer: RunningTimerItem) -> Bool {
+        guard let total = timer.ndStops, let entries = timer.filterSummary else { return false }
+        let auxiliary = entries
+            .filter { $0.itemKind?.isAuxiliary == true }
+            .reduce(0) { $0 + $1.contributedStops }
+        return abs(total - auxiliary) < 0.01
     }
 }

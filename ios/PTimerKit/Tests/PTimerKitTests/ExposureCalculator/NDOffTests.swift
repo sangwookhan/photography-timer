@@ -115,6 +115,22 @@ final class NDOffTests: XCTestCase {
         XCTAssertEqual(later.filterReferenceText, timer.filterReferenceText)
     }
 
+    /// A film timer started from the Adjusted Shutter row names its
+    /// source by whether ND contributed to its record.
+    func testFilmTimerSourceLabelTellsWhetherNDContributed() throws {
+        let viewModel = try makeScene(base: 1, wheels: [10, 6], auxiliary: [2.5]).viewModel
+        viewModel.selectPresetFilm(try XCTUnwrap(viewModel.availablePresetFilms.first { $0.canonicalStockName == "Tri-X 400" }))
+
+        viewModel.startFilmAdjustedShutterTimer()
+        let withND = try XCTUnwrap(viewModel.timers.first)
+        viewModel.toggleNDOff()
+        viewModel.startFilmAdjustedShutterTimer()
+        let withoutND = try XCTUnwrap(viewModel.timers.first { $0.id != withND.id })
+
+        XCTAssertEqual(TimerCardIdentityPresenter.sourceLabel(for: withND), "Adjusted Exposure")
+        XCTAssertEqual(TimerCardIdentityPresenter.sourceLabel(for: withoutND), "Exposure without ND")
+    }
+
     // MARK: S3 — film
 
     func testNDOffFilmMatchesZeroNDWheels() throws {

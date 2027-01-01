@@ -47,6 +47,8 @@ data class PersistentWorkspaceSnapshot(
 /** Persistence boundary for the timer workspace. */
 interface WorkspacePersistenceStoring {
     fun loadSnapshot(): PersistentWorkspaceSnapshot?
+
+    /** Throws when [snapshot] could not be saved; what was stored before is kept. */
     fun saveSnapshot(snapshot: PersistentWorkspaceSnapshot)
     fun clearSnapshot()
 }

@@ -254,18 +254,14 @@ public protocol TimerPersistenceStoring {
     func loadSnapshot() -> PersistentTimerCollectionSnapshot?
     func saveSnapshot(_ snapshot: PersistentTimerCollectionSnapshot)
     func clearSnapshot()
-    func saveStartingSnapshot(_ snapshot: PersistentTimerCollectionSnapshot) -> TimerSnapshotSaveResult
-    func verifyRetainedStart(id: UUID) -> TimerSnapshotSaveResult
+    /// Saves the timers as a requested start or change would leave them.
+    func saveChangedSnapshot(_ snapshot: PersistentTimerCollectionSnapshot) -> TimerSnapshotSaveResult
 }
 
 public extension TimerPersistenceStoring {
-    func saveStartingSnapshot(_ snapshot: PersistentTimerCollectionSnapshot) -> TimerSnapshotSaveResult {
-        saveSnapshot(snapshot)
+    func saveChangedSnapshot(_ snapshot: PersistentTimerCollectionSnapshot) -> TimerSnapshotSaveResult {
+        if snapshot.timers.isEmpty { clearSnapshot() } else { saveSnapshot(snapshot) }
         return .saved
-    }
-
-    func verifyRetainedStart(id: UUID) -> TimerSnapshotSaveResult {
-        loadSnapshot()?.timers.contains(where: { $0.id == id }) == true ? .saved : .failed
     }
 }
 

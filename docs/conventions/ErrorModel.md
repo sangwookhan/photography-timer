@@ -10,7 +10,7 @@
 | **Domain / Policy** | `throws` for recoverable input errors; `Optional` return for "no result available"; `precondition` for invariant violations | Domain functions validate inputs and throw typed errors. Policy evaluators always return a result (including `.unsupported`), so they never throw. |
 | **ViewModel** | `Result<T, E>` for bridging domain throws into view-consumable state; `Optional` for absent context | The ViewModel catches domain `throws` and wraps them into `Result` properties that views pattern-match on. Optional fields represent legitimately absent state (e.g., no film selected). |
 | **View** | None -- views do not introduce error handling | Views consume display-state structs and `Result` properties. They switch on success/failure; they never call throwing functions directly. |
-| **Persistence** | `Optional` return for missing data; silent `try?` for encode/decode failures | Persistence load returns `nil` when no snapshot exists. Encode/decode failures are silently absorbed because the app can always start from defaults. |
+| **Persistence** | `Optional` return for missing data; silent `try?` for encode/decode failures; `TimerSnapshotSaveResult` for timer starts and changes | Persistence load returns `nil` when no snapshot exists. Encode/decode failures are silently absorbed because the app can always start from defaults. A timer start or a change the user asked for is the exception: its save result is returned, the change is applied only when saved, and a failure is shown to the user (TIMER-SAVE). |
 
 ## When to Use Each Mechanism
 

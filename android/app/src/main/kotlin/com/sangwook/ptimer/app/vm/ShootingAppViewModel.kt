@@ -110,6 +110,7 @@ class ShootingAppViewModel(
     /** Timer workspace state holder (unchanged pure Kotlin type). */
     val timers = ShootingViewModel(
         store = timerStore,
+        scope = viewModelScope,
         clock = clock,
         alarmPlayer = alarmPlayer,
         persistenceWriter = persistence,
@@ -172,10 +173,7 @@ class ShootingAppViewModel(
         // previous one finished and cleared this owner — reaches this read.
         // The ordered read still waits behind any write already submitted to
         // the shared writer within this process.
-        viewModelScope.launch {
-            val snapshot = persistence.readOrdered { timers.readPersistedSnapshot() }
-            timers.restore(snapshot)
-        }
+        timers.restoreInTurn { persistence.readOrdered { timers.readPersistedSnapshot() } }
 
         // A fresh install or a legacy migration writes the managed list once
         // up front (the sequence first, then the payload), so the data is

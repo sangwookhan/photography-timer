@@ -26,16 +26,18 @@ enum FeatureFlags {
 enum ViewModelDependencyFactory {
     /// `recordsDirectory` holds the timer archive and session notes. With
     /// `shootingSessionsEnabled` off, stored sessions and notes are neither
-    /// read nor written and stay as they are.
+    /// read nor written and stay as they are. Tests replace `writeRecords` to
+    /// make saving the timer archive fail.
     static func production(
         recordsDirectory: URL = .applicationSupportDirectory.appending(path: "PTimer", directoryHint: .isDirectory),
-        shootingSessionsEnabled: Bool = FeatureFlags.shootingRecord
+        shootingSessionsEnabled: Bool = FeatureFlags.shootingRecord,
+        writeRecords: @escaping (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }
     ) -> ViewModelDependencies {
         // The shared audio coordinator: the completion feedback (foreground
         // alarm) and the UI (observing soundingTimerID to offer stop-alarm) use
         // one instance and one AVAudioSession (PTIMER-73).
         let timerAudio = AVAudioTimerAlarmPlayer.shared
-        let records = makeTimerRecords(directory: recordsDirectory)
+        let records = makeTimerRecords(directory: recordsDirectory, writeRecords: writeRecords)
         #if DEBUG
         let sessionTiming: ShootingSessionTimingStoring = UserDefaultsShootingSessionTimingStore()
         #else
@@ -73,7 +75,10 @@ enum ViewModelDependencyFactory {
         )
     }
 
-    private static func makeTimerRecords(directory: URL) -> TimerRecordRepository {
+    private static func makeTimerRecords(
+        directory: URL,
+        writeRecords: @escaping (Data, URL) throws -> Void
+    ) -> TimerRecordRepository {
         let url = directory.appending(path: "timer-records.json")
         let needsMigration = !FileManager.default.fileExists(atPath: url.path)
         return TimerRecordRepository(
@@ -83,12 +88,15 @@ enum ViewModelDependencyFactory {
             write: { data in
                 do {
                     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                    try data.write(to: url, options: .atomic)
+                    try writeRecords(data, url)
                     // Retire the migration source only after the complete archive
                     // is retained, so later absence cannot replay stale History.
                     UserDefaultsTimerPersistenceStore().clearSnapshot()
                     UserDefaultsTimerMetadataStore().clearSnapshot()
                     return .saved
+                } catch let error as CocoaError where error.code == .fileWriteOutOfSpace {
+                    // An atomic write that ran out of space never replaced the file.
+                    return .outOfSpace
                 } catch { return .uncertain }
             },
             quarantine: { data in

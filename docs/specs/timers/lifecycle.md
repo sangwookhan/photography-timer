@@ -8,6 +8,7 @@
 | TIMER | State machine and time semantics |
 | TIMER-IDENTITY | What a timer captures at start time |
 | TIMER-PERSIST | Persistence and restoration |
+| TIMER-SAVE | Starts and changes take effect only once saved |
 | TIMER-PAUSE | Automatic cancellation of abandoned paused timers |
 
 ## Purpose
@@ -116,6 +117,24 @@ belongs to, captured once at start time and frozen thereafter.
   timer's state restores on reopen (per TIMER-PERSIST-003), and its
   ongoing-timer notification (`timers/alerts.md`) remains available
   afterward, not merely up to the moment of termination.
+
+## Saving starts and changes
+
+- **TIMER-SAVE-001** — Starting, pausing, resuming, canceling, or removing a
+  timer, or clearing completed timers, shall take effect only once it is
+  saved.
+- **TIMER-SAVE-002** — When it is not saved, or cannot be confirmed as saved,
+  nothing shall change: every timer, its scheduled alerts, the lock-screen
+  surface, and session data stay as they were. An alert shall say so and give
+  the reason: not enough storage space when the system reports it, and
+  otherwise only that it could not be saved. The app shall not try again by
+  itself.
+- **TIMER-SAVE-003** — Completion and automatic cancellation are decided by
+  time, not by saving, so TIMER-SAVE-001 and TIMER-SAVE-002 do not apply to
+  them.
+- **TIMER-SAVE-004** — If the app ends after a save it could not confirm and
+  before it saves its timers again, relaunch shows whichever state was
+  actually kept.
 
 ## Automatic cancellation of paused timers
 

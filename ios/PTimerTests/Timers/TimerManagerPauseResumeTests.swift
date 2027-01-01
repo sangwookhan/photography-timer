@@ -128,7 +128,8 @@ final class TimerManagerPauseResumeTests: XCTestCase {
             func clearSnapshot() {}
             func savePreparingSnapshot(_ snapshot: PersistentTimerMetadataCollection) -> TimerSnapshotSaveResult { .failed }
         }
-        let manager = TimerManager(tickInterval: 60)
+        let store = ChangeRejectingTimerStore()
+        let manager = TimerManager(tickInterval: 60, persistenceStore: store)
         let model = TimerWorkspaceModel(timerManager: manager, metadataPersistenceStore: RejectedMetadata(), defaultName: { _ in "Timer" })
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let previous = scene.windows.first { $0.isKeyWindow }
@@ -147,8 +148,122 @@ final class TimerManagerPauseResumeTests: XCTestCase {
         XCTAssertNil(model.startTimer(duration: 60, name: "Failed start", basisSummary: ""))
         RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         XCTAssertTrue(manager.timers.isEmpty)
-        XCTAssertNotNil(model.startError)
-        XCTAssertNotNil(host.presentedViewController, "The failed start explanation must be presented")
+        XCTAssertNotNil(model.failureNotice)
+        let startAlert = try XCTUnwrap(
+            host.presentedViewController as? UIAlertController, "The failed start explanation must be presented"
+        )
+        XCTAssertEqual(startAlert.title, String(localized: "Timer could not start"))
+        XCTAssertEqual(startAlert.message, String(localized: "It could not be saved. Try again."))
+        startAlert.dismiss(animated: false)
+        model.dismissFailureNotice()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+
+        let id = try XCTUnwrap(manager.start(duration: 60))
+        store.changeResult = .outOfSpace
+        model.pauseTimer(id: id)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        XCTAssertEqual(manager.timers.map(\.status), [.running])
+        let changeAlert = try XCTUnwrap(host.presentedViewController as? UIAlertController)
+        XCTAssertEqual(changeAlert.title, String(localized: "Timer not changed"))
+        XCTAssertEqual(
+            changeAlert.message,
+            String(localized: "There is not enough storage space. Free up space and try again.")
+        )
+    }
+
+    /// The failure alert must not be lost while the confirmation that caused
+    /// it is still closing. Presses the real buttons of the Timers window.
+    @MainActor
+    func testFailureAlertAppearsAfterConfirmation() throws {
+        try AccessibilityAutomation.turnOn()
+        defer { AccessibilityAutomation.restore() }
+        var now = Date(timeIntervalSince1970: 1_800_000_000)
+        let store = ChangeRejectingTimerStore()
+        let manager = TimerManager(tickInterval: 60, dateProvider: { now }, persistenceStore: store)
+        let model = TimerWorkspaceModel(
+            timerManager: manager, metadataPersistenceStore: NoOpTimerMetadataPersistenceStore(),
+            defaultName: { _ in "Timer" }
+        )
+        let completed = try XCTUnwrap(model.startTimer(duration: 2, name: "Completed", basisSummary: ""))
+        now += 3
+        manager.reconcile()
+        let canceled = try XCTUnwrap(model.startTimer(duration: 60, name: "Canceled", basisSummary: ""))
+        model.cancelTimer(id: canceled)
+        let snapshot = BottomSheetWorkspaceSnapshot.make(
+            from: model.timers, ndNotationMode: .stops,
+            timeContext: { _ in nil }, compactCompletedSupplementaryText: { _ in nil }
+        )
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previous = scene.windows.first { $0.isKeyWindow }
+        let window = UIWindow(windowScene: scene)
+        window.frame = scene.coordinateSpace.bounds
+        let host = UIHostingController(rootView: FullScreenTimersWindow(
+            snapshot: snapshot, openFocus: .none,
+            onPauseTimer: model.pauseTimer, onResumeTimer: model.resumeTimer,
+            onCancelTimer: model.cancelTimer, onRemoveTimer: model.removeTimer,
+            onCloneTimer: { _ in }, onClearCompletedTimers: model.clearCompletedTimers,
+            onClose: {}, sessionWorkspace: model
+        ))
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+            previous?.makeKeyAndVisible()
+        }
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        func settle() {
+            RunLoop.main.run(until: Date().addingTimeInterval(1))
+            window.layoutIfNeeded()
+        }
+        func press(_ label: String, in root: UIView) throws {
+            let text = String(localized: String.LocalizationValue(label))
+            let found = accessibilityNodes(in: root).filter { $0.accessibilityLabel == text }
+            let button = try XCTUnwrap(
+                found.first { $0.accessibilityTraits.contains(.button) },
+                "\(label) in \(accessibilityNodes(in: root).compactMap(\.accessibilityLabel))"
+            )
+            XCTAssertTrue(button.accessibilityActivate(), "\(label) \(type(of: button))")
+            settle()
+        }
+        settle()
+
+        store.changeResult = .failed
+        for (open, confirm) in [("Remove", "Remove"), ("Clear", "Clear")] {
+            try press(open, in: host.view)
+            let confirmation = try XCTUnwrap(host.presentedViewController as? UIAlertController, "\(open) asks first")
+            XCTAssertNotEqual(confirmation.title, String(localized: "Timer not changed"))
+            try press(confirm, in: confirmation.view)
+            settle()
+            let alert = try XCTUnwrap(host.presentedViewController as? UIAlertController, "\(open) explains the failure")
+            XCTAssertEqual(alert.title, String(localized: "Timer not changed"))
+            XCTAssertEqual(alert.message, String(localized: "It could not be saved. Try again."))
+            XCTAssertEqual(Set(model.timers.map(\.id)), [completed, canceled])
+            try press("OK", in: alert.view)
+            settle()
+            XCTAssertNil(host.presentedViewController)
+            XCTAssertNil(model.failureNotice)
+            XCTAssertEqual(alert.title, String(localized: "Timer not changed"), "The text stays while the alert closes.")
+            XCTAssertEqual(alert.message, String(localized: "It could not be saved. Try again."))
+        }
+
+        let otherScreen = UIHostingController(rootView: Text("Other").modifier(TimerStartFailureModifier(workspace: model)))
+        window.rootViewController = otherScreen
+        settle()
+        XCTAssertNil(otherScreen.presentedViewController, "A dismissed alert does not return on another screen.")
+    }
+
+    @MainActor
+    private func accessibilityNodes(in root: UIView) -> [NSObject] {
+        var found: [NSObject] = []
+        var seen = Set<ObjectIdentifier>()
+        func walk(_ node: NSObject) {
+            guard seen.insert(ObjectIdentifier(node)).inserted else { return }
+            found.append(node)
+            (node.accessibilityElements as? [NSObject])?.forEach(walk)
+            (node as? UIView)?.subviews.forEach(walk)
+        }
+        walk(root)
+        return found
     }
 
     @MainActor
@@ -710,4 +825,13 @@ private struct RepeatShotReviewHost: View {
             onClearCompletedTimers: {}, onClose: {}
         )
     }
+}
+
+/// Saves starts, and answers changes with `changeResult`.
+private final class ChangeRejectingTimerStore: TimerPersistenceStoring {
+    var changeResult = TimerSnapshotSaveResult.saved
+    func loadSnapshot() -> PersistentTimerCollectionSnapshot? { nil }
+    func saveSnapshot(_ snapshot: PersistentTimerCollectionSnapshot) {}
+    func clearSnapshot() {}
+    func saveChangedSnapshot(_ snapshot: PersistentTimerCollectionSnapshot) -> TimerSnapshotSaveResult { changeResult }
 }

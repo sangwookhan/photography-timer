@@ -19,15 +19,15 @@
 [5] timer.persistence.save
   timers: [AAAAAAAA-1111-2222-3333-444444444444|status=running|duration=60.0|endDate=+60.000s]
 ---
-[6] exposer.clear
----
-[7] timer.notification.cancel
-  id: AAAAAAAA-1111-2222-3333-444444444444
----
-[8] timer.persistence.save
+[6] timer.persistence.save
   timers: [AAAAAAAA-1111-2222-3333-444444444444|status=paused|duration=60.0|endDate=nil]
 ---
-[9] timer.notification.cancel
+[7] exposer.clear
+---
+[8] timer.notification.cancel
   id: AAAAAAAA-1111-2222-3333-444444444444
 ---
-[10] timer.persistence.clear
+[9] timer.persistence.clear
+---
+[10] timer.notification.cancel
+  id: AAAAAAAA-1111-2222-3333-444444444444

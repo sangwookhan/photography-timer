@@ -24,10 +24,10 @@
 [7] timer.persistence.save
   timers: [AAAAAAAA-1111-2222-3333-444444444444|status=completed|duration=30.0|endDate=nil]
 ---
-[8] timer.notification.cancel
-  id: AAAAAAAA-1111-2222-3333-444444444444
+[8] timer.persistence.clear
 ---
-[9] timer.persistence.clear
+[9] timer.notification.cancel
+  id: AAAAAAAA-1111-2222-3333-444444444444
 ---
 [10] timer.persistence.save
   timers: [BBBBBBBB-1111-2222-3333-444444444444|status=running|duration=20.0|endDate=+50.000s]

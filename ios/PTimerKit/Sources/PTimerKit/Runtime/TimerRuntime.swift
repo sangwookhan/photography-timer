@@ -24,7 +24,6 @@ public final class TimerRuntime: ObservableObject {
     }
 
     public private(set) var startSaveResult: TimerSnapshotSaveResult = .saved
-    private var uncertainStart: (id: UUID, states: [TimerState])?
 
     private let dateProvider: () -> Date
     private let completionAlertService: TimerCompletionAlerting
@@ -70,53 +69,15 @@ public final class TimerRuntime: ObservableObject {
 
         if timers.contains(where: { $0.id == id }) { return id }
         let now = dateProvider()
-        let isRetry = uncertainStart != nil
-        let candidate: [TimerState]
-        if let pending = uncertainStart {
-            guard pending.id == id else {
-                startSaveResult = .uncertain
-                return nil
-            }
-            switch persistenceStore.verifyRetainedStart(id: id) {
-            case .saved:
-                startSaveResult = .saved
-                candidate = pending.states
-            case .failed:
-                candidate = startCandidate(id: id, duration: duration, now: now)
-                startSaveResult = persistenceStore.saveStartingSnapshot(.init(timers: candidate))
-            case .uncertain:
-                startSaveResult = .uncertain
-                return nil
-            }
-        } else {
-            candidate = startCandidate(id: id, duration: duration, now: now)
-            startSaveResult = persistenceStore.saveStartingSnapshot(.init(timers: candidate))
-        }
-        if startSaveResult == .uncertain {
-            startSaveResult = persistenceStore.verifyRetainedStart(id: id)
-        }
-        guard startSaveResult == .saved else {
-            uncertainStart = startSaveResult == .uncertain ? (id, candidate) : nil
-            return nil
-        }
-        uncertainStart = nil
+        let candidate = startCandidate(id: id, duration: duration, now: now)
+        startSaveResult = persistenceStore.saveChangedSnapshot(.init(timers: candidate))
+        guard startSaveResult == .saved, let started = candidate.last else { return nil }
+
         let pausedIDs = timers.filter { $0.status == .paused }.map(\.id)
         pausedIDs.forEach { completionNotificationScheduler.cancelCompletionNotification(forTimerID: $0) }
-        if isRetry {
-            let live = Dictionary(timers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            timers = candidate.compactMap { state in
-                if state.id == id { return state.updatingStatus(at: now) }
-                guard let current = live[state.id] else { return nil }
-                return state.cancellationReason == .newTimerStarted ? state : current
-            }
-        } else {
-            timers = candidate
-        }
-        if timers != candidate { persistTimers() }
-        if let timer = timers.first(where: { $0.id == id }), timer.status == .running {
-            completionNotificationScheduler.requestAuthorizationIfNeeded()
-            completionNotificationScheduler.scheduleCompletionNotification(for: timer)
-        }
+        timers = candidate
+        completionNotificationScheduler.requestAuthorizationIfNeeded()
+        completionNotificationScheduler.scheduleCompletionNotification(for: started)
         return id
     }
 
@@ -133,35 +94,56 @@ public final class TimerRuntime: ObservableObject {
         ]
     }
 
-    public func pause(id: UUID) {
-        guard let index = timers.firstIndex(where: { $0.id == id }) else {
-            return
-        }
-
-        let currentDate = dateProvider()
-        timers[index] = timers[index].pausing(at: currentDate)
-        completionNotificationScheduler.cancelCompletionNotification(forTimerID: id)
-        persistTimers()
+    @discardableResult
+    public func pause(id: UUID) -> TimerSnapshotSaveResult {
+        change(id: id) { $0.pausing(at: $1) }
     }
 
-    public func resume(id: UUID) {
-        guard let index = timers.firstIndex(where: { $0.id == id }) else {
-            return
+    @discardableResult
+    public func resume(id: UUID) -> TimerSnapshotSaveResult {
+        change(id: id) { $0.resume(at: $1) }
+    }
+
+    /// Cancels a running or paused timer, transitioning it to the
+    /// terminal `canceled` record (kept in `timers`, unlike `remove`).
+    /// Pending completion notifications are dropped because the timer
+    /// will no longer finish. Already-terminal timers are left intact.
+    @discardableResult
+    public func cancel(id: UUID) -> TimerSnapshotSaveResult {
+        change(id: id) { state, now in
+            (state.status == .paused ? state.updatingStatus(at: now) : state).canceled(at: now)
         }
-        guard timers[index].status == .paused else { return }
+    }
 
-        let currentDate = dateProvider()
-        let newState = timers[index].resume(at: currentDate)
-        timers[index] = newState
+    /// Saves a requested change first and applies it only once saved, so a
+    /// failed save leaves every timer and alert as it was (TIMER-SAVE-001, -002).
+    private func change(
+        id: UUID,
+        _ transition: (TimerState, Date) -> TimerState
+    ) -> TimerSnapshotSaveResult {
+        let now = dateProvider()
+        guard let index = timers.firstIndex(where: { $0.id == id }) else { return .saved }
 
-        if newState.status == .running {
-            completionNotificationScheduler.requestAuthorizationIfNeeded()
-            completionNotificationScheduler.scheduleCompletionNotification(for: newState)
-        } else {
+        let previous = timers[index]
+        var changed = timers
+        changed[index] = transition(previous, now)
+        // Nothing changes, or time already decided this outcome, which does
+        // not depend on saving (TIMER-SAVE-003).
+        let isDecidedByTime = [previous, previous.updatingStatus(at: now)].contains(changed[index])
+        if !isDecidedByTime {
+            let result = persistenceStore.saveChangedSnapshot(.init(timers: changed))
+            guard result == .saved else { return result }
+        }
+
+        timers = changed
+        if changed[index].status != .running {
             completionNotificationScheduler.cancelCompletionNotification(forTimerID: id)
+        } else if previous.status != .running {
+            completionNotificationScheduler.requestAuthorizationIfNeeded()
+            completionNotificationScheduler.scheduleCompletionNotification(for: changed[index])
         }
-
-        persistTimers()
+        if isDecidedByTime { persistTimers() }
+        return .saved
     }
 
     public func tick(now: Date? = nil) {
@@ -193,40 +175,25 @@ public final class TimerRuntime: ObservableObject {
         )
     }
 
-    public func removeCompletedTimers() {
+    @discardableResult
+    public func removeCompletedTimers() -> TimerSnapshotSaveResult {
         let currentDate = dateProvider()
-        let completedIDs = timers
-            .filter { $0.status(at: currentDate) == .completed }
-            .map(\.id)
-        completedIDs.forEach { id in
-            completionNotificationScheduler.cancelCompletionNotification(forTimerID: id)
-        }
-        timers.removeAll { $0.status(at: currentDate) == .completed }
-
-        persistTimers()
+        return remove(ids: Set(timers.filter { $0.status(at: currentDate) == .completed }.map(\.id)))
     }
 
-    public func remove(id: UUID) {
-        completionNotificationScheduler.cancelCompletionNotification(forTimerID: id)
-        timers.removeAll { $0.id == id }
-        persistTimers()
+    @discardableResult
+    public func remove(id: UUID) -> TimerSnapshotSaveResult {
+        remove(ids: [id])
     }
 
-    /// Cancels a running or paused timer, transitioning it to the
-    /// terminal `canceled` record (kept in `timers`, unlike `remove`).
-    /// Pending completion notifications are dropped because the timer
-    /// will no longer finish. Already-terminal timers are left intact.
-    public func cancel(id: UUID) {
-        guard let index = timers.firstIndex(where: { $0.id == id }) else {
-            return
-        }
-
-        let now = dateProvider()
-        let state = timers[index]
-        let resolved = state.status == .paused ? state.updatingStatus(at: now) : state
-        timers[index] = resolved.canceled(at: now)
-        completionNotificationScheduler.cancelCompletionNotification(forTimerID: id)
-        persistTimers()
+    private func remove(ids: Set<UUID>) -> TimerSnapshotSaveResult {
+        let remaining = timers.filter { !ids.contains($0.id) }
+        guard remaining.count != timers.count else { return .saved }
+        let result = persistenceStore.saveChangedSnapshot(.init(timers: remaining))
+        guard result == .saved else { return result }
+        timers = remaining
+        ids.forEach { completionNotificationScheduler.cancelCompletionNotification(forTimerID: $0) }
+        return .saved
     }
 
     public func acknowledgeCancellationNotices(ids: Set<UUID>) {
@@ -363,7 +330,6 @@ public final class TimerRuntime: ObservableObject {
     }
 
     private func persistTimers() {
-        guard uncertainStart == nil else { return }
         guard !timers.isEmpty else {
             persistenceStore.clearSnapshot()
             return

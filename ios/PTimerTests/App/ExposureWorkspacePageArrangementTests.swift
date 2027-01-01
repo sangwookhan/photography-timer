@@ -1429,7 +1429,7 @@ private extension NSObject {
 
 /// Turns on the accessibility runtime, as UI tests do, so SwiftUI builds its
 /// accessibility tree in a hosted test.
-private enum AccessibilityAutomation {
+enum AccessibilityAutomation {
     private static var previous: Int32?
 
     private static func symbol<T>(_ name: String, as type: T.Type) throws -> T {

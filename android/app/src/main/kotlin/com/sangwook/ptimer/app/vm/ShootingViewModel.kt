@@ -16,9 +16,14 @@ import com.sangwook.ptimer.core.timer.remainingTime
 import com.sangwook.ptimer.core.timer.status
 import com.sangwook.ptimer.core.persistence.PersistentWorkspaceSnapshot
 import com.sangwook.ptimer.core.persistence.WorkspacePersistenceStoring
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.util.UUID
 
@@ -53,11 +58,16 @@ data class ShootingUiState(
     val now: Instant = Instant.EPOCH,
 )
 
+/** Why the last start or change was not applied (TIMER-SAVE-002). */
+data class TimerSaveFailure(val isStart: Boolean, val outOfSpace: Boolean)
+
 /**
  * Owns the timer workspace: applies one-way [ShootingIntent]s, exposes an
- * immutable [ShootingUiState] via [StateFlow], reconciles on tick, and persists
- * on every change. A fresh-UUID supplier and clock are injected so the type is
- * deterministic and unit-testable without Android.
+ * immutable [ShootingUiState] via [StateFlow], and reconciles on tick. Starts
+ * and changes take turns in [scope]: each is saved first and shown only once
+ * saved, otherwise [failureNotice] says why (TIMER-SAVE). A fresh-UUID supplier
+ * and clock are injected so the type is deterministic and unit-testable without
+ * Android.
  *
  * Not an `androidx.lifecycle.ViewModel` subclass so it instantiates trivially
  * in JVM unit tests; [ShootingAppViewModel] holds it across recompositions and
@@ -71,6 +81,7 @@ data class ShootingUiState(
  */
 class ShootingViewModel(
     private val store: WorkspacePersistenceStoring,
+    private val scope: CoroutineScope,
     private val clock: () -> Instant = { Instant.now() },
     private val idProvider: () -> UUID = { UUID.randomUUID() },
     private val alarmPlayer: TimerAlarmPlayer,
@@ -79,8 +90,20 @@ class ShootingViewModel(
     private val workspace = MutableStateFlow(TimerWorkspace())
     private val now = MutableStateFlow(clock())
 
+    /** Held by the restore or change in progress; the others wait in press order. */
+    private val turns = Mutex()
+
     private val _uiState = MutableStateFlow(render(workspace.value, now.value))
     val uiState: StateFlow<ShootingUiState> = _uiState.asStateFlow()
+
+    private val _failureNotice = MutableStateFlow<TimerSaveFailure?>(null)
+
+    /** The failure to explain to the user, until [dismissFailureNotice]. */
+    val failureNotice: StateFlow<TimerSaveFailure?> = _failureNotice.asStateFlow()
+
+    fun dismissFailureNotice() {
+        _failureNotice.value = null
+    }
 
     /**
      * The timer whose alarm is currently sounding (or null). The UI shows a
@@ -107,6 +130,14 @@ class ShootingViewModel(
         runCatching { store.loadSnapshot() }.getOrNull()
 
     /**
+     * Restores what [read] returns. Takes its turn like any change, so a start
+     * pressed meanwhile joins the stored timers instead of replacing them.
+     */
+    fun restoreInTurn(read: suspend () -> PersistentWorkspaceSnapshot?) {
+        scope.launch { turns.withLock { restore(read()) } }
+    }
+
+    /**
      * Applies a snapshot read by [readPersistedSnapshot], reconciling against
      * the current time. Pure state work (no blocking read) — runs on the main
      * thread. A `null` snapshot (nothing persisted, or a failed read) leaves the
@@ -115,50 +146,93 @@ class ShootingViewModel(
     fun restore(snapshot: PersistentWorkspaceSnapshot?) {
         if (snapshot == null) return
         val n = clock()
-        workspace.value = TimerWorkspace(snapshot.restore(n)).reconciled(n)
-        now.value = n
-        publish()
-        persist()
+        show(TimerWorkspace(snapshot.restore(n)).reconciled(n), n)
+        persistTimeDecided()
     }
 
+    /**
+     * Applies [intent] as of this moment, once every earlier one is saved or
+     * refused. Returns immediately.
+     */
     fun onEvent(intent: ShootingIntent) {
-        val n = clock()
-        workspace.value = when (intent) {
-            is ShootingIntent.StartTimer -> workspace.value.start(idProvider(), intent.duration, intent.identity, n)
-            is ShootingIntent.Pause -> workspace.value.pause(intent.id, n)
-            is ShootingIntent.Resume -> workspace.value.resume(intent.id, n)
-            is ShootingIntent.Cancel -> workspace.value.cancel(intent.id, n)
-            is ShootingIntent.Remove -> workspace.value.remove(intent.id)
-            is ShootingIntent.Clone -> workspace.value.clone(intent.id, idProvider(), n)
-            is ShootingIntent.ClearCompleted -> workspace.value.clearCompleted()
-        }.reconciled(n)
-        now.value = n
-        publish()
-        persist()
+        val pressedAt = clock()
+        scope.launch { turns.withLock { change(intent, pressedAt) } }
+    }
+
+    /** Saves the change, then shows it; a failed save changes nothing (TIMER-SAVE-001/002). */
+    private suspend fun change(intent: ShootingIntent, pressedAt: Instant) {
+        val current = workspace.value.reconciled(pressedAt)
+        val next = when (intent) {
+            is ShootingIntent.StartTimer -> current.start(idProvider(), intent.duration, intent.identity, pressedAt)
+            is ShootingIntent.Pause -> current.pause(intent.id, pressedAt)
+            is ShootingIntent.Resume -> current.resume(intent.id, pressedAt)
+            is ShootingIntent.Cancel -> current.cancel(intent.id, pressedAt)
+            is ShootingIntent.Remove -> current.remove(intent.id)
+            is ShootingIntent.Clone -> current.clone(intent.id, idProvider(), pressedAt)
+            is ShootingIntent.ClearCompleted -> current.clearCompleted()
+        }
+        if (next == current) {
+            // Nothing left to change; the timer may have finished just before the press.
+            applyTimeDecided(current, clock())
+            return
+        }
+        val error = save(next)
+        if (error == null) {
+            // Not reconciled here: even a very short timer is shown running
+            // once, which its completion alert depends on. The next tick completes it.
+            show(next, clock())
+        } else {
+            _failureNotice.value = TimerSaveFailure(
+                isStart = intent is ShootingIntent.StartTimer || intent is ShootingIntent.Clone,
+                outOfSpace = isOutOfSpace(error),
+            )
+        }
     }
 
     /** Wall-clock tick from the coordinator: re-render and auto-complete. */
     fun tick(n: Instant) {
-        val reconciled = workspace.value.reconciled(n)
+        // A change being saved was made from the current timers. Completing one
+        // now would be overwritten by it, so the next tick does it, with the
+        // same completion time.
+        if (turns.isLocked) show(workspace.value, n) else applyTimeDecided(workspace.value.reconciled(n), n)
+    }
+
+    /** Time decides completion, so it does not wait for its save (TIMER-SAVE-003). */
+    private fun applyTimeDecided(reconciled: TimerWorkspace, n: Instant) {
         val completionsChanged = reconciled != workspace.value
-        workspace.value = reconciled
+        show(reconciled, n)
+        if (completionsChanged) persistTimeDecided()
+    }
+
+    private fun show(ws: TimerWorkspace, n: Instant) {
+        workspace.value = ws
         now.value = n
         publish()
-        if (completionsChanged) persist()
     }
 
     private fun publish() {
         _uiState.value = render(workspace.value, now.value)
     }
 
-    private fun persist() {
-        // Snapshot captured here, at the same save points and with the same
-        // content as before; only the store write moves off the calling thread,
-        // onto the shared ordered writer (PTIMER-217). The write is async, so it
-        // commits shortly after this returns rather than before.
+    /**
+     * Writes [next] on the shared ordered writer (PTIMER-217) and waits for the
+     * outcome: null when saved, otherwise the error. A write already handed over
+     * finishes even if this owner goes away while waiting.
+     */
+    private suspend fun save(next: TimerWorkspace): Throwable? {
+        val snapshot = PersistentWorkspaceSnapshot.from(next.timers)
+        val outcome = CompletableDeferred<Throwable?>()
+        persistenceWriter.submit {
+            outcome.complete(runCatching { store.saveSnapshot(snapshot) }.exceptionOrNull())
+        }
+        return outcome.await()
+    }
+
+    private fun persistTimeDecided() {
         val snapshot = PersistentWorkspaceSnapshot.from(workspace.value.timers)
         persistenceWriter.submit {
-            // A failing store write must not crash timer interaction.
+            // A lost write needs no alert: a relaunch completes the same timers
+            // at the same times.
             runCatching { store.saveSnapshot(snapshot) }
         }
     }
@@ -181,3 +255,7 @@ class ShootingViewModel(
         durationSeconds = wt.state.duration,
     )
 }
+
+/** The system's own words for a full storage, the same in every language. */
+private fun isOutOfSpace(error: Throwable): Boolean =
+    error.message?.contains("No space left on device") == true

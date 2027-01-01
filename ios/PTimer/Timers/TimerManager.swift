@@ -141,14 +141,18 @@ final class TimerManager: ObservableObject, TimerManaging {
         return result
     }
 
-    func pause(id: UUID) {
-        runtime.pause(id: id)
+    @discardableResult
+    func pause(id: UUID) -> TimerSnapshotSaveResult {
+        let result = runtime.pause(id: id)
         reconcileTickingLoop()
+        return result
     }
 
-    func resume(id: UUID) {
-        runtime.resume(id: id)
+    @discardableResult
+    func resume(id: UUID) -> TimerSnapshotSaveResult {
+        let result = runtime.resume(id: id)
         reconcileTickingLoop()
+        return result
     }
 
     func tick(now: Date? = nil) {
@@ -165,19 +169,25 @@ final class TimerManager: ObservableObject, TimerManaging {
         runtime.acknowledgeCancellationNotices(ids: ids)
     }
 
-    func removeCompletedTimers() {
-        runtime.removeCompletedTimers()
+    @discardableResult
+    func removeCompletedTimers() -> TimerSnapshotSaveResult {
+        let result = runtime.removeCompletedTimers()
         reconcileTickingLoop()
+        return result
     }
 
-    func cancel(id: UUID) {
-        runtime.cancel(id: id)
+    @discardableResult
+    func cancel(id: UUID) -> TimerSnapshotSaveResult {
+        let result = runtime.cancel(id: id)
         reconcileTickingLoop()
+        return result
     }
 
-    func remove(id: UUID) {
-        runtime.remove(id: id)
+    @discardableResult
+    func remove(id: UUID) -> TimerSnapshotSaveResult {
+        let result = runtime.remove(id: id)
         reconcileTickingLoop()
+        return result
     }
 
     deinit {

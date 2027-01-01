@@ -338,13 +338,13 @@ the shooting screen under SESSION-NOTE-015. The debug-only alternative is define
   replace known valid membership with an empty result merely because a read
   failed. Existing additive evolution, per-record decode isolation, and
   quarantine rules remain owned by `cross-cutting/persistence.md`.
-- **SESSION-PERSIST-007** — On confirmed failure to save a new Timer
-  record, the user shall be told that the Timer could not start. Its new
+- **SESSION-PERSIST-007** — When a new Timer record is not saved, or cannot
+  be confirmed as saved (TIMER-SAVE-002 in `timers/lifecycle.md`), the user
+  shall be told that the Timer could not start. Its new
   countdown shall stay stopped, existing paused timers shall remain paused
   subject to their own deadlines, and session activity shall remain
-  unchanged. If the save outcome is uncertain, the system shall check
-  whether that same Timer record was retained before retrying, so one
-  logical start cannot create duplicate records. An assignment-only failure
+  unchanged. Starting again is a new start and shall not leave a duplicate
+  record of the failed one. An assignment-only failure
   follows SESSION-PERSIST-003 through SESSION-PERSIST-005: the saved Timer
   continues to count as activity at its original start time, and membership
   is confirmed to the user only once durable.

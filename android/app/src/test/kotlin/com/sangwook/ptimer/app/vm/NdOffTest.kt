@@ -30,6 +30,8 @@ import java.time.Instant
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.pow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -225,6 +227,7 @@ class NdOffTest {
         var now = Instant.parse("2027-01-01T00:00:00Z")
         val timers = ShootingViewModel(
             store = NoOpWorkspacePersistenceStore(),
+            scope = CoroutineScope(Dispatchers.Unconfined),
             clock = { now },
             alarmPlayer = SilentAlarmPlayer(),
             persistenceWriter = PersistenceWriter { it() },

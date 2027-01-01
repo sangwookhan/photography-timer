@@ -104,6 +104,7 @@ import com.sangwook.ptimer.app.ui.timer.MiniTimerBarHeight
 import com.sangwook.ptimer.app.ui.timer.MiniTimerRail
 import com.sangwook.ptimer.app.vm.FilterInventorySamples
 import com.sangwook.ptimer.app.vm.ShootingAppViewModel
+import com.sangwook.ptimer.app.vm.TimerSaveFailure
 import com.sangwook.ptimer.core.catalog.LaunchPresetFilmCatalogV2
 import com.sangwook.ptimer.core.customfilm.CustomFilmBuilder
 
@@ -236,6 +237,7 @@ fun ShootingApp(
     }
 
     val timerState by viewModel.uiState.collectAsStateWithLifecycle()
+    val timerSaveFailure by viewModel.failureNotice.collectAsStateWithLifecycle()
     val soundingAlarmId by viewModel.soundingAlarmTimerId.collectAsStateWithLifecycle()
     val calcState by controller.state.collectAsStateWithLifecycle()
 
@@ -883,6 +885,8 @@ fun ShootingApp(
                 onDismiss = { showExactAlarmInfo = false },
             )
         }
+
+        timerSaveFailure?.let { TimerSaveFailureDialog(it, onDismiss = viewModel::dismissFailureNotice) }
     }
 }
 
@@ -943,6 +947,22 @@ private fun ExactAlarmInfoDialog(onOpenSettings: () -> Unit, onDismiss: () -> Un
             CappedFontScale {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.alarm_warning_dismiss)) }
             }
+        },
+    )
+}
+
+/** Says that a start or change was not applied, and why (TIMER-SAVE-002). */
+@Composable
+private fun TimerSaveFailureDialog(failure: TimerSaveFailure, onDismiss: () -> Unit) {
+    val title = if (failure.isStart) R.string.timer_start_failed_title else R.string.timer_change_failed_title
+    val reason = if (failure.outOfSpace) R.string.timer_save_failed_no_space else R.string.timer_save_failed
+    // CappedFontScale per slot: see ExactAlarmInfoDialog.
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { CappedFontScale { Text(stringResource(title)) } },
+        text = { CappedFontScale { Text(stringResource(reason)) } },
+        confirmButton = {
+            CappedFontScale { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } }
         },
     )
 }

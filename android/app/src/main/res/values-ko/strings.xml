@@ -10,6 +10,7 @@
     <string name="action_delete">삭제</string>
     <string name="action_clear">지우기</string>
     <string name="action_confirm">확인</string>
+    <string name="action_ok">확인</string>
     <string name="action_close">닫기</string>
     <string name="common_optional">선택 사항</string>
     <string name="common_required">필수</string>
@@ -244,6 +245,11 @@
     <!-- Clear completed confirmation -->
     <string name="clear_completed_title">완료된 타이머를 지울까요?</string>
     <string name="clear_completed_message">완료된 타이머 기록을 제거합니다. 취소된 타이머는 유지됩니다.</string>
+    <!-- A start or change that could not be saved; same words as iOS -->
+    <string name="timer_start_failed_title">타이머를 시작하지 못했습니다</string>
+    <string name="timer_change_failed_title">타이머를 변경하지 못했습니다</string>
+    <string name="timer_save_failed_no_space">저장 공간이 부족합니다. 공간을 확보한 뒤 다시 시도해 주세요.</string>
+    <string name="timer_save_failed">저장하지 못했습니다. 다시 시도해 주세요.</string>
 
     <!-- Reciprocity details -->
     <string name="recip_status">상태</string>

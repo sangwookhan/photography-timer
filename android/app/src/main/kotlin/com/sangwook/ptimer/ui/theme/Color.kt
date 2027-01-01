@@ -4,8 +4,10 @@
 package com.sangwook.ptimer.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.sangwook.ptimer.core.exposure.FilterSetColor
 
 val Purple80 = Color(0xFFD0BCFF)
@@ -25,9 +27,11 @@ val StatusWarning = Color(0xFFFFB74D)
 val StatusDanger = Color(0xFFEF5350)
 
 /** The orange that says ND is off (FILTER-ND-OFF-005), dark enough to read
- *  as text on the cards. (iOS: `NDOffColor`.) */
+ *  as text on the cards. The app's own theme decides, not the system's: the
+ *  app is dark in both. (iOS: `NDOffColor`.) */
 @Composable
-fun ndOffColor(): Color = if (isSystemInDarkTheme()) Color(0xFFFF9F0A) else Color(0xFFA84A00)
+fun ndOffColor(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFFF9F0A) else Color(0xFFA84A00)
 
 /**
  * The fixed filter-type palette behind each wheel row's rail

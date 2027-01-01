@@ -5,6 +5,7 @@ package com.sangwook.ptimer.app.timer
 
 import com.sangwook.ptimer.app.notify.AlertStage
 import com.sangwook.ptimer.app.notify.TimerAlarmPlayer
+import com.sangwook.ptimer.app.notify.EnglishAlertWords
 import com.sangwook.ptimer.app.notify.TimerAlertPlanner
 import com.sangwook.ptimer.app.persistence.PersistenceWriter
 import com.sangwook.ptimer.app.vm.ShootingViewModel
@@ -52,16 +53,16 @@ class TimerExposureLineTest {
     fun completionTextUsesFullNotation() {
         val card = card(0.289, subtitle = "Corrected Exposure 0.289s").copy(durationSeconds = 0.289)
         // The in-app notifier shows this text; every scheduled stage carries the same.
-        assertEquals("Corrected Exposure 1/3 (0.289s)", card.exposureText())
+        assertEquals("Corrected Exposure 1/3 (0.289s)", card.exposureText { it })
         val long = card(200.0, subtitle = "Target Exposure 03:20")
-        assertEquals("Target Exposure 03:20 (200s)", long.exposureText())
-        val alarms = TimerAlertPlanner.plan(listOf(card, long)) { "clock" }.alarms
+        assertEquals("Target Exposure 03:20 (200s)", long.exposureText { it })
+        val alarms = TimerAlertPlanner.plan(listOf(card, long), EnglishAlertWords) { "clock" }.alarms
         assertEquals(
-            listOf(card.exposureText()),
+            listOf(card.exposureText { it }),
             alarms.filter { it.timerId == card.id }.map { it.subtitle },
         )
         assertEquals(
-            AlertStage.entries.associateWith { long.exposureText() },
+            AlertStage.entries.associateWith { long.exposureText { it } },
             alarms.filter { it.timerId == long.id }.associate { it.stage to it.subtitle },
         )
     }
@@ -116,12 +117,12 @@ class TimerExposureLineTest {
         assertEquals(WorkspaceSnapshotCodec.decode(saved), WorkspaceSnapshotCodec.decode(store.json))
         val cards = viewModel.uiState.value.let { it.active + it.history }.associateBy { it.order }
         assertEquals("02:39:15 (9555s)", cards.getValue(4).exposureLine()?.notation?.fullText)
-        assertEquals("Corrected Exposure 02:39:15 (9555s)", cards.getValue(4).exposureText())
+        assertEquals("Corrected Exposure 02:39:15 (9555s)", cards.getValue(4).exposureText { it })
         for ((order, text) in listOf(3 to "Written by hand 12s", 2 to "Target Exposure 1m", 1 to "Target Exposure 1m")) {
             assertNull("$order", cards.getValue(order).exposureLine())
-            assertEquals(text, cards.getValue(order).exposureText())
+            assertEquals(text, cards.getValue(order).exposureText { it })
         }
         assertNull(card(Double.NaN).exposureLine())
-        assertEquals("Adjusted Exposure stored", card(Double.POSITIVE_INFINITY).exposureText())
+        assertEquals("Adjusted Exposure stored", card(Double.POSITIVE_INFINITY).exposureText { it })
     }
 }

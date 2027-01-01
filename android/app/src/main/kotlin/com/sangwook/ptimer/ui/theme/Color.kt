@@ -3,7 +3,6 @@
 
 package com.sangwook.ptimer.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -26,12 +25,15 @@ val StatusSuccess = Color(0xFF66BB6A)
 val StatusWarning = Color(0xFFFFB74D)
 val StatusDanger = Color(0xFFEF5350)
 
+/** The app's own theme decides, not the system's: the app is dark in both. */
+@Composable
+private fun isAppInDarkTheme(): Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
 /** The orange that says ND is off (FILTER-ND-OFF-005), dark enough to read
- *  as text on the cards. The app's own theme decides, not the system's: the
- *  app is dark in both. (iOS: `NDOffColor`.) */
+ *  as text on the cards. (iOS: `NDOffColor`.) */
 @Composable
 fun ndOffColor(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFFF9F0A) else Color(0xFFA84A00)
+    if (isAppInDarkTheme()) Color(0xFFFF9F0A) else Color(0xFFA84A00)
 
 /**
  * The fixed filter-type palette behind each wheel row's rail
@@ -63,7 +65,7 @@ private val FilterTypePaletteDark = FilterTypePalette(
 
 @Composable
 fun filterTypePalette(): FilterTypePalette =
-    if (isSystemInDarkTheme()) FilterTypePaletteDark else FilterTypePaletteLight
+    if (isAppInDarkTheme()) FilterTypePaletteDark else FilterTypePaletteLight
 
 // User-selected Filter Set source colors (FILTER-SET-005). One mapping
 // from the platform-neutral token to a Compose color, so the Android
@@ -102,6 +104,6 @@ private val FilterSetColorsDark = mapOf(
 /** Compose color for a Filter Set's user-selected source-color token. */
 @Composable
 fun filterSetColor(token: FilterSetColor): Color {
-    val palette = if (isSystemInDarkTheme()) FilterSetColorsDark else FilterSetColorsLight
+    val palette = if (isAppInDarkTheme()) FilterSetColorsDark else FilterSetColorsLight
     return palette.getValue(token)
 }

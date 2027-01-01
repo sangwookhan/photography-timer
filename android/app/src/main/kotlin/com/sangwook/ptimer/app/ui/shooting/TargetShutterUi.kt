@@ -320,9 +320,9 @@ internal fun TargetShutterSheet(
                             }
                             Box(Modifier.weight(1f)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                    HmsWheel("Hours", hourLabels, hours) { hours = it }
-                                    HmsWheel("Min", minuteLabels, minutes) { minutes = it }
-                                    HmsWheel("Sec", secondLabels, seconds) { seconds = it }
+                                    HmsWheel(stringResource(R.string.target_wheel_hours), hourLabels, hours) { hours = it }
+                                    HmsWheel(stringResource(R.string.target_wheel_minutes), minuteLabels, minutes) { minutes = it }
+                                    HmsWheel(stringResource(R.string.target_wheel_seconds), secondLabels, seconds) { seconds = it }
                                 }
                             }
                         }

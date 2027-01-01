@@ -143,11 +143,19 @@ private fun SummaryCue(text: String) {
     }
 }
 
+/** How far an identifier may shrink before it is shortened. */
+private const val MinNameScale = 0.8f
+private val CueSize = 6.dp
+private val CueGap = 3.dp
+private val ValueGap = 4.dp
+
 /**
  * One compact summary row: the optical-color dot of a Color filter, the
  * longest identifier candidate that fits the column whole, and the
  * contribution trailing. The last candidate may shrink slightly instead
- * of being cut (FILTER-AUX-002).
+ * of being cut (FILTER-AUX-002). A lone item whose identifier still does
+ * not fit beside its contribution takes two lines; only an identifier too
+ * long for that as well ends in an ellipsis.
  */
 @Composable
 internal fun AuxiliarySummaryRow(item: AuxiliaryFilterSummaryItemDisplay, canStack: Boolean) {
@@ -155,15 +163,18 @@ internal fun AuxiliarySummaryRow(item: AuxiliaryFilterSummaryItemDisplay, canSta
         else MaterialTheme.typography.bodySmall
     val valueStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (LocalPhoneShooting.current && canStack && maxWidth < 60.dp) {
+        if (LocalPhoneShooting.current && canStack &&
+            (maxWidth < 60.dp || !fitsInline(item, nameStyle, valueStyle, maxWidth))
+        ) {
             val label = fittingLabel(item.compactLabels, nameStyle, maxWidth)
             Column {
                 Text(label, style = nameStyle, maxLines = 1, softWrap = false,
-                    autoSize = TextAutoSize.StepBased(minFontSize = nameStyle.fontSize * 0.8f, maxFontSize = nameStyle.fontSize))
+                    autoSize = TextAutoSize.StepBased(minFontSize = nameStyle.fontSize * MinNameScale, maxFontSize = nameStyle.fontSize),
+                    overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     item.opticalColor?.let {
-                        SourceCue(filterSetColor(it), size = 6.dp)
-                        Spacer(Modifier.width(3.dp))
+                        SourceCue(filterSetColor(it), size = CueSize)
+                        Spacer(Modifier.width(CueGap))
                     }
                     Text(item.contributionText, style = valueStyle, maxLines = 1, softWrap = false)
                 }
@@ -178,8 +189,8 @@ internal fun AuxiliarySummaryRow(item: AuxiliaryFilterSummaryItemDisplay, canSta
 private fun AuxiliarySummaryInlineRow(item: AuxiliaryFilterSummaryItemDisplay, nameStyle: TextStyle, valueStyle: TextStyle) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         item.opticalColor?.let {
-            SourceCue(filterSetColor(it), size = 6.dp)
-            Spacer(Modifier.width(3.dp))
+            SourceCue(filterSetColor(it), size = CueSize)
+            Spacer(Modifier.width(CueGap))
         }
         BoxWithConstraints(modifier = Modifier.weight(1f)) {
             val label = fittingLabel(item.compactLabels, nameStyle, maxWidth)
@@ -189,15 +200,30 @@ private fun AuxiliarySummaryInlineRow(item: AuxiliaryFilterSummaryItemDisplay, n
                 maxLines = 1,
                 softWrap = false,
                 autoSize = if (label == item.compactLabels.last()) {
-                    TextAutoSize.StepBased(minFontSize = nameStyle.fontSize * 0.8f, maxFontSize = nameStyle.fontSize)
+                    TextAutoSize.StepBased(minFontSize = nameStyle.fontSize * MinNameScale, maxFontSize = nameStyle.fontSize)
                 } else {
                     null
                 },
-                overflow = TextOverflow.Clip,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(ValueGap))
         Text(item.contributionText, style = valueStyle, maxLines = 1, softWrap = false)
+    }
+}
+
+/** Whether the shortest identifier, at its smallest size, fits whole
+ *  beside the contribution in [AuxiliarySummaryInlineRow]. */
+@Composable
+private fun fitsInline(item: AuxiliaryFilterSummaryItemDisplay, nameStyle: TextStyle, valueStyle: TextStyle, width: Dp): Boolean {
+    val measurer = rememberTextMeasurer()
+    return with(LocalDensity.current) {
+        val cue = if (item.opticalColor != null) CueSize.roundToPx() + CueGap.roundToPx() else 0
+        val value = measurer.measure(item.contributionText, valueStyle, softWrap = false, maxLines = 1).size.width
+        val name = measurer.measure(
+            item.compactLabels.last(), nameStyle.copy(fontSize = nameStyle.fontSize * MinNameScale), softWrap = false, maxLines = 1,
+        ).size.width
+        cue + name + ValueGap.roundToPx() + value <= width.roundToPx()
     }
 }
 

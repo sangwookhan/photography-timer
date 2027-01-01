@@ -273,6 +273,7 @@
     <string name="recip_source_page">Source page</string>
     <string name="recip_download_link">Download link</string>
     <string name="recip_reference">Reference</string>
+    <string name="recip_guidance_boundary">Guidance boundary</string>
 
     <!-- Reciprocity core vocabulary: canonical English produced by the pure-
          Kotlin core (confidence short labels, source/calculation model labels,
@@ -320,6 +321,9 @@
     <string name="target_stop_format">%1$s stop</string>
     <string name="target_mode_quick">Quick</string>
     <string name="target_mode_fine">Fine</string>
+    <string name="target_wheel_hours">Hours</string>
+    <string name="target_wheel_minutes">Min</string>
+    <string name="target_wheel_seconds">Sec</string>
 
 
     <!-- Custom film editor -->
@@ -379,6 +383,11 @@
     <string name="notif_complete_title">Timer complete</string>
     <string name="notif_timer_fallback">Timer</string>
     <string name="notif_prealert_remaining">%1$ds remaining</string>
+    <!-- %1$s = end time of the soonest timer, %2$s = running timers, 2 or more -->
+    <string name="notif_ongoing_one">Expected completion %1$s</string>
+    <string name="notif_ongoing_many">Expected completion %1$s · %2$s timers</string>
+    <!-- Other sources use timer_source_*; the timer list calls this one shooting_reciprocity -->
+    <string name="notif_source_corrected">Corrected Exposure</string>
 
     <!-- Exact-alarm warning banner -->
     <string name="alarm_warning_title">Exact timer alerts are off.</string>

@@ -104,7 +104,6 @@ import com.sangwook.ptimer.app.ui.timer.FullTimerList
 import com.sangwook.ptimer.app.ui.timer.MiniTimerBar
 import com.sangwook.ptimer.app.ui.timer.MiniTimerBarHeight
 import com.sangwook.ptimer.app.ui.timer.MiniTimerRail
-import com.sangwook.ptimer.app.timer.exposureText
 import com.sangwook.ptimer.app.vm.FilterInventorySamples
 import com.sangwook.ptimer.app.vm.ShootingAppViewModel
 import com.sangwook.ptimer.core.catalog.LaunchPresetFilmCatalogV2
@@ -161,11 +160,12 @@ fun ShootingApp(
             // delivery path when the app process is killed.
             completionNotifier = { card ->
                 TimerNotifications.ensureChannels(context)
+                val words = timerAlertWords(context.resources)
                 TimerNotifications.notifyCompletion(
                     context,
                     card.id.toString(),
-                    card.identity.title,
-                    card.exposureText(),
+                    words.title(card),
+                    words.exposure(card),
                 )
             },
         )
@@ -298,7 +298,7 @@ fun ShootingApp(
                 .joinToString(",") { "${it.id}@${it.endDate.toEpochMilli()}" }
             if (signature != lastSignature) {
                 lastSignature = signature
-                val plan = TimerAlertPlanner.plan(state.active) {
+                val plan = TimerAlertPlanner.plan(state.active, timerAlertWords(context.resources)) {
                     clockFormatter.format(java.time.Instant.ofEpochMilli(it))
                 }
                 alertCoordinator.sync(plan)
@@ -313,7 +313,7 @@ fun ShootingApp(
         val nowAllowed = exactAlarmAvailability.isAllowed()
         if (nowAllowed != exactAlarmAllowed) {
             exactAlarmAllowed = nowAllowed
-            val plan = TimerAlertPlanner.plan(viewModel.uiState.value.active) {
+            val plan = TimerAlertPlanner.plan(viewModel.uiState.value.active, timerAlertWords(context.resources)) {
                 clockFormatter.format(java.time.Instant.ofEpochMilli(it))
             }
             alertCoordinator.sync(plan)

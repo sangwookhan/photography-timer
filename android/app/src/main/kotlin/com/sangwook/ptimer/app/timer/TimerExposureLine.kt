@@ -64,5 +64,10 @@ private fun TimerIdentity.recordsFilmWithoutNd(): Boolean {
     return abs(total - auxiliary.sumOf { it.contributedStops }) < 0.01
 }
 
-/** The line as plain text, for notifications. */
-fun TimerCardState.exposureText(): String = exposureLine()?.plainText ?: identity.subtitle
+/** The line as plain text, for notifications. [sourceName] puts the canonical source in the app's language. */
+fun TimerCardState.exposureText(sourceName: (String) -> String): String =
+    exposureLine()?.let { it.copy(source = sourceName(it.source)).plainText } ?: identity.subtitle
+
+/** A timer title ("camera · film") with [noFilm] in place of a trailing stored "No film". */
+internal fun timerTitle(stored: String, noFilm: String): String =
+    if (stored.endsWith(" · $NO_FILM")) stored.removeSuffix(NO_FILM) + noFilm else stored

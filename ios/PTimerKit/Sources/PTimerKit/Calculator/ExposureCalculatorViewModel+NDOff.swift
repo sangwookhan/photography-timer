@@ -96,7 +96,13 @@ extension ExposureCalculatorViewModel {
     /// on and cannot be turned off, or while a wheel still moves.
     public func beginNDOffPreview() {
         isNDOffPressInterrupted = false
-        guard !isNDOffPreviewing, isNDOffApplied || canTurnNDOff, areWheelsSettled else { return }
+        guard !isNDOffPreviewing, isNDOffApplied || canTurnNDOff else { return }
+        guard areWheelsSettled else {
+            // The whole press is refused, also when it ends after the
+            // wheel has stopped.
+            isNDOffPressInterrupted = true
+            return
+        }
         isNDOffPreviewing = true
         invalidateRequiredNDGuidance()
     }

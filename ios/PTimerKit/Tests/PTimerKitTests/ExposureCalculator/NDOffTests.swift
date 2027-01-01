@@ -354,6 +354,19 @@ final class NDOffTests: XCTestCase {
         XCTAssertEqual(viewModel.ndFilterSteps.map(\.stops), [9, 6])
     }
 
+    func testNDOffPressBegunWhileWheelMovesChangesNothing() throws {
+        let viewModel = try makeScene(base: thirtieth, wheels: [10, 6], auxiliary: [2.5]).viewModel
+        viewModel.beginBaseShutterInteraction()
+        viewModel.beginNDOffPreview()
+        viewModel.finishBaseShutterInteraction()
+        viewModel.toggleNDOff()
+        XCTAssertFalse(viewModel.isNDOffApplied)
+
+        viewModel.beginNDOffPreview()
+        viewModel.toggleNDOff()
+        XCTAssertTrue(viewModel.isNDOffApplied, "The next press works as usual.")
+    }
+
     // MARK: V1 — wording
 
     func testAdjustedShutterWordingFollowsShownNDState() throws {

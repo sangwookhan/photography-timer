@@ -964,7 +964,9 @@ unchanged under the localization contract.
   that further reference shots can be started and recorded. So shall
   dismissing what a start brings up, as SHELL-064 states: confirming the alert
   that a timer could not start, dismissing the silent-mode advisory, and
-  silencing a finished timer's alarm from the main screen. Nothing else the
+  silencing a finished timer's alarm from the main screen. Scrolling the main
+  screen's timer cards sideways only to look at them, without operating a
+  card, shall leave ND off too. Nothing else the
   photographer operates shall leave ND off. A system dialog that makes the
   screen inactive, such as the first notification permission request, is a
   lifecycle change and turns ND on. A change that happens

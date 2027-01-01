@@ -29,6 +29,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -129,6 +131,52 @@ class PhoneShootingReadabilityTest {
             assertFalse(layout.hasVisualOverflow)
             val value = rule.onNodeWithText("2").fetchSemanticsNode()
             assertTrue(name.boundsInRoot.bottom <= value.boundsInRoot.top)
+        }
+    }
+
+    /** 62dp is the row's room on a 360dp phone with two ND wheels: just
+     *  above the 60dp below which a lone item always takes two lines. */
+    @Test fun auxiliaryNameIsWholeOrEndsInAnEllipsis() {
+        val orange = controller(auxiliary = true, longExposure = false).state.value.auxiliarySummary!!.visibleItems.single()
+            .copy(contributionStops = 2.5, contributionText = "2.5")
+        val long = "Photochromatischverlaufend"
+        val longItem = orange.copy(name = long, compactLabels = listOf(long))
+        val item = mutableStateOf(orange)
+        val single = mutableStateOf(true)
+        lateinit var measurer: TextMeasurer
+        rule.setContent {
+            measurer = rememberTextMeasurer()
+            PTimerTheme {
+                PhoneShootingPresentation(enabled = true) {
+                    Box(Modifier.width(62.dp).testTag("row")) { AuxiliarySummaryRow(item.value, canStack = single.value) }
+                }
+            }
+        }
+        fun layoutOf(text: String): TextLayoutResult {
+            val layouts = mutableListOf<TextLayoutResult>()
+            rule.onNodeWithText(text).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+            return layouts.single()
+        }
+        for ((shown, isSingle) in listOf(orange to true, longItem to true, longItem to false)) {
+            rule.runOnIdle { item.value = shown; single.value = isSingle }
+            rule.waitForIdle()
+            val label = shown.compactLabels.last()
+            val case = "$label single=$isSingle"
+            val name = layoutOf(label)
+            if (shown == orange) {
+                assertTrue("$case is cut: needs ${name.multiParagraph.maxIntrinsicWidth}, has ${name.size.width}",
+                    ceil(name.multiParagraph.maxIntrinsicWidth) <= name.size.width)
+                assertFalse("$case is ellipsized", name.isLineEllipsized(0))
+            } else {
+                assertTrue("$case is cut without an ellipsis", name.isLineEllipsized(0))
+                // The reported style keeps the full size, so compare widths.
+                val fullWidth = measurer.measure(label, name.layoutInput.style, softWrap = false).multiParagraph.maxIntrinsicWidth
+                assertTrue("$case is shortened before it shrinks", name.multiParagraph.maxIntrinsicWidth < fullWidth * 0.85f)
+            }
+            val value = layoutOf("2.5")
+            assertTrue("$case value is cut", ceil(value.multiParagraph.maxIntrinsicWidth) <= value.size.width)
+            val row = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInRoot
+            assertTrue("$case value leaves the row", rule.onNodeWithText("2.5").fetchSemanticsNode().boundsInRoot.right <= row.right)
         }
     }
 

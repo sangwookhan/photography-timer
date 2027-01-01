@@ -235,7 +235,7 @@ final class ShootingSessionTests: XCTestCase {
         XCTAssertEqual(rig.manager.timers.count, 1)
         XCTAssertEqual(rig.manager.timers.first?.status, .paused)
         XCTAssertEqual(rig.session(a), session)
-        XCTAssertNotNil(rig.model.startError)
+        XCTAssertNotNil(rig.model.failureNotice)
         disk.failTimerStarts = false
         let b = try rig.start(at: 4000)
         XCTAssertNotEqual(rig.session(b), session)
@@ -250,53 +250,6 @@ final class ShootingSessionTests: XCTestCase {
         XCTAssertEqual(rig.manager.timers.map(\.id), [a])
         let restored = SessionRig(disk: disk)
         XCTAssertEqual(restored.manager.timers.map(\.id), [a])
-    }
-
-    @MainActor
-    func testUncertainUnreadableStartRetriesSameTimerAndOriginalActivity() throws {
-        let disk = SessionDisk()
-        let rig = SessionRig(disk: disk)
-        let a = try rig.start(at: 0, duration: 600)
-        rig.clock.now = rig.epoch + 10
-        rig.manager.pause(id: a)
-        let originalSession = rig.session(a)
-        disk.uncertainTimerStart = true
-        disk.blockVerificationOnUncertainWrite = true
-        let requestedID = UUID()
-        rig.clock.now = rig.epoch + 20
-        XCTAssertNil(rig.model.startTimer(id: requestedID, duration: 2, name: "Retried", basisSummary: ""))
-        XCTAssertEqual(rig.manager.timers.map(\.id), [a])
-        XCTAssertEqual(rig.manager.timers.first?.status, .paused)
-        rig.clock.now = rig.epoch + 30
-        rig.manager.tick()
-        disk.readFails = false
-        let retriedID = try XCTUnwrap(rig.model.startTimer(duration: 60, name: "Different request", basisSummary: ""))
-        XCTAssertEqual(retriedID, requestedID)
-        XCTAssertEqual(Set(rig.manager.timers.map(\.id)), Set([a, requestedID]))
-        let retained = try XCTUnwrap(rig.manager.timers.first(where: { $0.id == requestedID }))
-        XCTAssertEqual(retained.startDate, rig.epoch + 20)
-        XCTAssertEqual(retained.status, .completed)
-        XCTAssertEqual(retained.endDate, rig.epoch + 22)
-        XCTAssertEqual(rig.session(requestedID), originalSession)
-        XCTAssertEqual(rig.model.timers.first(where: { $0.id == requestedID })?.name, "Retried")
-    }
-
-    @MainActor
-    func testRemovalWhileStartUncertainDoesNotResurrectDeletedTimer() throws {
-        let disk = SessionDisk()
-        let rig = SessionRig(disk: disk)
-        let a = try rig.start(at: 0, duration: 600)
-        disk.uncertainTimerStart = true
-        disk.blockVerificationOnUncertainWrite = true
-        let b = UUID()
-        rig.clock.now = rig.epoch + 20
-        XCTAssertNil(rig.model.startTimer(id: b, duration: 60, name: "Pending", basisSummary: ""))
-        rig.model.removeTimer(id: a)
-        disk.readFails = false
-        XCTAssertEqual(rig.model.startTimer(duration: 60, name: "Retry", basisSummary: ""), b)
-        XCTAssertEqual(rig.manager.timers.map(\.id), [b])
-        let restored = SessionRig(disk: disk, now: rig.epoch + 25)
-        XCTAssertEqual(restored.manager.timers.map(\.id), [b])
     }
 
     @MainActor
@@ -462,7 +415,13 @@ final class ShootingSessionTests: XCTestCase {
 
 private final class SessionClock {
     var now: Date
+    /// How far each reading moves the clock, as a real one does.
+    var step: TimeInterval = 0
     init(_ now: Date) { self.now = now }
+    func read() -> Date {
+        now += step
+        return now
+    }
 }
 
 private final class SessionDisk {
@@ -472,6 +431,10 @@ private final class SessionDisk {
     var uncertainTimerStart = false
     var blockVerificationOnUncertainWrite = false
     var readFails = false
+    /// The answer to every write, none of which is kept.
+    var failWrites: TimerSnapshotSaveResult?
+    var timerStartFailure = TimerSnapshotSaveResult.failed
+    var uncertainNextWrite = false
 
     func read() throws -> Data? {
         if readFails { throw NSError(domain: "SessionDisk", code: 1) }
@@ -479,14 +442,17 @@ private final class SessionDisk {
     }
 
     func write(_ candidate: Data) -> TimerSnapshotSaveResult {
+        if let failWrites { return failWrites }
         let old = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any] ?? [:]
         let new = (try? JSONSerialization.jsonObject(with: candidate)) as? [String: Any] ?? [:]
         if failAssignments, (old["sessions"] as? String) != (new["sessions"] as? String) { return .failed }
         let oldTimers = timerCount(old["timers"] as? String)
         let newTimers = timerCount(new["timers"] as? String)
-        if failTimerStarts, newTimers > oldTimers { return .failed }
+        if failTimerStarts, newTimers > oldTimers { return timerStartFailure }
+        let isUncertain = uncertainNextWrite || (uncertainTimerStart && newTimers > oldTimers)
         data = candidate
-        if uncertainTimerStart, newTimers > oldTimers {
+        if isUncertain {
+            uncertainNextWrite = false
             uncertainTimerStart = false
             readFails = blockVerificationOnUncertainWrite
             return .uncertain
@@ -521,12 +487,16 @@ private final class SessionRig {
     let clock: SessionClock
     let manager: RuntimeBackedTimerManaging
     let model: TimerWorkspaceModel
+    let notifications = SessionNotificationSpy()
 
     init(disk: SessionDisk = SessionDisk(), now: Date? = nil, sessionsEnabled: Bool = true) {
         clock = SessionClock(now ?? epoch)
         let clock = clock
         let repository = TimerRecordRepository(read: disk.read, write: disk.write)
-        manager = RuntimeBackedTimerManaging(dateProvider: { clock.now }, persistenceStore: TimerRecordRuntimeStore(repository: repository))
+        manager = RuntimeBackedTimerManaging(
+            dateProvider: clock.read, completionNotificationScheduler: notifications,
+            persistenceStore: TimerRecordRuntimeStore(repository: repository)
+        )
         model = TimerWorkspaceModel(
             timerManager: manager, metadataPersistenceStore: TimerRecordMetadataStore(repository: repository),
             defaultName: { _ in "Timer" }, sessionStore: repository,
@@ -540,7 +510,17 @@ private final class SessionRig {
         return try XCTUnwrap(model.startTimer(duration: duration, name: "Timer", basisSummary: ""))
     }
 
+    func timer(_ id: UUID) -> TimerState? { manager.timers.first { $0.id == id } }
+
     func session(_ timer: UUID) -> UUID? { model.sessions.membership(for: timer)?.sessionID }
+}
+
+private final class SessionNotificationSpy: TimerCompletionNotificationScheduling {
+    var scheduled: [UUID] = []
+    var canceled: [UUID] = []
+    func requestAuthorizationIfNeeded() {}
+    func scheduleCompletionNotification(for timer: TimerState) { scheduled.append(timer.id) }
+    func cancelCompletionNotification(forTimerID timerID: UUID) { canceled.append(timerID) }
 }
 
 private final class DelayedSessionStore: ShootingSessionStoring {
@@ -619,7 +599,204 @@ extension ShootingSessionTests {
         let rig = SessionRig(disk: disk, sessionsEnabled: false)
         disk.failTimerStarts = true
         XCTAssertNil(rig.model.startTimer(duration: 60, name: "Timer", basisSummary: ""))
-        XCTAssertEqual(rig.model.startError, String(localized: "Timer could not start because it could not be saved."))
+        XCTAssertEqual(rig.model.failureNotice?.message, String(localized: "It could not be saved. Try again."))
         XCTAssertTrue(rig.manager.timers.isEmpty)
+    }
+}
+
+/// A requested change takes effect only once it is saved (TIMER-SAVE).
+extension ShootingSessionTests {
+    @MainActor
+    private func assertRelaunchKeepsTimers(_ rig: SessionRig, _ disk: SessionDisk, _ message: String = "") {
+        let restored = SessionRig(disk: disk, now: rig.clock.now)
+        XCTAssertEqual(restored.manager.timers, rig.manager.timers, message)
+        XCTAssertEqual(restored.model.timers.map(\.order), rig.model.timers.map(\.order), message)
+    }
+
+    @MainActor
+    func testFailedChangesLeaveEverythingAsItWas() throws {
+        let disk = SessionDisk()
+        let rig = SessionRig(disk: disk)
+        let completed = try rig.start(at: 0)
+        let running = try rig.start(at: 10, duration: 600)
+        let paused = try rig.start(at: 10, duration: 300)
+        rig.clock.now = rig.epoch + 20
+        rig.model.pauseTimer(id: paused)
+        rig.clock.now = rig.epoch + 30
+        let before = rig.manager.timers
+        let items = rig.model.timers
+        let stored = disk.data
+        rig.notifications.scheduled = []
+        rig.notifications.canceled = []
+        var published = 0
+        let observation = rig.manager.timersPublisher.dropFirst().sink { _ in published += 1 }
+        defer { observation.cancel() }
+
+        let pause = { rig.model.pauseTimer(id: running) }
+        let changes: [(name: String, change: () -> Void)] = [
+            ("pause", pause),
+            ("resume", { rig.model.resumeTimer(id: paused) }),
+            ("cancel", { rig.model.cancelTimer(id: running) }),
+            ("remove", { rig.model.removeTimer(id: running) }),
+            ("clear", { rig.model.clearCompletedTimers() }),
+            ("unconfirmed pause", pause),
+        ]
+        let results: [TimerSnapshotSaveResult] = [.failed, .outOfSpace, .failed, .outOfSpace, .failed, .uncertain]
+        for ((name, change), result) in zip(changes, results) {
+            if result == .uncertain {
+                disk.uncertainNextWrite = true
+                disk.blockVerificationOnUncertainWrite = true
+            } else {
+                disk.failWrites = result
+            }
+            change()
+            disk.failWrites = nil
+            XCTAssertEqual(rig.manager.timers, before, name)
+            XCTAssertEqual(rig.model.timers, items, name)
+            XCTAssertEqual(published, 0, name)
+            XCTAssertEqual(rig.notifications.scheduled + rig.notifications.canceled, [], name)
+            XCTAssertEqual(rig.model.failureNotice?.title, String(localized: "Timer not changed"), name)
+            XCTAssertEqual(rig.model.failureNotice?.message, result == .outOfSpace
+                ? String(localized: "There is not enough storage space. Free up space and try again.")
+                : String(localized: "It could not be saved. Try again."), name)
+            rig.model.dismissFailureNotice()
+            if result == .uncertain {
+                XCTAssertNotEqual(disk.data, stored, "The unconfirmed change reached the file.")
+                disk.readFails = false
+                rig.manager.tick()
+            }
+            XCTAssertEqual(disk.data, stored, name)
+            assertRelaunchKeepsTimers(rig, disk, name)
+        }
+
+        pause()
+        XCTAssertEqual(rig.timer(running)?.status, .paused)
+        assertRelaunchKeepsTimers(rig, disk)
+        rig.model.resumeTimer(id: paused)
+        XCTAssertEqual(rig.timer(paused)?.endDate, rig.epoch + 320)
+        XCTAssertEqual(rig.notifications.scheduled, [paused])
+        assertRelaunchKeepsTimers(rig, disk)
+        rig.model.cancelTimer(id: running)
+        XCTAssertEqual(rig.timer(running)?.status, .canceled)
+        assertRelaunchKeepsTimers(rig, disk)
+        rig.model.clearCompletedTimers()
+        XCTAssertNil(rig.timer(completed))
+        assertRelaunchKeepsTimers(rig, disk)
+        rig.model.removeTimer(id: running)
+        XCTAssertEqual(rig.manager.timers.map(\.id), [paused])
+        XCTAssertNil(rig.model.failureNotice)
+        assertRelaunchKeepsTimers(rig, disk)
+    }
+
+    /// The write of a start reaches the file but cannot be confirmed. It counts
+    /// as not saved, and the next save leaves no trace of it (TIMER-SAVE-002).
+    @MainActor
+    func testUnconfirmedStartCountsAsNotSaved() throws {
+        for (next, sessionsEnabled) in [("start", true), ("remove", true), ("start", false)] {
+            let disk = SessionDisk()
+            let rig = SessionRig(disk: disk, sessionsEnabled: sessionsEnabled)
+            rig.clock.step = 0.001
+            let a = try rig.start(at: 0, duration: 600)
+            let paused = try rig.start(at: 5, duration: 300)
+            rig.clock.now = rig.epoch + 10
+            rig.model.pauseTimer(id: paused)
+            let before = rig.manager.timers
+            let session = rig.session(a)
+            rig.notifications.scheduled = []
+            rig.notifications.canceled = []
+
+            let failed = UUID()
+            disk.uncertainTimerStart = true
+            disk.blockVerificationOnUncertainWrite = true
+            rig.clock.now = rig.epoch + 20
+            XCTAssertNil(rig.model.startTimer(id: failed, duration: 60, name: "Failed", basisSummary: ""))
+            XCTAssertEqual(rig.model.failureNotice, .start(.uncertain))
+            rig.model.removeTimer(id: a)
+            XCTAssertEqual(rig.model.failureNotice, .change(.uncertain))
+            XCTAssertEqual(rig.manager.timers, before, next)
+            XCTAssertEqual(rig.notifications.scheduled + rig.notifications.canceled, [], next)
+            XCTAssertNil(rig.session(failed))
+
+            // Ending the app here shows what the file kept (TIMER-SAVE-004).
+            let kept = SessionDisk()
+            kept.data = disk.data
+            let interrupted = SessionRig(disk: kept, now: rig.clock.now, sessionsEnabled: sessionsEnabled)
+            XCTAssertEqual(interrupted.manager.timers.map(\.id), [a, paused, failed])
+            XCTAssertEqual(interrupted.model.timers.first { $0.id == failed }?.name, "Failed")
+
+            disk.readFails = false
+            let expected: [UUID]
+            if next == "start" {
+                rig.clock.now = rig.epoch + 40
+                let id = UUID()
+                XCTAssertEqual(rig.model.startTimer(id: id, duration: 30, name: "Next", basisSummary: ""), id)
+                let started = try XCTUnwrap(rig.timer(id))
+                XCTAssertEqual(started.duration, 30)
+                XCTAssertEqual(started.startDate.timeIntervalSince(rig.epoch), 40, accuracy: 0.1)
+                XCTAssertEqual(rig.timer(paused)?.cancellationReason, .newTimerStarted)
+                XCTAssertEqual(rig.notifications.scheduled, [id])
+                XCTAssertEqual(rig.session(id), session)
+                expected = [a, paused, id]
+            } else {
+                rig.model.removeTimer(id: a)
+                XCTAssertEqual(rig.timer(paused)?.status, .paused)
+                expected = [paused]
+            }
+            XCTAssertEqual(rig.manager.timers.map(\.id), expected, next)
+
+            let restored = SessionRig(disk: disk, now: rig.clock.now, sessionsEnabled: sessionsEnabled)
+            XCTAssertEqual(restored.manager.timers, rig.manager.timers, next)
+            XCTAssertEqual(restored.model.timers.map(\.name), rig.model.timers.map(\.name), next)
+            XCTAssertEqual(Set(restored.model.timers.map(\.order)).count, expected.count, next)
+            XCTAssertEqual(expected.map(restored.session), expected.map(rig.session), next)
+            XCTAssertNil(restored.session(failed), next)
+        }
+    }
+
+    @MainActor
+    func testTimeDecidedChangesDoNotDependOnSaving() throws {
+        let disk = SessionDisk()
+        let rig = SessionRig(disk: disk)
+        let a = try rig.start(at: 0, duration: 100)
+        let paused = try rig.start(at: 5, duration: 600)
+        rig.clock.now = rig.epoch + 10
+        rig.model.pauseTimer(id: paused)
+        disk.failWrites = .failed
+
+        rig.clock.now = rig.epoch + 200
+        rig.model.resumeTimer(id: paused)
+        XCTAssertEqual(rig.timer(paused)?.cancellationReason, .pauseExpired)
+        XCTAssertEqual(rig.timer(paused)?.endDate, rig.epoch + 130)
+        rig.manager.tick()
+        XCTAssertEqual(rig.timer(a)?.status, .completed)
+        XCTAssertNil(rig.model.failureNotice)
+
+        disk.failWrites = nil
+        let restored = SessionRig(disk: disk, now: rig.epoch + 300)
+        XCTAssertEqual(restored.timer(a)?.endDate, rig.epoch + 100)
+        XCTAssertEqual(restored.timer(a)?.status, .completed)
+        XCTAssertEqual(restored.timer(paused)?.endDate, rig.epoch + 130)
+        XCTAssertEqual(restored.timer(paused)?.status, .canceled)
+    }
+
+    @MainActor
+    func testStartExplainsFullStorage() {
+        for onlyTimer in [false, true] {
+            let disk = SessionDisk()
+            let rig = SessionRig(disk: disk)
+            if onlyTimer {
+                disk.failTimerStarts = true
+                disk.timerStartFailure = .outOfSpace
+            } else {
+                disk.failWrites = .outOfSpace
+            }
+            XCTAssertNil(rig.model.startTimer(duration: 60, name: "Timer", basisSummary: ""))
+            XCTAssertTrue(rig.manager.timers.isEmpty)
+            XCTAssertEqual(rig.model.failureNotice?.title, String(localized: "Timer could not start"))
+            XCTAssertEqual(
+                rig.model.failureNotice?.message,
+                String(localized: "There is not enough storage space. Free up space and try again.")
+            )
+        }
     }
 }

@@ -18,11 +18,17 @@ public protocol TimerManaging: AnyObject {
 
     @discardableResult
     func start(id: UUID, duration: TimeInterval) -> UUID?
-    func pause(id: UUID)
-    func resume(id: UUID)
-    func cancel(id: UUID)
-    func remove(id: UUID)
-    func removeCompletedTimers()
+    /// The changes below take effect only when they return `.saved`.
+    @discardableResult
+    func pause(id: UUID) -> TimerSnapshotSaveResult
+    @discardableResult
+    func resume(id: UUID) -> TimerSnapshotSaveResult
+    @discardableResult
+    func cancel(id: UUID) -> TimerSnapshotSaveResult
+    @discardableResult
+    func remove(id: UUID) -> TimerSnapshotSaveResult
+    @discardableResult
+    func removeCompletedTimers() -> TimerSnapshotSaveResult
     func reconcile(now: Date?)
     func acknowledgeCancellationNotices(ids: Set<UUID>)
 }

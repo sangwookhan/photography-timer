@@ -43,8 +43,7 @@ public final class TimerWorkspaceModel: ObservableObject {
     /// Sessions kept in History by a note while they have no timers.
     @Published public private(set) var sessionEntries: [ShootingSessionHistoryEntry] = []
     private var sessionEntryInputs: (timerIDs: Set<UUID>, memberships: Int)?
-    @Published public private(set) var startError: String?
-    private var pendingStart: (id: UUID, duration: TimeInterval)?
+    @Published public private(set) var failureNotice: TimerFailureNotice?
 
     public let cancellationNotice: TimerCancellationNoticeModel
     public let timerManager: any TimerManaging
@@ -116,45 +115,40 @@ public final class TimerWorkspaceModel: ObservableObject {
         filterReferenceText: String? = nil
     ) -> UUID? {
         guard duration.isFinite, duration > 0 else { return nil }
-        startError = nil
-        let requestedID = pendingStart?.id ?? id
-        let requestedDuration = pendingStart?.duration ?? duration
+        failureNotice = nil
         let order = nextTimerOrder
-        if pendingStart == nil {
-            timerMetadata[requestedID] = TimerMetadataEntry(
-                order: order,
-                name: name,
-                basisSummary: basisSummary,
-                cameraSlot: cameraSlot,
-                filmDisplayName: filmDisplayName,
-                filmProfileQualifier: filmProfileQualifier,
-                exposureSource: exposureSource,
-                isOutsideManufacturerGuidance: isOutsideManufacturerGuidance,
-                customProfileSummary: customProfileSummary,
-                selectedModelLabel: selectedModelLabel,
-                ndStops: ndStops,
-                baseShutterSeconds: baseShutterSeconds,
-                adjustedShutterSeconds: adjustedShutterSeconds,
-                filterSummary: filterSummary,
-                filterReferenceText: filterReferenceText,
-                sessionActivity: isShootingSessionEnabled
-                    ? .init(startedAt: timerManager.currentDate, policy: sessionPolicy)
-                    : nil
-            )
-        }
+        timerMetadata[id] = TimerMetadataEntry(
+            order: order,
+            name: name,
+            basisSummary: basisSummary,
+            cameraSlot: cameraSlot,
+            filmDisplayName: filmDisplayName,
+            filmProfileQualifier: filmProfileQualifier,
+            exposureSource: exposureSource,
+            isOutsideManufacturerGuidance: isOutsideManufacturerGuidance,
+            customProfileSummary: customProfileSummary,
+            selectedModelLabel: selectedModelLabel,
+            ndStops: ndStops,
+            baseShutterSeconds: baseShutterSeconds,
+            adjustedShutterSeconds: adjustedShutterSeconds,
+            filterSummary: filterSummary,
+            filterReferenceText: filterReferenceText,
+            sessionActivity: isShootingSessionEnabled
+                ? .init(startedAt: timerManager.currentDate, policy: sessionPolicy)
+                : nil
+        )
         let preparation = metadataPersistenceStore.savePreparingSnapshot(metadataSnapshot(nextOrder: order + 1))
         guard preparation == .saved else {
-            handleStartFailure(id: requestedID, duration: requestedDuration, outcome: preparation)
+            handleStartFailure(id: id, outcome: preparation)
             return nil
         }
-        guard timerManager.start(id: requestedID, duration: requestedDuration) != nil else {
-            handleStartFailure(id: requestedID, duration: requestedDuration, outcome: timerManager.startSaveResult)
+        guard timerManager.start(id: id, duration: duration) != nil else {
+            handleStartFailure(id: id, outcome: timerManager.startSaveResult)
             return nil
         }
-        pendingStart = nil
         nextTimerOrder += 1
         persistTimerMetadata()
-        return requestedID
+        return id
     }
 
     /// Starts a fresh timer from the source's full duration and captured
@@ -196,18 +190,22 @@ public final class TimerWorkspaceModel: ObservableObject {
         )
     }
 
-    private func handleStartFailure(id: UUID, duration: TimeInterval, outcome: TimerSnapshotSaveResult) {
-        if outcome == .uncertain {
-            pendingStart = (id, duration)
-            startError = String(localized: "Timer start could not be confirmed. Try again to check the same timer.")
-        } else {
-            pendingStart = nil
-            timerMetadata.removeValue(forKey: id)
-            startError = String(localized: "Timer could not start because it could not be saved.")
-        }
+    private func handleStartFailure(id: UUID, outcome: TimerSnapshotSaveResult) {
+        timerMetadata.removeValue(forKey: id)
+        failureNotice = .start(outcome)
     }
 
-    public func dismissStartError() { startError = nil }
+    public func dismissFailureNotice() { failureNotice = nil }
+
+    /// Explains a change that was not saved. Returns whether it was saved.
+    @discardableResult
+    private func finishChange(_ result: TimerSnapshotSaveResult) -> Bool {
+        guard result == .saved else {
+            failureNotice = .change(result)
+            return false
+        }
+        return true
+    }
 
     public func sessionLabel(for timerID: UUID) -> String {
         if let membership = sessions.membership(for: timerID) { return sessions.title(for: membership.sessionID) }
@@ -257,9 +255,9 @@ public final class TimerWorkspaceModel: ObservableObject {
     /// its own entry when only sessions with notes remain.
     public var showsHistoryCard: Bool { isShootingSessionEnabled && timers.isEmpty && !sessionEntries.isEmpty }
 
-    /// Fires when a start error or a session entry changes what screens show.
+    /// Fires when a failure notice or a session entry changes what screens show.
     var screenStateChanges: AnyPublisher<Void, Never> {
-        $startError.dropFirst().map { _ in }
+        $failureNotice.dropFirst().map { _ in }
             .merge(with: $sessionEntries.dropFirst().map { _ in })
             .eraseToAnyPublisher()
     }
@@ -298,11 +296,11 @@ public final class TimerWorkspaceModel: ObservableObject {
     public func retrySessionAssignments() { syncTimers(with: timerManager.timers) }
 
     public func pauseTimer(id: UUID) {
-        timerManager.pause(id: id)
+        finishChange(timerManager.pause(id: id))
     }
 
     public func resumeTimer(id: UUID) {
-        timerManager.resume(id: id)
+        finishChange(timerManager.resume(id: id))
     }
 
     /// Cancels a running or paused timer, keeping it as a terminal
@@ -310,11 +308,11 @@ public final class TimerWorkspaceModel: ObservableObject {
     /// preserved so the canceled record retains its identity and can
     /// be relaunched via the clone path.
     public func cancelTimer(id: UUID) {
-        timerManager.cancel(id: id)
+        finishChange(timerManager.cancel(id: id))
     }
 
     public func removeTimer(id: UUID) {
-        timerManager.remove(id: id)
+        guard finishChange(timerManager.remove(id: id)) else { return }
         timerMetadata.removeValue(forKey: id)
         persistTimerMetadata()
     }
@@ -325,7 +323,7 @@ public final class TimerWorkspaceModel: ObservableObject {
                 .filter { $0.status == .completed }
                 .map(\.id)
         )
-        timerManager.removeCompletedTimers()
+        guard finishChange(timerManager.removeCompletedTimers()) else { return }
         completedIDs.forEach { id in
             timerMetadata.removeValue(forKey: id)
         }
@@ -462,8 +460,7 @@ public final class TimerWorkspaceModel: ObservableObject {
     }
 
     private func syncTimers(with states: [TimerState]) {
-        var validIDs = Set(states.map(\.id))
-        if let pendingStart { validIDs.insert(pendingStart.id) }
+        let validIDs = Set(states.map(\.id))
         let originalCount = timerMetadata.count
         timerMetadata = timerMetadata.filter { validIDs.contains($0.key) }
         if timerMetadata.count != originalCount {
@@ -576,6 +573,26 @@ public final class TimerWorkspaceModel: ObservableObject {
 
     deinit {
         completedTimeContextRefreshTimer?.invalidate()
+    }
+}
+
+/// Why a timer did not start or change, as shown in one alert (TIMER-SAVE-002).
+public struct TimerFailureNotice: Equatable {
+    public let title: String
+    public let message: String
+
+    static func start(_ result: TimerSnapshotSaveResult) -> Self {
+        .init(title: String(localized: "Timer could not start"), message: reason(result))
+    }
+
+    static func change(_ result: TimerSnapshotSaveResult) -> Self {
+        .init(title: String(localized: "Timer not changed"), message: reason(result))
+    }
+
+    private static func reason(_ result: TimerSnapshotSaveResult) -> String {
+        result == .outOfSpace
+            ? String(localized: "There is not enough storage space. Free up space and try again.")
+            : String(localized: "It could not be saved. Try again.")
     }
 }
 

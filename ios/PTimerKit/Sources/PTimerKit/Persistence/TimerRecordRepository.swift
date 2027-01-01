@@ -149,11 +149,6 @@ public final class TimerRecordRepository {
         }
     }
 
-    public func verifyStart(id: UUID) -> TimerSnapshotSaveResult {
-        guard available, refreshAfterUncertainty() else { return .uncertain }
-        return loadTimers()?.timers.contains(where: { $0.id == id }) == true ? .saved : .failed
-    }
-
     public func loadMetadata() -> PersistentTimerMetadataCollection? {
         guard available else { return nil }
         return archive.metadata.map { PersistentTimerMetadataCollection.decode(from: $0).snapshot }
@@ -186,10 +181,9 @@ public struct TimerRecordRuntimeStore: TimerPersistenceStoring {
     public func loadSnapshot() -> PersistentTimerCollectionSnapshot? { repository.loadTimers() }
     public func saveSnapshot(_ snapshot: PersistentTimerCollectionSnapshot) { _ = repository.saveTimers(snapshot) }
     public func clearSnapshot() { _ = repository.saveTimers(.init(snapshots: [])) }
-    public func saveStartingSnapshot(_ snapshot: PersistentTimerCollectionSnapshot) -> TimerSnapshotSaveResult {
+    public func saveChangedSnapshot(_ snapshot: PersistentTimerCollectionSnapshot) -> TimerSnapshotSaveResult {
         repository.saveTimers(snapshot)
     }
-    public func verifyRetainedStart(id: UUID) -> TimerSnapshotSaveResult { repository.verifyStart(id: id) }
 }
 
 public struct TimerRecordMetadataStore: TimerMetadataPersistenceStoring {

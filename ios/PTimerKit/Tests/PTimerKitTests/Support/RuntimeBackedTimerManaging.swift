@@ -55,11 +55,11 @@ final class RuntimeBackedTimerManaging: TimerManaging {
         runtime.start(id: id, duration: duration)
     }
 
-    func pause(id: UUID) { runtime.pause(id: id) }
-    func resume(id: UUID) { runtime.resume(id: id) }
-    func cancel(id: UUID) { runtime.cancel(id: id) }
-    func remove(id: UUID) { runtime.remove(id: id) }
-    func removeCompletedTimers() { runtime.removeCompletedTimers() }
+    func pause(id: UUID) -> TimerSnapshotSaveResult { runtime.pause(id: id) }
+    func resume(id: UUID) -> TimerSnapshotSaveResult { runtime.resume(id: id) }
+    func cancel(id: UUID) -> TimerSnapshotSaveResult { runtime.cancel(id: id) }
+    func remove(id: UUID) -> TimerSnapshotSaveResult { runtime.remove(id: id) }
+    func removeCompletedTimers() -> TimerSnapshotSaveResult { runtime.removeCompletedTimers() }
     func reconcile(now: Date? = nil) { runtime.reconcile(now: now) }
     func tick(now: Date? = nil) { runtime.tick(now: now) }
     func acknowledgeCancellationNotices(ids: Set<UUID>) {

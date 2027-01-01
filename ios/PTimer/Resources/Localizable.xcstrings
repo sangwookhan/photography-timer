@@ -6273,36 +6273,53 @@
         }
       }
     },
-    "Timer could not start because it could not be saved.": {
+    "Timer not changed": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timer could not start because it could not be saved."
+            "value": "Timer not changed"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "타이머 기록을 저장하지 못해 시작하지 않았습니다."
+            "value": "타이머를 변경하지 못했습니다"
           }
         }
       }
     },
-    "Timer start could not be confirmed. Try again to check the same timer.": {
+    "It could not be saved. Try again.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timer start could not be confirmed. Try again to check the same timer."
+            "value": "It could not be saved. Try again."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "타이머 시작 여부를 확인하지 못했습니다. 다시 시도하면 같은 타이머의 저장 여부를 확인합니다."
+            "value": "저장하지 못했습니다. 다시 시도해 주세요."
+          }
+        }
+      }
+    },
+    "There is not enough storage space. Free up space and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is not enough storage space. Free up space and try again."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장 공간이 부족합니다. 공간을 확보한 뒤 다시 시도해 주세요."
           }
         }
       }

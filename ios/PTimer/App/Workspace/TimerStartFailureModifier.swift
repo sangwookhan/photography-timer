@@ -5,32 +5,38 @@ import Combine
 import PTimerKit
 import SwiftUI
 
+/// Explains a timer start or change that could not be saved.
 struct TimerStartFailureModifier: ViewModifier {
     var workspace: TimerWorkspaceModel?
-    @State private var message: String?
+    /// Kept after dismissal so the text stays while the alert closes.
+    @State private var notice: TimerFailureNotice?
+    @State private var isPresented = false
 
-    private var errors: AnyPublisher<String?, Never> {
-        workspace?.$startError.eraseToAnyPublisher() ?? Just(nil).eraseToAnyPublisher()
+    private var notices: AnyPublisher<TimerFailureNotice?, Never> {
+        workspace?.$failureNotice.eraseToAnyPublisher() ?? Just(nil).eraseToAnyPublisher()
     }
 
     func body(content: Content) -> some View {
         content
-            .onReceive(errors) { message = $0 }
-            .alert("Timer could not start", isPresented: Binding(
-                get: { message != nil },
+            .onReceive(notices) {
+                if let new = $0 { notice = new }
+                isPresented = $0 != nil
+            }
+            .alert(Text(notice?.title ?? ""), isPresented: Binding(
+                get: { isPresented },
                 set: {
                     if !$0 {
-                        message = nil
-                        workspace?.dismissStartError()
+                        isPresented = false
+                        workspace?.dismissFailureNotice()
                     }
                 }
             )) {
                 Button("OK") {
-                    message = nil
-                    workspace?.dismissStartError()
+                    isPresented = false
+                    workspace?.dismissFailureNotice()
                 }
             } message: {
-                Text(message ?? "")
+                Text(notice?.message ?? "")
             }
     }
 }

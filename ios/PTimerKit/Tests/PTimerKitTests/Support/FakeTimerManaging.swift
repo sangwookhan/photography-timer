@@ -51,18 +51,20 @@ final class FakeTimerManaging: TimerManaging {
     // No-ops: this stub does not model the timer lifecycle. A test that
     // asserts pause/resume (or tick/completion) behaviour must use
     // `RuntimeBackedTimerManaging`, not this type.
-    func pause(id: UUID) {}
-    func resume(id: UUID) {}
-    func cancel(id: UUID) {}
+    func pause(id: UUID) -> TimerSnapshotSaveResult { .saved }
+    func resume(id: UUID) -> TimerSnapshotSaveResult { .saved }
+    func cancel(id: UUID) -> TimerSnapshotSaveResult { .saved }
 
-    func remove(id: UUID) {
+    func remove(id: UUID) -> TimerSnapshotSaveResult {
         timers.removeAll { $0.id == id }
         subject.send(timers)
+        return .saved
     }
 
-    func removeCompletedTimers() {
+    func removeCompletedTimers() -> TimerSnapshotSaveResult {
         timers.removeAll { $0.status(at: currentDate) == .completed }
         subject.send(timers)
+        return .saved
     }
 
     // No-op: reconciliation is a runtime concern — see `RuntimeBackedTimerManaging`.

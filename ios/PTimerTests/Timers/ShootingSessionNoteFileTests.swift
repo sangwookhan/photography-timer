@@ -153,6 +153,62 @@ final class ShootingSessionNoteFileTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: noteURL), note)
     }
 
+    /// Changes that real files refuse are not applied, and the reason the
+    /// system gives reaches the notice (TIMER-SAVE-002).
+    func testFailedChangeThroughRealFiles() throws {
+        let directory = makeDirectory()
+        addTeardownBlock {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+        }
+        var isFull = false
+        func launch() -> TimerWorkspaceModel {
+            let dependencies = ViewModelDependencyFactory.production(
+                recordsDirectory: directory, shootingSessionsEnabled: false,
+                writeRecords: { data, url in
+                    if isFull { throw CocoaError(.fileWriteOutOfSpace) }
+                    try data.write(to: url, options: .atomic)
+                }
+            )
+            return WorkspaceCoordinator(dependencies: dependencies).viewModel.shootingSessionWorkspace
+        }
+
+        let first = launch()
+        let id = try XCTUnwrap(first.startTimer(duration: 600, name: "Timer", basisSummary: ""))
+        let endDate = try XCTUnwrap(first.timers.first?.endDate)
+        func assertUnchanged(_ model: TimerWorkspaceModel, line: UInt = #line) {
+            XCTAssertEqual(model.timers.map(\.id), [id], line: line)
+            XCTAssertEqual(model.timers.first?.status, .running, line: line)
+            XCTAssertEqual(
+                model.timers.first?.endDate?.timeIntervalSince(endDate) ?? .infinity, 0, accuracy: 0.001, line: line
+            )
+        }
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: directory.path)
+        for change in [first.pauseTimer, first.removeTimer] {
+            change(id)
+            assertUnchanged(first)
+            XCTAssertEqual(first.failureNotice?.message, String(localized: "It could not be saved. Try again."))
+            first.dismissFailureNotice()
+        }
+        assertUnchanged(launch())
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: directory.path)
+
+        isFull = true
+        first.removeTimer(id: id)
+        assertUnchanged(first)
+        XCTAssertEqual(
+            first.failureNotice?.message,
+            String(localized: "There is not enough storage space. Free up space and try again.")
+        )
+        first.dismissFailureNotice()
+        isFull = false
+        assertUnchanged(launch())
+
+        first.removeTimer(id: id)
+        XCTAssertNil(first.failureNotice)
+        XCTAssertTrue(launch().timers.isEmpty)
+    }
+
     /// One rule for both apps: debug builds on, release builds off (SESSION-AVAIL-001).
     func testShootingSessionAvailabilityMatchesSharedExamples() throws {
         struct Case: Decodable {

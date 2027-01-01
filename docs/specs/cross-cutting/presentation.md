@@ -287,7 +287,9 @@ Typography eligibility does not determine compact timer placement.
   exists to help one action, which the requirement defining the state shall
   name. While such a state is applied, every screen operation by the user
   other than that one action shall first return the display to its ordinary
-  state and shall then be handled as its own requirements say. Any change
+  state and shall then be handled as its own requirements say. Dismissing a
+  notice, an alert or an alarm sound that the one action itself brought up
+  belongs to that action and shall not end the state. Any change
   in the platform's view lifecycle for the screen showing the state shall
   return it too — on each platform, whatever that platform reports as the
   screen ceasing to be active, however briefly, including leaving the

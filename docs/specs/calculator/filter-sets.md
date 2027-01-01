@@ -934,10 +934,13 @@ unchanged under the localization contract.
   - on the ND wheels: a tap, a vertical drag, an adjustment through assistive
     technology, the removal gesture, adding a wheel and changing a wheel's
     source;
-  - changing Base Shutter, the film, Target Shutter or the notation;
-  - choosing a filter, opening Shooting Filters, and Plus;
-  - Reset, and opening Reciprocity Details;
-  - switching the camera page;
+  - changing Base Shutter, the film or Target Shutter;
+  - choosing a notation, including the one already chosen;
+  - choosing a filter, opening Shooting Filters, and Plus, including browsing
+    its choices without adding anything;
+  - Reset, and opening Reciprocity Details or the settings menu;
+  - switching the camera page, including a sideways swipe that moves the page
+    and lets it settle back;
   - operating an already started timer — pausing, resuming, cancelling,
     removing or starting it again from its record — and opening the timer
     list or History;
@@ -955,9 +958,12 @@ unchanged under the localization contract.
   while ND is off therefore returns the result to its value with ND on;
   `nd-filters.md` ND-STACK-011 holds from that value.
 
-  Starting a timer from the calculator's current result is the only
-  operation that shall leave ND off, so that
-  further reference shots can be started and recorded. A change that happens
+  Starting a timer from the calculator's current result shall leave ND off, so
+  that further reference shots can be started and recorded. So shall
+  dismissing what a start brings up, as SHELL-064 states: confirming the alert
+  that a timer could not start, dismissing the silent-mode advisory, and
+  silencing a finished timer's alarm from the main screen. Nothing else the
+  photographer operates shall leave ND off. A change that happens
   without the photographer operating the screen and without a lifecycle
   change — a timer running or finishing, an alert arriving, automatic removal
   of a zero-stop wheel — shall not turn ND on. While ND is on, nothing but the
@@ -987,9 +993,9 @@ unchanged under the localization contract.
   auxiliary contributions alone as its canonical total and shall record the
   mounted auxiliary items only, with no ND-wheel entry. The record shall carry
   no indication that ND was off, so wherever it is shown it reads the same as
-  one started with every ND wheel contributing zero. The source wording on a
-  started timer's card and record shall stay as it is today; FILTER-ND-OFF-005
-  does not apply to it. The stored timer format shall not change. Turning ND
+  one started with every ND wheel contributing zero. The source label of a
+  timer started from film Adjusted Shutter follows that record under
+  `timers/workspace.md` WORKSPACE-CARD-002, not the current ND state. The stored timer format shall not change. Turning ND
   on or off later shall not alter an already started timer.
 - **FILTER-ND-OFF-008** — The Selected filters panel of Shooting Filters shall
   show the shutter without ND — Base Shutter adjusted by the working

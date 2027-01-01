@@ -175,17 +175,23 @@ final class ShootingSessionNoteTests: XCTestCase {
 
     func testAppCompositionUsesProvidedNoteStore() {
         let disk = NoteDisk()
-        let dependencies = ViewModelDependencies(
-            calculator: ExposureCalculator(),
-            timerManager: RuntimeBackedTimerManaging(dateProvider: { Date(timeIntervalSince1970: 1_800_000_000) }),
-            presetFilms: [],
-            contextPersistenceStore: NoOpCalculatorContextStore(),
-            cameraSlotSessionPersistenceStore: NoOpCameraSlotSessionPersistenceStore(),
-            metadataPersistenceStore: NoOpTimerMetadataPersistenceStore(),
-            lockScreenTargetExposer: NoOpLockScreenTimerTargetExposer(),
-            customFilmLibrary: CustomFilmLibrary(store: NoOpCustomFilmLibraryStore()),
-            shootingSessionNoteStore: ShootingSessionNoteRepository(read: disk.readNote, write: disk.writeNote)
-        )
+        func make(sessionsEnabled: Bool) -> ViewModelDependencies {
+            ViewModelDependencies(
+                calculator: ExposureCalculator(),
+                timerManager: RuntimeBackedTimerManaging(dateProvider: { Date(timeIntervalSince1970: 1_800_000_000) }),
+                presetFilms: [],
+                contextPersistenceStore: NoOpCalculatorContextStore(),
+                cameraSlotSessionPersistenceStore: NoOpCameraSlotSessionPersistenceStore(),
+                metadataPersistenceStore: NoOpTimerMetadataPersistenceStore(),
+                lockScreenTargetExposer: NoOpLockScreenTimerTargetExposer(),
+                customFilmLibrary: CustomFilmLibrary(store: NoOpCustomFilmLibraryStore()),
+                shootingSessionNoteStore: ShootingSessionNoteRepository(read: disk.readNote, write: disk.writeNote),
+                shootingSessionsEnabled: sessionsEnabled
+            )
+        }
+        let off = ExposureCalculatorViewModel(dependencies: make(sessionsEnabled: false))
+        XCTAssertFalse(off.shootingSessionWorkspace.isShootingSessionEnabled, "Every composition passes the flag on.")
+        let dependencies = make(sessionsEnabled: true)
         let coordinator = WorkspaceCoordinator(dependencies: dependencies)
         let viewModel = ExposureCalculatorViewModel(dependencies: dependencies)
         for workspace in [coordinator.viewModel.shootingSessionWorkspace, viewModel.shootingSessionWorkspace] {

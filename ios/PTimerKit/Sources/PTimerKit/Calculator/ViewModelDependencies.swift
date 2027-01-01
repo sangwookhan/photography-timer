@@ -19,6 +19,9 @@ public struct ViewModelDependencies {
     public let shootingSessionStore: ShootingSessionStoring
     public let shootingSessionTimingStore: ShootingSessionTimingStoring
     public let shootingSessionNoteStore: ShootingSessionNoteStoring
+    /// Whether this build provides the shooting record capability
+    /// (SESSION-AVAIL-001). True by default so tests exercise it.
+    public let shootingSessionsEnabled: Bool
     public let metadataPersistenceStore: TimerMetadataPersistenceStoring
     public let displaySettingStore: DisplaySettingStoring
     public let lockScreenTargetExposer: any LockScreenTimerTargetExposing
@@ -45,8 +48,10 @@ public struct ViewModelDependencies {
         initialFilterInventory: FilterInventory = .empty,
         shootingSessionStore: ShootingSessionStoring = NoOpShootingSessionStore(),
         shootingSessionTimingStore: ShootingSessionTimingStoring = NoOpShootingSessionTimingStore(),
-        shootingSessionNoteStore: ShootingSessionNoteStoring = NoOpShootingSessionNoteStore()
+        shootingSessionNoteStore: ShootingSessionNoteStoring = NoOpShootingSessionNoteStore(),
+        shootingSessionsEnabled: Bool = true
     ) {
+        self.shootingSessionsEnabled = shootingSessionsEnabled
         self.shootingSessionStore = shootingSessionStore
         self.shootingSessionTimingStore = shootingSessionTimingStore
         self.shootingSessionNoteStore = shootingSessionNoteStore

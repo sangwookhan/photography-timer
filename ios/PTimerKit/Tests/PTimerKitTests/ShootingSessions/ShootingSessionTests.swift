@@ -522,14 +522,15 @@ private final class SessionRig {
     let manager: RuntimeBackedTimerManaging
     let model: TimerWorkspaceModel
 
-    init(disk: SessionDisk = SessionDisk(), now: Date? = nil) {
+    init(disk: SessionDisk = SessionDisk(), now: Date? = nil, sessionsEnabled: Bool = true) {
         clock = SessionClock(now ?? epoch)
         let clock = clock
         let repository = TimerRecordRepository(read: disk.read, write: disk.write)
         manager = RuntimeBackedTimerManaging(dateProvider: { clock.now }, persistenceStore: TimerRecordRuntimeStore(repository: repository))
         model = TimerWorkspaceModel(
             timerManager: manager, metadataPersistenceStore: TimerRecordMetadataStore(repository: repository),
-            defaultName: { _ in "Timer" }, sessionStore: repository
+            defaultName: { _ in "Timer" }, sessionStore: repository,
+            isShootingSessionEnabled: sessionsEnabled
         )
     }
 
@@ -551,5 +552,74 @@ private final class DelayedSessionStore: ShootingSessionStoring {
         writes += 1
         stored = snapshot
         return true
+    }
+}
+
+/// The capability off, as in a release build (SESSION-AVAIL).
+extension ShootingSessionTests {
+    @MainActor
+    func testSessionsOffStartsAddNothingAndPendingResumesWhenOn() throws {
+        let disk = SessionDisk()
+        let on = SessionRig(disk: disk)
+        let a = try on.start(at: 0, duration: 7200)
+        let sessionA = try XCTUnwrap(on.session(a))
+        disk.failAssignments = true
+        let b = try on.start(at: 1800, duration: 7200)
+        XCTAssertNil(on.session(b))
+        disk.failAssignments = false
+        let stored = try XCTUnwrap(disk.sessionData())
+
+        let off = SessionRig(disk: disk, now: on.epoch + 1900, sessionsEnabled: false)
+        let c = try off.start(at: 2000, duration: 7200)
+        let source = try XCTUnwrap(off.model.timers.first { $0.id == c })
+        off.clock.now = off.epoch + 2100
+        let d = try XCTUnwrap(off.model.startTimer(cloning: source))
+        off.model.retrySessionAssignments()
+        XCTAssertEqual(disk.sessionData(), stored, "Off writes no session data.")
+        XCTAssertFalse(off.model.showsHistoryCard)
+        XCTAssertTrue(off.model.sessionEntries.isEmpty)
+        XCTAssertEqual(Set(off.manager.timers.map(\.id)), Set([a, b, c, d]))
+
+        let again = SessionRig(disk: disk, now: on.epoch + 2200)
+        XCTAssertEqual(again.session(a), sessionA)
+        XCTAssertEqual(again.session(b), sessionA, "The assignment left unfinished resumes.")
+        XCTAssertNil(again.session(c))
+        XCTAssertNil(again.session(d))
+        XCTAssertFalse(again.model.sessions.hasPendingAssignments, "Timers started while off are not activity.")
+        XCTAssertEqual(again.model.sessionLabel(for: c), String(localized: "Unassigned"))
+        XCTAssertEqual(again.model.sessionLabel(for: d), String(localized: "Unassigned"))
+    }
+
+    @MainActor
+    func testSessionsOffKeepsPauseDeadlineAndHistoryOrder() throws {
+        let rig = SessionRig(sessionsEnabled: false)
+        let a = try rig.start(at: 0, duration: 300)
+        rig.clock.now = rig.epoch + 10
+        rig.model.pauseTimer(id: a)
+        rig.clock.now = rig.epoch + 129.999
+        rig.manager.tick()
+        XCTAssertEqual(rig.manager.timers.first?.status, .paused)
+        rig.clock.now = rig.epoch + 130
+        rig.manager.tick()
+        XCTAssertEqual(rig.manager.timers.first?.status, .canceled)
+        XCTAssertEqual(rig.manager.timers.first?.endDate, rig.epoch + 130)
+
+        let b = try rig.start(at: 200, duration: 300)
+        rig.clock.now = rig.epoch + 210
+        rig.model.pauseTimer(id: b)
+        let c = try rig.start(at: 220, duration: 300)
+        XCTAssertEqual(rig.model.timers.first { $0.id == b }?.status, .canceled)
+        XCTAssertEqual(rig.model.timers.first { $0.id == c }?.status, .running)
+        XCTAssertEqual(rig.model.timers.map(\.id), [c, b, a], "History is newest ended first.")
+    }
+
+    @MainActor
+    func testSessionsOffStillReportsStartSaveFailure() throws {
+        let disk = SessionDisk()
+        let rig = SessionRig(disk: disk, sessionsEnabled: false)
+        disk.failTimerStarts = true
+        XCTAssertNil(rig.model.startTimer(duration: 60, name: "Timer", basisSummary: ""))
+        XCTAssertEqual(rig.model.startError, String(localized: "Timer could not start because it could not be saved."))
+        XCTAssertTrue(rig.manager.timers.isEmpty)
     }
 }

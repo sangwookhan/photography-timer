@@ -283,6 +283,42 @@ final class ShootingSetupGroupTests: XCTestCase {
         }
     }
 
+    /// Without shooting sessions the note action is gone, the name takes its
+    /// width, and Timer records carry no session name or cue (SESSION-AVAIL-003).
+    func testSessionsOffHideEverySessionSurface() throws {
+        let on = try RenderedShootingPage.screen(size: iPhone17)
+        let off = try RenderedShootingPage.screen(size: iPhone17, sessionsEnabled: false)
+        for screen in [on, off] {
+            XCTAssertTrue(screen.viewModel.renameCamera(.camera1, to: "Linhof Master Technika Classic"))
+            screen.settle()
+        }
+        XCTAssertFalse(on.nodes(labeled: "Write session note").isEmpty)
+        XCTAssertTrue(off.nodes(labeled: "Write session note").isEmpty)
+        XCTAssertEqual(try off.frame("Settings"), try on.frame("Settings"))
+        XCTAssertLessThanOrEqual(try off.frame("Rename camera").maxX, try off.frame("Settings").minX)
+        XCTAssertGreaterThan(
+            try off.frame("Rename camera").width, try on.frame("Rename camera").width + 20,
+            "The name takes the note action's width."
+        )
+
+        for (screen, shown, hidden) in [(on, ["Session 1"], []), (off, [], ["Session 1", "Unassigned"])] {
+            let workspace = screen.viewModel.shootingSessionWorkspace
+            XCTAssertNotNil(workspace.startTimer(duration: 600, name: "Exposure", basisSummary: "Base 1s"))
+            let snapshot = BottomSheetWorkspaceSnapshot.make(
+                from: workspace.timers, ndNotationMode: .stops,
+                timeContext: { _ in nil }, compactCompletedSupplementaryText: { _ in nil }
+            )
+            let timers = UIHostingController(rootView: FullScreenTimersWindow(
+                snapshot: snapshot, openFocus: .none, onPauseTimer: { _ in }, onResumeTimer: { _ in },
+                onCancelTimer: { _ in }, onRemoveTimer: { _ in }, onCloneTimer: { _ in },
+                onClearCompletedTimers: {}, onClose: {}, sessionWorkspace: workspace
+            ))
+            let texts = shown + hidden + ["Exposure"]
+            let missing = try screen.textsMissing(from: texts, showing: timers)
+            XCTAssertEqual(missing, hidden)
+        }
+    }
+
     private func controlFrames(_ screen: RenderedShootingPage) throws -> [String: CGRect] {
         var frames: [String: CGRect] = [:]
         for label in ["Write session note", "Settings", "Shooting setup", "Film row", "Select Filters", "Stops", "Start timer from calculated result"] {
@@ -1084,9 +1120,12 @@ private final class RenderedShootingPage {
     static func screen(
         size: CGSize,
         textSize: UIContentSizeCategory = .large,
-        language: String? = nil
+        language: String? = nil,
+        sessionsEnabled: Bool = true
     ) throws -> RenderedShootingPage {
-        try RenderedShootingPage(size: size, arrangement: .singleColumn, textSize: textSize, language: language) { coordinator, _ in
+        try RenderedShootingPage(
+            size: size, arrangement: .singleColumn, textSize: textSize, language: language, sessionsEnabled: sessionsEnabled
+        ) { coordinator, _ in
             UIHostingController(rootView: ExposureCalculatorScreen(
                 coordinator: coordinator,
                 bottomSheetStateStore: BottomSheetWorkspaceStateStore()
@@ -1135,6 +1174,7 @@ private final class RenderedShootingPage {
         arrangement: ExposureWorkspaceArrangement,
         textSize: UIContentSizeCategory,
         language: String?,
+        sessionsEnabled: Bool = true,
         makeContent: (WorkspaceCoordinator, Model) -> UIViewController
     ) throws {
         strings = try language.map { try XCTUnwrap(Bundle.main.path(forResource: $0, ofType: "lproj").flatMap(Bundle.init)) } ?? .main
@@ -1148,7 +1188,8 @@ private final class RenderedShootingPage {
                 metadataPersistenceStore: NoOpTimerMetadataPersistenceStore(),
                 lockScreenTargetExposer: NoOpLockScreenTimerTargetExposer(),
                 customFilmLibrary: CustomFilmLibrary(store: NoOpCustomFilmLibraryStore()),
-                initialFilterInventory: .samples()
+                initialFilterInventory: .samples(),
+                shootingSessionsEnabled: sessionsEnabled
             ),
             isFilterStackOrderingSuspended: false
         )
@@ -1279,6 +1320,28 @@ private final class RenderedShootingPage {
         window.isHidden = true
         window.makeKeyAndVisible()
         settle()
+    }
+
+    /// The texts that cannot be read in `controller` shown over the page.
+    func textsMissing(from texts: [String], showing controller: UIViewController) throws -> [String] {
+        let root = try XCTUnwrap(window.rootViewController)
+        root.addChild(controller)
+        controller.view.frame = content.view.frame
+        root.view.addSubview(controller.view)
+        controller.didMove(toParent: root)
+        defer {
+            controller.willMove(toParent: nil)
+            controller.view.removeFromSuperview()
+            controller.removeFromParent()
+        }
+        settle(0.6)
+        return try TextReader.missing(from: texts) { scale in
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = scale
+            return try XCTUnwrap(UIGraphicsImageRenderer(size: controller.view.bounds.size, format: format).image { _ in
+                controller.view.drawHierarchy(in: controller.view.bounds, afterScreenUpdates: true)
+            }.cgImage)
+        }
     }
 
     /// The texts that cannot be read whole in the drawn page.

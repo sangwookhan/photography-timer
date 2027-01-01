@@ -910,7 +910,9 @@ unchanged under the localization contract.
   required. While that sum is zero, the label in FILTER-ND-OFF-003 shall not
   respond and shall keep its ordinary wording. ND shall never be off while
   that sum is zero; every operation that can bring the sum to zero turns ND
-  on first under FILTER-ND-OFF-004.
+  on first under FILTER-ND-OFF-004. While the Base Shutter wheel or an ND wheel
+  is still moving, the label shall not respond either, so the value the wheel
+  settles on is always kept.
 - **FILTER-ND-OFF-003** — The label of the Adjusted Shutter result row shall
   be the only way to turn ND off. Pressing it shall start a preview that lasts
   as long as the press is held: the shown state becomes the opposite of the
@@ -963,7 +965,9 @@ unchanged under the localization contract.
   dismissing what a start brings up, as SHELL-064 states: confirming the alert
   that a timer could not start, dismissing the silent-mode advisory, and
   silencing a finished timer's alarm from the main screen. Nothing else the
-  photographer operates shall leave ND off. A change that happens
+  photographer operates shall leave ND off. A system dialog that makes the
+  screen inactive, such as the first notification permission request, is a
+  lifecycle change and turns ND on. A change that happens
   without the photographer operating the screen and without a lifecycle
   change — a timer running or finishing, an alert arriving, automatic removal
   of a zero-stop wheel — shall not turn ND on. While ND is on, nothing but the
@@ -1007,14 +1011,16 @@ unchanged under the localization contract.
   The panel's outer height shall not change.
 - **FILTER-ND-OFF-009** — While ND is on and no preview is showing, the
   calculation, Total, wheel behavior and timer records shall be the same as
-  before this capability.
+  before this capability, except for the source label that WORKSPACE-CARD-002
+  gives a record to which no ND contributed.
 - **FILTER-ND-OFF-010** — While a preview is showing, any other input or
   interruption — a touch on a wheel, Start, any other control, a camera page
   switch, a sheet opening, or the app leaving the foreground — shall first
   cancel the preview. That input shall then be handled against the applied
   state, so a timer started this way uses the applied state. When the applied
   state is off, FILTER-ND-OFF-004 then decides whether that input turns ND on:
-  every input above does, except Start.
+  every input above does, except Start. Releasing the label after its preview
+  was cancelled this way shall change nothing.
 
 ### Color and effect filters
 

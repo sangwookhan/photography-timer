@@ -1610,10 +1610,7 @@ private struct NDFilterGroupView: View {
 /// How the ND wheels show ND off (FILTER-ND-OFF-004/005): dimmed while
 /// the shown state is off, covered while the applied state is off.
 struct NDWheelOffDisplay {
-    /// Less dimmed in dark appearance, where the same opacity reads weaker.
-    static func dimmedOpacity(in colorScheme: ColorScheme) -> Double {
-        colorScheme == .dark ? 0.55 : 0.4
-    }
+    static let dimmedOpacity: Double = 0.55
 
     var isShown = false
     var isApplied = false
@@ -1804,7 +1801,7 @@ private struct NDWheelView: View {
             // Not applied while the shown state is off: dimmed, with
             // the retained selection still readable (FILTER-ND-OFF-005).
             wheel
-                .opacity(ndOff.isShown ? NDWheelOffDisplay.dimmedOpacity(in: colorScheme) : 1)
+                .opacity(ndOff.isShown ? NDWheelOffDisplay.dimmedOpacity : 1)
         }
         .animation(.easeInOut(duration: 0.15), value: ndOff.isShown)
         .accessibilityElement(children: .ignore)

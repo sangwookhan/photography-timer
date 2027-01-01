@@ -414,18 +414,12 @@ fun ShootingScreen(
                 // While Base Shutter moves the label does not respond, so the
                 // value it settles on is kept (FILTER-ND-OFF-002).
                 var isBaseShutterMoving by remember(page) { mutableStateOf(false) }
-                // The shown state a held press started from: a preview covers
-                // the ND wheels only when ND was off before it.
-                var pressStartedOff by remember(page) { mutableStateOf<Boolean?>(null) }
                 val ndOffLabelForPage = NdOffLabelActions(
                     press = {
-                        if (!isBaseShutterMoving) {
-                            pressStartedOff = pageState.isNdOffShown
-                            ndOffLabel.press()
-                        }
+                        if (!isBaseShutterMoving) ndOffLabel.press()
                     },
-                    release = { pressStartedOff = null; ndOffLabel.release() },
-                    cancel = { pressStartedOff = null; ndOffLabel.cancel() },
+                    release = ndOffLabel.release,
+                    cancel = ndOffLabel.cancel,
                     toggle = { if (!isBaseShutterMoving) ndOffLabel.toggle() },
                 )
                 val onShutterForPage: (Int) -> Unit = if (writesActiveSlot) onShutterIndex else { _ -> }
@@ -646,9 +640,8 @@ fun ShootingScreen(
                             onRequiredNDComplete = onRequiredNDComplete,
                             onInvalidateRequiredND = onInvalidateRequiredND,
                             onPrepareForInput = {
-                                if (writesActiveSlot) { pressStartedOff = null; onPrepareForInput() }
+                                if (writesActiveSlot) onPrepareForInput()
                             },
-                            coversNdWheels = pressStartedOff ?: pageState.isNdOffShown,
                             state = pageState,
                             onWheelActive = if (writesActiveSlot) onNdWheelActive else { _, _ -> },
                             onWheelValue = if (writesActiveSlot) onNdWheelValue else { _, _ -> },

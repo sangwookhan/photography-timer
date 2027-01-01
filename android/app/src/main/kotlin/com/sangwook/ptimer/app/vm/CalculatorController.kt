@@ -122,6 +122,8 @@ data class CalculatorUiState(
      *  the ND wheels out (FILTER-ND-OFF-001). Only the active camera's page
      *  can carry `true`. */
     val isNdOffShown: Boolean = false,
+    /** The applied ND state is off; a preview does not change it. */
+    val isNdOffApplied: Boolean = false,
     /** The active camera's ND wheels contribute more than zero, so ND can be
      *  turned off (FILTER-ND-OFF-002). */
     val canTurnNdOff: Boolean = false,
@@ -1955,6 +1957,7 @@ class CalculatorController(
             // shows "30" without its Maximum marker mid-scroll.
             ndTotalIsMaximum = committedStack.wheels.size >= 2 && isMaximum,
             isNdOffShown = isNdOffShown,
+            isNdOffApplied = isActiveSlot && isNdOffApplied,
             canTurnNdOff = canTurnNdOff,
             otherNdAdjustedNotation = if (canTurnNdOff) {
                 val otherStops = if (isNdOffShown) effectiveStops else committedStack.auxiliaryContributions.sum()

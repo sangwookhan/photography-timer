@@ -308,7 +308,10 @@ class NdOffTest {
         c.toggleNdOff()
         c.beginNdOffPreview()
         assertTrue(c.isNdOffApplied)
-        assertEquals(on, c.state.value)
+        assertEquals("Only the applied state differs from ND on.", on, c.state.value.copy(
+            isNdOffApplied = false,
+            slotStates = c.state.value.slotStates.map { it.copy(isNdOffApplied = false) },
+        ))
 
         // Start ends the preview and uses the applied state.
         c.startFromAdjusted()

@@ -159,9 +159,6 @@ internal fun FilterStackGroup(
     modifier: Modifier = Modifier,
     onRequiredNDComplete: (Int) -> Unit = {},
     onInvalidateRequiredND: () -> Unit = {},
-    /** Covers the ND wheels, whose first touch then only turns ND on: the
-     *  applied state is off, which a preview does not change. */
-    coversNdWheels: Boolean = state.isNdOffShown,
     /** Turns ND on before an operation (FILTER-ND-OFF-004). */
     onPrepareForInput: () -> Unit = {},
     wheelRow: @Composable (wheels: @Composable () -> Unit) -> Unit = { it() },
@@ -232,7 +229,7 @@ internal fun FilterStackGroup(
                             dense = isDenseFilterWheelRow(spaces),
                             totalText = totalText,
                             isNdOff = state.isNdOffShown,
-                            isCovered = coversNdWheels,
+                            isCovered = state.isNdOffApplied,
                             onCoverTouched = onPrepareForInput,
                             onActiveChange = { onWheelActive(wheel.id, it) },
                             onSelectedIndexChange = { onWheelValue(wheel.id, it) },

@@ -70,8 +70,27 @@ class CustomFilmEditorTextTest {
             CustomTableFilmInput("Film", "Film", 100, listOf(5.0 to 8.0, 200.0 to 600.0, 2000.0 to 9000.0), 0.5),
         ) as CustomTableFittedFormula.Outcome.Available
         assertEquals(
-            listOf("1.2098", "1.1723", "0.0"),
+            listOf("1.2099", "1.1724", "0.0"),
             listOf(fit.formula.coefficientSeconds, fit.formula.exponent, fit.formula.offsetSeconds).map(::fitNum),
+        )
+
+        // The formula editor made from this fit shows the same numbers.
+        val made = CustomFilmBuilder.buildFormulaFilm(
+            formula(a = fit.formula.coefficientSeconds).copy(exponent = fit.formula.exponent), "made", "profile",
+        )!!
+        val madeDraft = CustomFilmEditingPresenter.customFilmDraft(listOf(made), made.id)!!
+        assertEquals(
+            listOf(madeDraft.tc0, madeDraft.exponent),
+            listOf(fit.formula.coefficientSeconds, fit.formula.exponent).map(::fitNum),
+        )
+    }
+
+    /** The sign follows the rounded number, so zero has none. */
+    @Test
+    fun aStopErrorThatRoundsToZeroHasNoSign() {
+        assertEquals(
+            listOf("0.00", "0.00", "0.00", "0.00", "+0.01", "-0.01", "-12.34"),
+            listOf(0.0, -0.0, 0.0049, -0.0049, 0.0051, -0.0051, -12.34).map(::signedStops),
         )
     }
 

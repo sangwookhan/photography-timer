@@ -44,6 +44,8 @@ import com.sangwook.ptimer.core.customfilm.CustomTableFittedFormula
 import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
 import com.sangwook.ptimer.core.reciprocity.ReciprocityGraph
 import com.sangwook.ptimer.ui.theme.StatusWarning
+import java.math.BigDecimal
+import java.math.RoundingMode
 /**
  * Inline "App-derived formula preview" under the table editor (iOS
  * PTIMER-179/180): the power-law fit from the current anchors, inspection-only,
@@ -138,7 +140,9 @@ internal fun FittedFormulaSection(
     }
 }
 
-internal fun fitNum(value: Double): String = ((value * 10000).toLong() / 10000.0).toString()
+/** Rounds to four decimals like the formula editor's numbers, and keeps `0.0` for zero. */
+internal fun fitNum(value: Double): String =
+    BigDecimal(value).setScale(4, RoundingMode.HALF_UP).toDouble().toString()
 
 /**
  * "Preview" reciprocity curve at the foot of a custom-film editor (matches the
@@ -292,12 +296,18 @@ internal fun ReferencePointsSection(rows: List<CustomFilmReferencePointRow>) {
 private const val TIME_COLUMN_WEIGHT = 1.2f
 private const val ERROR_COLUMN_WEIGHT = 0.9f
 
+/** Two decimals with a sign. A value that rounds to zero has no sign. */
+internal fun signedStops(stops: Double): String {
+    val text = "%+.2f".format(stops)
+    return if (text.any { it.isDigit() && it.digitToInt() != 0 }) text else text.drop(1)
+}
+
 /** The stop error of an editor table on one line. At large text sizes it shrinks to fit its column. */
 @Composable
 private fun RowScope.StopErrorCell(stops: Double?, color: Color = Color.Unspecified) {
     val style = MaterialTheme.typography.labelMedium
     Text(
-        stops?.let { stringResource(R.string.cf_stop_error, "%+.2f".format(it)) } ?: "—",
+        stops?.let { stringResource(R.string.cf_stop_error, signedStops(it)) } ?: "—",
         style = style,
         color = color,
         textAlign = TextAlign.End,

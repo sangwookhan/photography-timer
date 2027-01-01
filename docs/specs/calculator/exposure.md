@@ -23,7 +23,9 @@ current release (see Non-goals).
 - **EXPOSURE-001** — The system shall maintain two distinct shutter values:
   Base Shutter (the metered exposure, before any adjustment) and Output
   Shutter (the value after ND adjustment and, when a film is selected,
-  reciprocity correction). Timer creation shall use the Output Shutter (or,
+  reciprocity correction). While a camera's ND is off (`filter-sets.md`,
+  FILTER-ND-OFF-001), that adjustment leaves the ND wheels out. Timer
+  creation shall use the Output Shutter (or,
   in film workflow, the further-corrected value); Base Shutter is never used
   directly to start a timer.
 - **EXPOSURE-002** — Workflow mode shall be determined entirely by film

@@ -5,7 +5,7 @@
 
 | Prefix | Owns |
 | --- | --- |
-| SHELL | Orientation, screen structure, density tiers, accessibility, and touch targets |
+| SHELL | Orientation, screen structure, density tiers, accessibility, touch targets, and temporary result states |
 
 ## Purpose
 
@@ -279,6 +279,30 @@ Typography eligibility does not determine compact timer placement.
   use the same original graphic on both platforms, with consistent visual
   proportions and meaning. Native icon differences shall not justify two
   separately drawn versions of an app-specific graphic.
+
+### Temporary result states
+
+- **SHELL-064** — A temporary result state is one that shows the current
+  result differently for a while without changing the shooting settings. It
+  exists to help one action, which the requirement defining the state shall
+  name. While such a state is applied, every screen operation by the user
+  other than that one action shall first return the display to its ordinary
+  state and shall then be handled as its own requirements say. Dismissing a
+  notice, an alert or an alarm sound that the one action itself brought up
+  belongs to that action and shall not end the state. Scrolling the main
+  screen's timer cards only to look at them, without operating one, shall not
+  end it either. Any change
+  in the platform's view lifecycle for the screen showing the state shall
+  return it too — on each platform, whatever that platform reports as the
+  screen ceasing to be active, however briefly, including leaving the
+  foreground — so the ordinary state is showing afterwards. The app shall
+  follow the platform's lifecycle as reported and shall not tell brief
+  interruptions from longer ones. A change that happens without the user
+  operating the screen and without a lifecycle change — a timer running or
+  finishing, an alert arriving — shall not end the state. The state shall not be persisted.
+  Every temporary result state added later shall follow this rule. ND off
+  (`calculator/filter-sets.md`, FILTER-ND-OFF-004) is such a state; its one
+  action is starting a timer.
 
 ## Non-goals
 

@@ -87,7 +87,9 @@ cleared until the destructive choice is chosen.
 - **RESET-011** — Choosing "Reset settings" shall clear the active camera's
   selected film and reciprocity profile, ND filter stack, every auxiliary
   filter selection, base/adjusted shutter, exposure scale mode, and Target
-  Shutter, restoring each to the shipping default. Auxiliary selections shall
+  Shutter, restoring each to the shipping default, and shall turn the camera's
+  ND back on (`calculator/filter-sets.md`, FILTER-ND-OFF-006). Auxiliary
+  selections shall
   clear regardless of contribution, including Record-only GND. The camera's
   selected Filter Sets shall remain selected; Reset shall not delete or modify
   global Filter Sets or Filter Items. The remembered Plus Filter Source shall

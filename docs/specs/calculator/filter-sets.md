@@ -12,6 +12,7 @@
 | FILTER-STACK | ND wheels, combined exposure cap, and item exclusivity |
 | FILTER-CAMERA | Per-camera candidate Filter Sets |
 | FILTER-AUX | Mounted auxiliary filters and shooting popup |
+| FILTER-ND-OFF | Temporarily leaving the ND wheels out of the result |
 | FILTER-COLOR | Display color, effect identity, and visual color semantics |
 | FILTER-FLOW | Main-screen and setup navigation |
 | FILTER-PLUS | Filter-source selection and wheel creation |
@@ -448,6 +449,9 @@ unchanged under the localization contract.
   ND-wheel and mounted auxiliary-item canonical contributions. It shall remain finite, greater than
   or equal to 0, and no greater than 30 stops. A choice or mode change that
   would exceed 30 shall be rejected with its reason; it shall never be clamped.
+  While ND is off (FILTER-ND-OFF-001), the value used for calculation is the
+  mounted auxiliary contributions alone; the 30-stop limit still counts the
+  retained ND-wheel selections.
   When a sighted touch gesture on a Filter Set wheel settles with an unavailable
   row at the touch center, that unavailable row shall never commit. Instead,
   the wheel shall scan back through the rows the gesture just traversed, from
@@ -734,7 +738,8 @@ unchanged under the localization contract.
   **Selected filters** panel shall show the working selected auxiliary-filter
   count, explicitly identified as auxiliary filters — for example Korean
   **선택된 보조 필터 N개** and English **N auxiliary filters** — and current
-  auxiliary exposure reduction prominently, followed by a vertically
+  auxiliary exposure reduction prominently, together with the shutter without
+  ND (FILTER-ND-OFF-008), followed by a vertically
   scrollable list containing every working selected auxiliary Filter Item; no
   selected item may be replaced by ellipsis-only summary or a **+N more**
   placeholder. Each selected-item row shall keep the user-defined item name
@@ -886,6 +891,139 @@ unchanged under the localization contract.
   Set in the working session may release its ND wheels for Apply. The system
   shall not automatically remove a committed ND wheel to fit an auxiliary item.
 
+### ND off
+
+- **FILTER-ND-OFF-001** — Each camera shall have an ND state that is either on
+  or off; on is the default. The **applied state** is the one that timers and
+  records use. The **shown state** is the one the screen presents: it equals
+  the applied state, except that during a preview (FILTER-ND-OFF-003) it is
+  the opposite. In either state every ND wheel of that camera shall keep its
+  selection. While the shown state is off, the result rows, the Target Shutter
+  comparison and every other displayed value of that camera shall leave all
+  ND-wheel contributions out, using the mounted auxiliary contributions alone.
+  While the applied state is off, a started timer's duration and its captured
+  record shall do the same. Every such value shall equal what the existing
+  calculation gives when each ND wheel contributes zero; film reciprocity
+  shall consume that result in the same way.
+- **FILTER-ND-OFF-002** — ND can be turned off only while the ND wheels'
+  contributions sum to more than zero. Mounted auxiliary filters are not
+  required. While that sum is zero, the label in FILTER-ND-OFF-003 shall not
+  respond and shall keep its ordinary wording. ND shall never be off while
+  that sum is zero; every operation that can bring the sum to zero turns ND
+  on first under FILTER-ND-OFF-004. While the Base Shutter wheel or an ND wheel
+  is still moving, the label shall not respond either, so the value the wheel
+  settles on is always kept.
+- **FILTER-ND-OFF-003** — The label of the Adjusted Shutter result row shall
+  be the only way to turn ND off. Pressing it shall start a preview that lasts
+  as long as the press is held: the shown state becomes the opposite of the
+  applied state, so a press while ND is on previews off and a press while ND
+  is off previews on. Releasing inside the label shall apply the previewed
+  state; releasing outside shall cancel and restore the previous shown state
+  at once. How far a press may stray before it counts as outside follows each
+  platform's button convention. When the system cancels the press — including
+  when a sideways drag that began on the label switches the camera page — the
+  result shall be the same as releasing outside; the label shall not block
+  camera page switching. A preview alone shall not change the applied state.
+  The label shall offer a comfortable interactive area under
+  `cross-cutting/presentation.md` SHELL-030 without changing row geometry, and
+  no new control or row shall be added to Main. Assistive technology shall be
+  able to learn the current state and make the same switch.
+- **FILTER-ND-OFF-004** — ND off is a temporary result state under
+  `cross-cutting/presentation.md` SHELL-064, and the one action it helps is
+  starting a timer. While a camera's applied state is off, every screen
+  operation other than starting a timer shall therefore turn that camera's ND
+  on, and so shall any change in the platform's view lifecycle. This covers:
+  - on the ND wheels: a tap, a vertical drag, an adjustment through assistive
+    technology, the removal gesture, adding a wheel and changing a wheel's
+    source;
+  - changing Base Shutter, the film or Target Shutter;
+  - choosing a notation, including the one already chosen;
+  - choosing a filter, opening Shooting Filters, and Plus, including browsing
+    its choices without adding anything;
+  - Reset, and opening Reciprocity Details or the settings menu;
+  - switching the camera page, including a sideways swipe that moves the page
+    and lets it settle back;
+  - operating an already started timer — pausing, resuming, cancelling,
+    removing or starting it again from its record — and opening the timer
+    list or History;
+  - any other operation on any screen of the app;
+  - any view lifecycle change under SHELL-064, such as the app leaving the
+    foreground or being interrupted briefly, so that ND is on afterwards;
+  - pressing the label again, as FILTER-ND-OFF-003 states.
+
+  The operation shall then be handled as usual with ND on. The one exception
+  is a tap, a vertical drag, a removal gesture or an assistive adjustment on
+  an ND wheel: that first touch or adjustment shall only turn ND on for all
+  wheels of the camera and shall not move, remove or change any wheel; later
+  touches behave as usual. A horizontal swipe that begins on an ND wheel shall
+  still switch the camera page, and the switch turns ND on. Adding a wheel
+  while ND is off therefore returns the result to its value with ND on;
+  `nd-filters.md` ND-STACK-011 holds from that value.
+
+  Starting a timer from the calculator's current result shall leave ND off, so
+  that further reference shots can be started and recorded. So shall
+  dismissing what a start brings up, as SHELL-064 states: confirming the alert
+  that a timer could not start, dismissing the silent-mode advisory, and
+  silencing a finished timer's alarm from the main screen. Scrolling the main
+  screen's timer cards sideways only to look at them, without operating a
+  card, shall leave ND off too. Nothing else the
+  photographer operates shall leave ND off. A system dialog that makes the
+  screen inactive, such as the first notification permission request, is a
+  lifecycle change and turns ND on. A change that happens
+  without the photographer operating the screen and without a lifecycle
+  change — a timer running or finishing, an alert arriving, automatic removal
+  of a zero-stop wheel — shall not turn ND on. While ND is on, nothing but the
+  label turns ND off.
+- **FILTER-ND-OFF-005** — While the shown state is off:
+  - the Adjusted Shutter row's label shall read **Shutter without ND** in
+    English and **ND 제외 셔터** in Korean;
+  - every other place that names that camera's current result Adjusted
+    Shutter while it is showing — the Target Shutter comparison's name and
+    text for assistive technology — shall use the same wording instead;
+    Reciprocity Details is always opened with ND on (FILTER-ND-OFF-004);
+  - the ND wheels shall be visibly distinguished as not applied while still
+    showing their retained selections;
+  - the current effective Total, wherever it is shown or exposed, shall be the
+    auxiliary contributions alone, and the Maximum marker of `nd-filters.md`
+    ND-INTERACT-020 shall not be shown;
+  - the source summary of FILTER-STACK-008 shall keep listing the ND sources.
+
+  Row heights and the main screen's vertical content budget shall not change.
+- **FILTER-ND-OFF-006** — The ND state belongs to its camera. While the app
+  stays alive it shall stay off until an operation of FILTER-ND-OFF-004 turns
+  it on; starting a timer keeps it. Because switching the camera
+  page and any view lifecycle change turn it on, only the camera whose
+  page is showing can be off, and only while its screen stays active. It shall not be persisted: after relaunch every
+  camera's ND is on. Reset turns it on under `shooting/reset.md` RESET-011.
+- **FILTER-ND-OFF-007** — A timer started while ND is off shall capture the
+  auxiliary contributions alone as its canonical total and shall record the
+  mounted auxiliary items only, with no ND-wheel entry. The record shall carry
+  no indication that ND was off, so wherever it is shown it reads the same as
+  one started with every ND wheel contributing zero. The source label of a
+  timer started from film Adjusted Shutter follows that record under
+  `timers/workspace.md` WORKSPACE-CARD-002, not the current ND state. The stored timer format shall not change. Turning ND
+  on or off later shall not alter an already started timer.
+- **FILTER-ND-OFF-008** — The Selected filters panel of Shooting Filters shall
+  show the shutter without ND — Base Shutter adjusted by the working
+  auxiliary selection alone, before any reciprocity correction, in the full
+  exposure time notation — labeled **Shutter without ND** / **ND 제외 셔터**,
+  next to Exposure reduction. For the same auxiliary selection it is the value
+  that Main's row of that name shows. It shall follow the working selection as
+  it changes. It does not depend on the ND state and shall always be shown.
+  The panel's outer height shall not change.
+- **FILTER-ND-OFF-009** — While ND is on and no preview is showing, the
+  calculation, Total, wheel behavior and timer records shall be the same as
+  before this capability, except for the source label that WORKSPACE-CARD-002
+  gives a record to which no ND contributed.
+- **FILTER-ND-OFF-010** — While a preview is showing, any other input or
+  interruption — a touch on a wheel, Start, any other control, a camera page
+  switch, a sheet opening, or the app leaving the foreground — shall first
+  cancel the preview. That input shall then be handled against the applied
+  state, so a timer started this way uses the applied state. When the applied
+  state is off, FILTER-ND-OFF-004 then decides whether that input turns ND on:
+  every input above does, except Start. Releasing the label after its preview
+  was cancelled this way shall change nothing.
+
 ### Color and effect filters
 
 - **FILTER-COLOR-001** — A Color item shall record a user-selected display
@@ -947,7 +1085,8 @@ unchanged under the localization contract.
   destination merely because it now owns the item.
 - **FILTER-PERSIST-003** — Starting a timer shall capture an immutable
   calculation record containing the effective canonical total in stops and
-  each ND wheel's and mounted auxiliary item's actual contributed stops and selected calculation mode. The Timer
+  each ND wheel's and mounted auxiliary item's actual contributed stops and selected calculation mode
+  (FILTER-ND-OFF-007 leaves the ND wheels out while ND is off). The Timer
   list shall present that canonical total as its primary filter value and a
   human-readable reference string generated at start time from the Filter Set
   and Filter Item names, registered representations, and modes. The reference
@@ -1092,6 +1231,12 @@ behavior and availability of these paths shall match.
 | GND identity and mode | Register Hard 2, Soft 2, Soft 3, and Reverse 3 with distinguishing names. Select the intended item, then switch Record only / Apply to exposure. Both registered density and current contribution remain distinguishable on Main. Mount two distinct GND items and verify both identities and contributions are readable. |
 | Removal and cancellation | Remove all auxiliary selections and Cancel: Main is unchanged. Repeat and Apply: the summary disappears and capacity returns to four ND. A sole Record-only GND still keeps the summary visible. |
 | Camera and restart | Use different candidate sets, mounted items, and last ND sources on two cameras; switch and restart. Each restores independently. Assigning the same physical set to both is allowed. |
+| ND off for a reference shot | Digital, Base Shutter 1/30, one mounted 2.5-stop Color item, ND wheels totaling 16 stops. Press and hold the Adjusted Shutter label: the label reads Shutter without ND, the ND wheels look not applied and the row shows `1/5 (0.189s)`. Slide off the label and release: everything returns to the 18.5-stop result. Press again and release inside: the row stays at `1/5 (0.189s)`, Total shows 2.5 stops and the wheels still hold 16 stops. Start a timer: its record shows 2.5 stops and the Color item only. Press and hold the label: the 18.5-stop result is previewed; release inside and it stays, with the wheels unchanged. |
+| ND off, preview interrupted | With ND on, hold the label and drag sideways until the camera page switches: the page switches and that camera's ND is still on. With ND on, hold the label and press Start with another finger: the preview ends and the timer runs for the 18.5-stop result. |
+| ND off, anything but Start turns it on | With ND off, start a timer and let it run to its end, then start a second one: ND is still off and both record the 2.5-stop result. Pause or cancel a timer that is still running, or open History: ND turns on. With ND off again, send the app to the background and return: ND is on. Tap the selected value of an ND wheel: ND turns on and no wheel value moves. With ND off again, drag a wheel vertically: ND turns on and the wheel does not move on that first drag; the next drag moves it as usual. With ND off again, change Base Shutter to 1/15: ND turns on and the row shows the 18.5-stop result for 1/15. With ND off again, add an ND wheel: ND turns on, the new wheel is at zero and the row shows the 18.5-stop result. With ND off again, swipe sideways across the ND wheels to the next camera and return: ND is on. Each of opening Shooting Filters, opening Reciprocity Details, choosing a filter, changing the notation, changing Target Shutter and changing the film does the same. |
+| ND off with film | Select a film, mount an auxiliary item and set a non-zero ND. Turn ND off: Adjusted Shutter, Reciprocity, Corrected Exposure and any Target Shutter difference equal the values shown when every ND wheel is set to zero, and the Target Shutter comparison names the value Shutter without ND. Open Reciprocity Details: ND turns on and Details shows the Adjusted Shutter with ND. Turn ND off again and open Shooting Filters: ND turns on, and the sheet's Shutter without ND equals the value Main's row showed while ND was off. |
+| ND off at the limit | ND wheels totaling 27.5 stops and a mounted 2.5-stop item. Turn ND off: Total shows 2.5 stops with no Maximum marker. Open Shooting Filters: ND turns on, Total reads 30 stops with the Maximum marker, and mounting one more contributing item is rejected as usual. |
+| ND off availability and lifetime | With every ND wheel contributing zero, the label does not respond. With a non-zero ND and no auxiliary item, it does. Turn ND off on one of two cameras, switch to the other camera and return: both are on. Turn ND off and relaunch: both are on and the wheels keep their values. Reset on an off camera turns ND on. |
 | Combined cap | At 30 total stops with no more than three ND wheels, mount Record-only GND. Enabling its non-zero contribution is rejected; Cancel or rejected Apply cannot change the committed stack. CPL/Color/Effect all share the same total budget. |
 
 Additional regression checks:
@@ -1179,6 +1324,7 @@ Additional regression checks:
   Filter Sets, and recommendations about which physical filters to combine.
 - Inferring filter behavior, display color, or exposure loss from a product name.
 - A separate memo feature or additional permanent main-screen information panel.
+- Persisting the ND off state, or marking a timer record as taken with ND off.
 - Estimating a CPL's current loss from rotation angle or a GND's partial-frame
   coverage.
 - Cross-device inventory synchronization, import, export, and purchase advice.

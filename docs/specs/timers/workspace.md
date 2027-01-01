@@ -150,7 +150,12 @@ acting on every timer at once.
 - **WORKSPACE-CARD-002** — The second line reads "`<source label> <final
   exposure value>`" in the full form of EXPOSURE-060 (e.g. "Reciprocity
   01:41 (101s)"), where the source label names which exposure value
-  produced the duration (Calculated / Adjusted Exposure / Reciprocity / Target Exposure). This surface's
+  produced the duration (Calculated / Adjusted Exposure / Reciprocity / Target Exposure).
+  A timer started from film Adjusted Shutter whose captured record shows that
+  no ND contributed — its auxiliary items account for the whole captured
+  total — shall read **Exposure without ND** / **ND 제외 노출** instead of
+  Adjusted Exposure. A record without a captured filter list, as older
+  timers may have, shall keep Adjusted Exposure. This surface's
   reciprocity-sourced label reads "Reciprocity," shorter than the "Corrected
   Exposure" label used on the main result card and Reciprocity Details.
 - **WORKSPACE-CARD-003** — A basis line shows calculation inputs only

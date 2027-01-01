@@ -92,10 +92,11 @@ class PhoneShootingReadabilityTest {
 
     @Test fun maximumFilmContentFitsAbovePagerWithoutScrolling() {
         val c = controller(auxiliary = true, longExposure = false)
+        val fixture = c.state.value
         rule.setContent {
             PTimerTheme {
                 Box(Modifier.width(360.dp).height(602.dp)) {
-                    ShootingScreenHarness(c.state.value)
+                    ShootingScreenHarness(fixture)
                 }
             }
         }

@@ -307,6 +307,60 @@
     <string name="recip_value_official_guidance">Official guidance</string>
     <string name="recip_value_unofficial_practical">Unofficial practical</string>
     <string name="recip_detail_no_official_beyond_range">No official quantified prediction is available beyond this range.</string>
+    <string name="recip_value_secondary_no_correction">Secondary no correction</string>
+    <string name="recip_value_secondary_limited_guidance">Secondary limited guidance</string>
+    <string name="recip_value_secondary_formula">Secondary formula</string>
+    <string name="recip_value_secondary_table">Secondary table</string>
+    <string name="recip_value_archival_no_correction">Archival no correction</string>
+    <string name="recip_value_archival_limited_guidance">Archival limited guidance</string>
+    <string name="recip_value_archival_formula">Archival formula</string>
+    <string name="recip_value_archival_table">Archival table</string>
+    <string name="recip_value_custom_no_correction">Custom no correction</string>
+    <string name="recip_value_custom_limited_guidance">Custom limited guidance</string>
+    <string name="recip_value_custom_formula">Custom formula</string>
+    <string name="recip_value_custom_table">Custom table</string>
+    <string name="recip_value_manufacturer_graph">Manufacturer graph</string>
+    <string name="recip_value_community_guidance">Community guidance</string>
+    <string name="recip_value_unknown">Unknown</string>
+    <string name="recip_value_user_supplied">User-supplied</string>
+    <string name="recip_value_table_lookup">Table lookup</string>
+    <string name="recip_value_log_log_interpolation">Log-log table interpolation</string>
+    <string name="recip_model_app_formula">App formula</string>
+    <string name="recip_model_app_derived_formula">App-derived formula</string>
+    <string name="recip_model_official_table">Official table</string>
+    <string name="recip_model_named_official_table">Official %1$s table</string>
+    <string name="recip_model_graph_table">Graph table</string>
+    <string name="recip_row_no_correction_range">No correction range</string>
+    <string name="recip_row_source_data_through">Source data through</string>
+    <string name="recip_row_not_recommended">Not recommended</string>
+    <string name="recip_row_color_correction">Color correction %1$s</string>
+    <string name="recip_row_development_adjustment">Development adjustment %1$s</string>
+    <string name="recip_legend_not_recommended">Warning: Not recommended marks a manufacturer stop-signal.</string>
+    <string name="recip_legend_development" formatted="false">Development adjustment: Dev -10% means adjust development time by -10%.</string>
+    <string name="recip_legend_color_filter">Color correction: %1$s = %2$s filtration.</string>
+    <string name="recip_legend_color_compensating_filter">Color correction: %1$s = color-compensating %2$s filtration.</string>
+    <string name="recip_legend_color_magenta">magenta</string>
+    <string name="recip_legend_color_green">green</string>
+    <string name="recip_legend_color_blue">blue</string>
+    <string name="recip_legend_color_yellow">yellow</string>
+    <string name="recip_legend_color_cyan">cyan</string>
+    <string name="recip_legend_color_red">red</string>
+    <string name="recip_legend_color_other">color</string>
+    <string name="recip_detail_beyond_manufacturer_range">Current input is beyond the manufacturer source range. The corrected value is a formula prediction past the published reference.</string>
+    <string name="recip_detail_outside_manufacturer_guidance">Current input is outside manufacturer guidance. The corrected value is a formula prediction outside the supported range.</string>
+    <string name="recip_detail_outside_supported_range">Current input is outside the supported range and no quantified corrected point is available.</string>
+    <string name="recip_detail_beyond_source_table">Current input is beyond the published source table. The corrected value is extrapolated past the official anchors.</string>
+    <string name="recip_detail_beyond_community_table">Current input is beyond this table\'s source range. The corrected value is extrapolated past the last community table anchor.</string>
+    <string name="recip_detail_beyond_table">Current input is beyond this table\'s source range. The corrected value is extrapolated past the last table anchor.</string>
+    <string name="recip_detail_manufacturer_guidance">Manufacturer guidance: %1$s %2$s</string>
+    <string name="cf_fit_needs_two_anchors">Add at least two anchors to fit a formula.</string>
+    <string name="cf_fit_needs_positive_times">Anchor times must be positive to fit a formula.</string>
+    <string name="cf_fit_needs_different_times">Anchors must span more than one metered time.</string>
+    <string name="cf_fit_unusable">These anchors do not produce a usable formula.</string>
+    <string name="cf_fit_worst_error">worst %1$s st</string>
+    <string name="cf_stop_error">%1$s st</string>
+    <string name="filmpicker_unofficial">UNOFFICIAL</string>
+    <string name="filmpicker_other_group">Other</string>
 
     <!-- Timer exposure-source display labels (canonical tokens captured in
          TimerIdentity.subtitle; localized at display). The corrected-exposure

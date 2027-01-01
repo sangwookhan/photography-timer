@@ -580,7 +580,7 @@ fun ShootingScreen(
                             )
                             Box(
                                 modifier = Modifier
-                                    .then(if (LocalPhoneShooting.current) Modifier.widthIn(min = 132.dp) else Modifier.width(132.dp))
+                                    .widthIn(min = 132.dp)
                                     .heightIn(min = 24.dp),
                                 contentAlignment = Alignment.CenterEnd,
                             ) {

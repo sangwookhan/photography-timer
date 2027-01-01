@@ -5,6 +5,7 @@ package com.sangwook.ptimer.app.ui.shooting
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -373,5 +374,46 @@ class PhoneShootingReadabilityTest {
             // The 48dp start target and the card padding set the height.
             assertEquals(with(rule.density) { (if (isPhone) 56.dp else 64.dp).toPx() }, row.height, 1f)
         }
+    }
+
+    /** Unfolded layout: a long film name gives way, and both badges stay whole (CATALOG-CLASS-010). */
+    @Test fun unfoldedFilmRowShowsBothBadgesWhole() {
+        val c = CalculatorController(LaunchPresetFilmCatalogV2.films)
+        c.selectFilm("foma-fomapan-200")
+        val longName = "Fomapan 200 Creative ".repeat(6).trim()
+        val fixture = c.state.value.run { copy(slotStates = slotStates.map { it.copy(selectedFilmName = longName) }) }
+        // The badges leave after three seconds, so the clock only moves by hand.
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            PTimerTheme { Box(Modifier.requiredSize(673.dp, 841.dp)) { ShootingScreenHarness(fixture) } }
+        }
+        rule.mainClock.advanceTimeBy(500)
+
+        fun bounds(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        fun layoutOf(text: String) = mutableListOf<TextLayoutResult>().also {
+            rule.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(it)
+        }.single()
+        fun nameBounds() = rule.onNodeWithText(longName, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val row = bounds("film-selection-row-0")
+        val name = nameBounds()
+        for ((kind, text) in listOf("color" to "Black & White", "polarity" to "Negative")) {
+            val layout = layoutOf(text)
+            val needed = ceil(layout.multiParagraph.maxIntrinsicWidth)
+            val badge = bounds("film-classification-$kind-0")
+            assertTrue("$text is cut: needs $needed, has ${layout.size.width}", needed <= layout.size.width)
+            assertTrue("$text $badge overlaps the name $name or leaves $row", badge.left >= name.right && badge.right <= row.right)
+        }
+
+        assertTrue("The name must be the part that gives way", layoutOf(longName).isLineEllipsized(0))
+
+        // Hidden badges leave the merged tree only; the unmerged tree keeps them.
+        rule.onNodeWithText("Negative").assertExists()
+        // Hiding also checks the real elapsed time, not only the test clock.
+        Thread.sleep(FilmClassificationBadgeVisibility.DISPLAY_DURATION_MILLIS)
+        rule.mainClock.advanceTimeBy(4_000)
+        rule.onNodeWithText("Negative").assertDoesNotExist()
+        assertEquals("The name moved when the badges left", name, nameBounds())
+        assertEquals("The row changed when the badges left", row, bounds("film-selection-row-0"))
     }
 }

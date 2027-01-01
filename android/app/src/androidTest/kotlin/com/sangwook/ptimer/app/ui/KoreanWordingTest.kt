@@ -17,8 +17,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.filters.SdkSuppress
 import com.sangwook.ptimer.app.ui.details.ReciprocityDetailsScreen
+import com.sangwook.ptimer.app.ui.shooting.FilmPickerSheet
 import com.sangwook.ptimer.app.ui.shooting.TargetShutterSheet
 import com.sangwook.ptimer.app.vm.CalculatorController
+import com.sangwook.ptimer.app.vm.FilmOption
 import com.sangwook.ptimer.core.catalog.LaunchPresetFilmCatalogV2
 import com.sangwook.ptimer.ui.theme.PTimerTheme
 import java.util.Locale
@@ -29,7 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * L10N-010: with the app in Korean, the Details table titles, the target
+ * L10N-010: with the app in Korean, the Details table titles, the film picker, the target
  * wheels, and the timer notifications are Korean. The app's own language is set, not a composition local,
  * because a bottom sheet reads its resources from the activity.
  */
@@ -53,6 +55,25 @@ class KoreanWordingTest {
         rule.onAllNodesWithText("Guidance boundary").assertCountEquals(0)
         rule.onNodeWithText("출처 참조").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("가이드 경계").performScrollTo().assertIsDisplayed()
+    }
+
+    /** A manufacturer-less film is grouped under a fixed English key; only its title is Korean. */
+    @Test
+    fun filmPickerBadgeAndOtherGroupAreKorean() {
+        rule.setContent {
+            PTimerTheme {
+                FilmPickerSheet(
+                    filmOptions = listOf(
+                        FilmOption("a", "Film A", manufacturer = "ADOX", isUnofficial = true),
+                        FilmOption("b", "Film B"),
+                    ),
+                    selectedFilmId = null, onSelect = {}, onCreateNew = {}, onEditFilm = {}, onDeleteFilm = {}, onDismiss = {},
+                )
+            }
+        }
+        rule.onNodeWithText("ADOX").assertIsDisplayed()
+        rule.onNodeWithText("비공식").assertIsDisplayed()
+        rule.onNodeWithText("기타").assertIsDisplayed()
     }
 
     @Test

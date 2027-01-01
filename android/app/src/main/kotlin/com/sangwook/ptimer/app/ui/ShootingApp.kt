@@ -81,8 +81,6 @@ import com.sangwook.ptimer.app.notify.TimerNotifications
 import com.sangwook.ptimer.app.persistence.DataStoreTimerWorkspaceStore
 import com.sangwook.ptimer.core.exposure.FilterSetId
 import com.sangwook.ptimer.core.timer.TimerStatus
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import com.sangwook.ptimer.app.ui.details.ReciprocityDetailsScreen
 import com.sangwook.ptimer.app.ui.shooting.FilterManagementScreen
 import com.sangwook.ptimer.app.ui.shooting.FilterSetManagementActions
@@ -227,9 +225,6 @@ fun ShootingApp(
     // Cached exact-alarm permission state; refreshed on resume (e.g. after the
     // user returns from the Alarms & reminders settings).
     var exactAlarmAllowed by remember { mutableStateOf(exactAlarmAvailability.isAllowed()) }
-    val clockFormatter = remember {
-        DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault())
-    }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { /* posting is guarded; nothing to do on the result */ }
@@ -299,7 +294,7 @@ fun ShootingApp(
             if (signature != lastSignature) {
                 lastSignature = signature
                 val plan = TimerAlertPlanner.plan(state.active, timerAlertWords(context.resources)) {
-                    clockFormatter.format(java.time.Instant.ofEpochMilli(it))
+                    clockTimeText(context, java.time.Instant.ofEpochMilli(it))
                 }
                 alertCoordinator.sync(plan)
             }
@@ -314,7 +309,7 @@ fun ShootingApp(
         if (nowAllowed != exactAlarmAllowed) {
             exactAlarmAllowed = nowAllowed
             val plan = TimerAlertPlanner.plan(viewModel.uiState.value.active, timerAlertWords(context.resources)) {
-                clockFormatter.format(java.time.Instant.ofEpochMilli(it))
+                clockTimeText(context, java.time.Instant.ofEpochMilli(it))
             }
             alertCoordinator.sync(plan)
         }

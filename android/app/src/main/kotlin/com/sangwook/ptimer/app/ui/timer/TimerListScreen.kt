@@ -77,9 +77,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.text.format.DateFormat
 import androidx.annotation.StringRes
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sangwook.ptimer.R
 import com.sangwook.ptimer.app.ui.CappedFontScale
+import com.sangwook.ptimer.app.ui.dateAndClockTimeFormatter
 import com.sangwook.ptimer.app.ui.localizedFilmName
 import com.sangwook.ptimer.app.ui.localizedTimerTitle
 import com.sangwook.ptimer.app.ui.shooting.localizedFilterReferenceText
@@ -101,9 +105,6 @@ import com.sangwook.ptimer.ui.component.ExposureTimeText
 import com.sangwook.ptimer.ui.component.subduedSecondsColor
 import kotlinx.coroutines.delay
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.UUID
 
 /** Fixed bottom-strip height: tall enough to show one mini card without clipping. */
@@ -257,6 +258,11 @@ fun FullTimerList(
     // History rows show relative completion/cancellation time; refresh it from
     // a UI-local clock so it advances while the list stays open.
     val now = rememberPresentationNow(fallback = state.now, enabled = state.history.isNotEmpty())
+    // The system 12/24-hour setting, read again on return to the app: changing
+    // it does not redraw the list by itself (L10N-013).
+    val context = LocalContext.current
+    var is24Hour by remember(context) { mutableStateOf(DateFormat.is24HourFormat(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { is24Hour = DateFormat.is24HourFormat(context) }
     // Pending Clone/Cancel/Remove confirmation; null when no dialog is shown.
     var confirm by remember { mutableStateOf<ConfirmRequest?>(null) }
     // Bring the focused card into view and highlight it: a mini-card tap focuses
@@ -318,7 +324,7 @@ fun FullTimerList(
         if (state.active.isNotEmpty()) {
             items(active, key = { it.id }) { card ->
                 TimerCard(
-                    card, now, ndNotationMode, onEvent, onConfirm = { confirm = it },
+                    card, now, is24Hour, ndNotationMode, onEvent, onConfirm = { confirm = it },
                     highlighted = card.id == focusId,
                     isAlarmSounding = card.id == soundingAlarmId,
                     onStopAlarm = onStopAlarm,
@@ -347,7 +353,7 @@ fun FullTimerList(
             }
             items(state.history, key = { it.id }) { card ->
                 TimerCard(
-                    card, now, ndNotationMode, onEvent, onConfirm = { confirm = it },
+                    card, now, is24Hour, ndNotationMode, onEvent, onConfirm = { confirm = it },
                     highlighted = card.id == focusId,
                     isAlarmSounding = card.id == soundingAlarmId,
                     onStopAlarm = onStopAlarm,
@@ -697,6 +703,7 @@ private fun ExposureLine(line: TimerExposureLine) {
 private fun TimerCard(
     card: TimerCardState,
     now: Instant,
+    is24Hour: Boolean,
     ndNotationMode: NDNotationMode,
     onEvent: (ShootingIntent) -> Unit,
     onConfirm: (ConfirmRequest) -> Unit,
@@ -709,9 +716,7 @@ private fun TimerCard(
     // locale/configuration change via LocalConfiguration.
     val locale = LocalConfiguration.current.locales[0]
     val resources = LocalContext.current.resources
-    val endFormatter = remember(locale) {
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(locale).withZone(ZoneId.systemDefault())
-    }
+    val endFormatter = remember(locale, is24Hour) { dateAndClockTimeFormatter(locale, is24Hour) }
     Card(
         // While this timer's alarm is sounding the whole card is a stop control;
         // when it is not, the row keeps its existing (display-only) behaviour.

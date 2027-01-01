@@ -1663,7 +1663,7 @@ private fun BoundedScaledLabel(
 @Composable
 internal fun ModelChipLabel(text: String) {
     Text(
-        text,
+        localizedCoreText(text),
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,

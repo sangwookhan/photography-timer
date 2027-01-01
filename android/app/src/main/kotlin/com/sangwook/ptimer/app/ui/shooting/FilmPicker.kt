@@ -53,6 +53,9 @@ import com.sangwook.ptimer.app.vm.FilmOption
 // drives the shooting screen's local state through lambdas (select / create /
 // edit / delete / dismiss); the row composables stay private to this file.
 
+/** Group of the films without a manufacturer. A key, not a title. */
+private const val OTHER_GROUP = "Other"
+
 /** Film picker bottom sheet: "No film", custom "My films", then catalog groups. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,7 +72,7 @@ internal fun FilmPickerSheet(
     val customFilms = filmOptions.filter { it.id != null && it.isCustom }
     val grouped = filmOptions
         .filter { it.id != null && !it.isCustom }
-        .groupBy { it.manufacturer?.takeIf { m -> m.isNotBlank() } ?: "Other" }
+        .groupBy { it.manufacturer?.takeIf { m -> m.isNotBlank() } ?: OTHER_GROUP }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -133,7 +136,11 @@ internal fun FilmPickerSheet(
                 }
             }
             grouped.forEach { (manufacturer, options) ->
-                item { FilmManufacturerHeader(manufacturer) }
+                item {
+                    FilmManufacturerHeader(
+                        if (manufacturer == OTHER_GROUP) stringResource(R.string.filmpicker_other_group) else manufacturer,
+                    )
+                }
                 items(options, key = { it.id!! }) { option ->
                     FilmPickerRow(
                         option = option,
@@ -180,7 +187,7 @@ private fun FilmPickerRow(
         },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (option.isUnofficial) Pill("UNOFFICIAL")
+                if (option.isUnofficial) Pill(stringResource(R.string.filmpicker_unofficial))
                 if (option.hasReciprocityCurve) CurveGlyph()
                 option.iso?.let {
                     Text(

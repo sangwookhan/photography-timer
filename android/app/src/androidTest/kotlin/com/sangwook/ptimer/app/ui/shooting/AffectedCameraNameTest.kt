@@ -196,7 +196,7 @@ class AffectedCameraNameTest {
     private fun openFilterItemDeleteConfirmation(language: String) {
         renderManagementScreen(language)
         clickText(R.string.action_edit)
-        clickDescription(R.string.action_delete)
+        clickDescription(rendered.getString(R.string.filter_delete_named, item.name))
     }
 
     /** Save an existing item against a controller that refuses it. */
@@ -252,8 +252,8 @@ class AffectedCameraNameTest {
         composeTestRule.waitForIdle()
     }
 
-    private fun clickDescription(@StringRes label: Int) {
-        composeTestRule.onNodeWithContentDescription(rendered.getString(label)).performClick()
+    private fun clickDescription(description: String) {
+        composeTestRule.onNodeWithContentDescription(description).performClick()
         composeTestRule.waitForIdle()
     }
 

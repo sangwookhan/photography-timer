@@ -13,6 +13,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -55,6 +59,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.util.Locale
+import kotlin.math.ceil
 
 /** FILTER-STACK-007 on the real shooting screen at 360/411dp, Korean/
  * English and every notation. Seed the widest jointly feasible Fixed ND
@@ -508,6 +513,36 @@ class FilterStackViewportLegibilityTest(private val case: Case) {
     /** Width of the single line a wheel row lays out. */
     private fun TextLayoutResult.lineWidth(): Float = getLineRight(0) - getLineLeft(0)
 
+    /**
+     * Pixels of the drawn glyphs that fall outside the laid-out box,
+     * where `Text` clips them. Zero means every glyph is whole.
+     *
+     * The line box is no substitute: it carries empty leading, so it can
+     * be taller than its row while no glyph is touched.
+     */
+    private fun TextLayoutResult.cutGlyphPixels(): Int {
+        val margin = 16
+        val width = maxOf(size.width, ceil(multiParagraph.width).toInt()) + 2 * margin
+        val height = maxOf(size.height, ceil(multiParagraph.height).toInt()) + 2 * margin
+        val image = ImageBitmap(width, height)
+        val canvas = Canvas(image)
+        canvas.translate(margin.toFloat(), margin.toFloat())
+        multiParagraph.paint(canvas, Color.Black)
+        val pixels = image.toPixelMap()
+        var inside = 0
+        var outside = 0
+        for (y in 0 until height) for (x in 0 until width) {
+            if (pixels[x, y].alpha == 0f) continue
+            if (x - margin in 0 until size.width && y - margin in 0 until size.height) inside++ else outside++
+        }
+        check(inside > 0) { "`${layoutInput.text.text}` drew no glyph to check" }
+        return outside
+    }
+
+    /** Whether a label lost any of its text: too wide, ellipsized, or a glyph cut on any side. */
+    private fun TextLayoutResult.isLabelCut(): Boolean =
+        didOverflowWidth || isLineEllipsized(0) || cutGlyphPixels() > 0
+
     /** Height of that same line. */
     private fun TextLayoutResult.lineHeight(): Float = getLineBottom(0) - getLineTop(0)
 
@@ -573,7 +608,7 @@ class FilterStackViewportLegibilityTest(private val case: Case) {
                     (if (index in render.railedRows) "" else " NORAIL")
             }
             "$name label=" +
-                (label?.let { "`${it.layoutInput.text.text}`${if (it.hasVisualOverflow) " OVERFLOW" else ""}" }
+                (label?.let { "`${it.layoutInput.text.text}`${if (it.isLabelCut()) " CUT" else ""}" }
                     ?: "<none>") +
                 " cue=${render.hasSourceCue} rows[$rows]"
         }
@@ -797,7 +832,7 @@ class FilterStackViewportLegibilityTest(private val case: Case) {
                 "$case: `$wheel`'s persistent label `${label.layoutInput.text.text}` overflows its " +
                     "column and is cut — the mode word disappears and Record only becomes " +
                     "indistinguishable from Apply full value. ${geometry()}",
-                label.hasVisualOverflow.not(),
+                label.isLabelCut().not(),
             )
 
             val unrailed = render.rows.keys - render.railedRows

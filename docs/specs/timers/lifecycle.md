@@ -148,11 +148,14 @@ belongs to, captured once at start time and frozen thereafter.
   `timers/alerts.md` states its effect.
 - **TIMER-SAVE-005** — When it cannot be confirmed whether a change was
   saved, the change shall be treated as not saved under TIMER-SAVE-002 and
-  TIMER-SAVE-003. If the app ends before its storage works again, relaunch
+  TIMER-SAVE-003. If the app ends before it saves its timers again, relaunch
   shows whichever state was actually kept.
 - **TIMER-SAVE-006** — A new timer whose save is still unconfirmed
   (SESSION-PERSIST-007) shall not stop later changes from being saved. Before
-  making a change, the system shall check whether that timer was kept:
+  making a change, the system shall check whether that timer was kept. The
+  result of this check is separate from the change: it stays even when the
+  change then cannot be saved, and "before the request" in TIMER-SAVE-002
+  means the state after this check.
   - If it was kept, its start succeeded. It shall appear once, with its
     original start and end times, and TIMER-PAUSE-001 applies to timers
     paused at that start. The requested change is then made, as far as it
@@ -161,7 +164,9 @@ belongs to, captured once at start time and frozen thereafter.
   - If it was not kept, its start failed. The change is made, and the next
     start is a new one.
   - If this still cannot be checked, the change fails under TIMER-SAVE-002
-    and TIMER-SAVE-003, and the start stays unconfirmed.
+    and TIMER-SAVE-003, and the start stays unconfirmed. A request whose
+    outcome time has already decided follows TIMER-SAVE-004 instead: a resume
+    after the deadline shows the timer as canceled, without a failure alert.
 
 ## Automatic cancellation of paused timers
 

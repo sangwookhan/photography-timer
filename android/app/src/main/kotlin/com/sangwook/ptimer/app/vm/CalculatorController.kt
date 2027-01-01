@@ -118,6 +118,13 @@ data class CalculatorUiState(
     /** True when the LIVE total (pending selections included, the
      *  same basis as [ndTotalStopsText]) sits at the 30-stop cap. */
     val ndTotalIsMaximum: Boolean = false,
+    /** The shown ND state is off: the results and totals of this page leave
+     *  the ND wheels out (FILTER-ND-OFF-001). Only the active camera's page
+     *  can carry `true`. */
+    val isNdOffShown: Boolean = false,
+    /** The active camera's ND wheels contribute more than zero, so ND can be
+     *  turned off (FILTER-ND-OFF-002). */
+    val canTurnNdOff: Boolean = false,
     val filmOptions: List<FilmOption>,
     val selectedFilmId: String?,
     val selectedFilmName: String,
@@ -417,7 +424,7 @@ class CalculatorController(
      *  finger (true) or has gone quiet (false). Quiescence triggers
      *  the set commit. */
     fun setNdWheelActive(wheelId: Int, isActive: Boolean) {
-        if (isActive) { requiredND.invalidate(); requiredNDContext = null }
+        if (isActive) { prepareForInput(); requiredND.invalidate(); requiredNDContext = null }
         if (isActive) {
             if (wheelId in ndWheelIds) activeNdWheelIds.add(wheelId)
         } else {
@@ -448,6 +455,9 @@ class CalculatorController(
         val stack = activeFilterStack()
         if (wheelIndex !in stack.wheels.indices) return
         val selection = stack.rowOptions(wheelIndex, inventory).getOrNull(rowIndex)?.selection ?: return
+        // A wheel at rest re-emits its committed row without an operation;
+        // any other row is one, and the first only turns ND on.
+        if (!isSameSelection(selection, stack.wheels[wheelIndex].selection) && prepareForInput()) return
         pendingNdCommits.remove(wheelId)
         if (!isSameSelection(selection, stack.wheels[wheelIndex].selection)) {
             // Provisional position: last-change order stands in until
@@ -594,6 +604,7 @@ class CalculatorController(
      * reorder.
      */
     fun addFilterWheel(source: FilterSource = lastFilterSource) {
+        prepareForInput()
         if (activeNdWheelIds.isNotEmpty() || pendingNdCommits.isNotEmpty()) return
         val current = inventory
         // Only a source this camera offers: Standard or an ND-holding
@@ -623,6 +634,7 @@ class CalculatorController(
      *  transient or committed — so the set commit machinery proceeds
      *  exactly as if the pull never happened. */
     fun removeNdWheelFromOverscroll(wheelId: Int) {
+        if (prepareForInput()) return
         if ((activeNdWheelIds - wheelId).isNotEmpty()) return
         if (pendingNdCommits.isNotEmpty()) return
         val index = ndWheelIds.indexOf(wheelId)
@@ -714,6 +726,9 @@ class CalculatorController(
         if (index < 0 || index !in stack.wheels.indices) {
             return FilterWheelAdjustmentOutcome.Unavailable(FilterStackRejection.unresolvedSelection)
         }
+        // The first adjustment while ND is off only turns ND on; the wheel
+        // keeps its row.
+        if (prepareForInput()) return FilterWheelAdjustmentOutcome.Selection(stack.wheels[index].selection)
         val options = stack.rowOptions(index, inventory)
         val outcome = FilterWheelAccessibilityAdjustment.outcome(
             current = stack.wheels[index].selection,
@@ -977,6 +992,7 @@ class CalculatorController(
      * dropped, and the cleanup timer re-arms against the new shape.
      */
     private fun applyFilterInventoryChange() {
+        prepareForInput()
         val current = inventory
         clearNdInteraction()
         clearFilterRejectionNotice()
@@ -1219,6 +1235,7 @@ class CalculatorController(
      * everything unchanged, when the domain refuses the result.
      */
     fun applyShootingFilters(selected: List<FilterSetId>, mounts: List<MountedAuxiliaryFilter>): FilterStackRejection? {
+        prepareForInput()
         val (change, keptIds) = shootingFiltersChange(selected.toSet(), mounts)
         val replaced = when (change) {
             is FilterStackChange.Accepted -> change.stack
@@ -1270,7 +1287,11 @@ class CalculatorController(
 
     // Read-only views of the active slot's owned state.
     private val shutterIndex: Int get() = session.activeSnapshot.shutterIndex
-    private val currentNdStops: Double get() = activeFilterStack().effectiveStops
+
+    /** The stops a started timer uses: the mounted auxiliary filters alone
+     *  while the applied ND state is off (FILTER-ND-OFF-001). */
+    private val currentNdStops: Double
+        get() = activeFilterStack().let { if (isNdOffApplied) it.auxiliaryContributions.sum() else it.effectiveStops }
     private val selectedFilmId: String? get() = session.activeSnapshot.selectedFilmId
     private val selectedProfileId: String? get() = session.activeSnapshot.selectedProfileId
     private val targetSeconds: Double? get() = session.activeSnapshot.targetSeconds
@@ -1293,6 +1314,7 @@ class CalculatorController(
         session.activeSnapshot.copy(shutterIndex = 0), resolvedProfile(), inventory)
 
     fun beginBaseInteraction() {
+        prepareForInput()
         val target = session.activeSnapshot.targetSeconds ?: return
         if (!showRequiredND || session.activeSlotId == null) return
         requiredNDContext = requiredNDContext()
@@ -1319,9 +1341,84 @@ class CalculatorController(
     }
 
     fun setShowRequiredND(enabled: Boolean) {
+        prepareForInput()
         if (showRequiredND == enabled) return
         showRequiredND = enabled
         if (!enabled) invalidateRequiredND()
+        publish()
+    }
+
+    // --- ND off (FILTER-ND-OFF, SHELL-064) ---
+
+    /** The camera whose applied ND state is off; `null` while every camera's
+     *  ND is on. Leaving the page turns ND on, so one id is enough. Never
+     *  persisted. */
+    private var ndOffSlotId: CameraSlotId? = null
+
+    /** The Adjusted Shutter label is pressed: the shown state is the opposite
+     *  of the applied one (FILTER-ND-OFF-003). */
+    private var isNdOffPreviewing = false
+
+    /** The applied state: what a started timer and its record use. */
+    val isNdOffApplied: Boolean
+        get() = ndOffSlotId != null && ndOffSlotId == session.activeSlotId
+
+    /**
+     * The one place that ends ND off (FILTER-ND-OFF-004, SHELL-064). Every
+     * user operation except starting a timer calls it first: it cancels a
+     * preview, turns ND on when the applied state is off, and ends Required
+     * ND guidance when either happened. Returns true when it turned ND on,
+     * so a wheel's first touch can stop there without moving the wheel.
+     */
+    fun prepareForInput(): Boolean {
+        val wasOff = ndOffSlotId != null
+        if (!wasOff && !isNdOffPreviewing) return false
+        setNdOff(slotId = null, isPreviewing = false)
+        return wasOff
+    }
+
+    /** Shows the opposite of the applied state while the label is pressed
+     *  (FILTER-ND-OFF-003). No response while ND is on and cannot be turned
+     *  off, or while an ND wheel is moving, so the value it settles on is
+     *  kept (FILTER-ND-OFF-002). */
+    fun beginNdOffPreview() {
+        if (isNdOffPreviewing || !areNdWheelsQuiet) return
+        if (!isNdOffApplied && !_state.value.canTurnNdOff) return
+        setNdOff(ndOffSlotId, isPreviewing = true)
+    }
+
+    /** Ends a preview without changing the applied state: a release outside
+     *  the label, a press the system cancelled, or Start. */
+    fun cancelNdOffPreview() {
+        if (isNdOffPreviewing) setNdOff(ndOffSlotId, isPreviewing = false)
+    }
+
+    /** A release inside the label applies the previewed state. Nothing
+     *  happens when another input already cancelled the preview
+     *  (FILTER-ND-OFF-010). */
+    fun applyNdOffPreview() {
+        if (isNdOffPreviewing) toggleNdOff()
+    }
+
+    /** Switches the applied state directly: the same switch through assistive
+     *  technology, which comes without a press. Ends any preview. */
+    fun toggleNdOff() {
+        if (!areNdWheelsQuiet) return
+        when {
+            isNdOffApplied -> setNdOff(slotId = null, isPreviewing = false)
+            _state.value.canTurnNdOff -> setNdOff(session.activeSlotId, isPreviewing = false)
+            else -> cancelNdOffPreview()
+        }
+    }
+
+    private val areNdWheelsQuiet: Boolean
+        get() = activeNdWheelIds.isEmpty() && pendingNdCommits.isEmpty()
+
+    /** Any change of the ND state ends Required ND guidance (TARGET-ND-GUIDE-021). */
+    private fun setNdOff(slotId: CameraSlotId?, isPreviewing: Boolean) {
+        ndOffSlotId = slotId
+        isNdOffPreviewing = isPreviewing
+        invalidateRequiredND()
         publish()
     }
 
@@ -1332,12 +1429,15 @@ class CalculatorController(
     fun exportCameraList(): CameraListSnapshot = session.export()
 
     fun setShutterIndex(index: Int) {
+        // The wheel at rest re-emits its current row without an operation.
+        if (index != shutterIndex) prepareForInput()
         session.updateActiveSnapshot { it.copy(shutterIndex = index.coerceIn(shutterLabels.indices)) }
         requiredND.update(ExposureScale.oneThirdStop.shutterSteps[shutterIndex].seconds)
         publish()
     }
 
     fun setNdIndex(index: Int) {
+        prepareForInput()
         // Legacy single-filter assignment surface: replaces the whole
         // stack with one Standard wheel holding the value (iOS `ndStep`
         // setter parity). The stack path goes through `setNdWheelValue`.
@@ -1351,12 +1451,14 @@ class CalculatorController(
 
     /** Sets the ND notation display mode; re-publishes so wheel labels update. */
     fun setNotationMode(mode: NDNotationMode) {
+        prepareForInput()
         if (mode == ndNotationMode) return
         ndNotationMode = mode
         publish()
     }
 
     fun selectFilm(id: String?) {
+        prepareForInput()
         // Reset the model selection to the film's primary profile.
         val profileId = id?.let { films.firstOrNull { f -> f.id == it }?.profiles?.firstOrNull()?.id }
         session.updateActiveSnapshot { it.copy(selectedFilmId = id, selectedProfileId = profileId) }
@@ -1364,6 +1466,7 @@ class CalculatorController(
     }
 
     fun selectProfile(id: String) {
+        prepareForInput()
         // PTIMER-158: only models present in the (community-filtered) picker can
         // be activated; a hidden community/practical or otherwise unknown id
         // normalizes to the film's primary official profile.
@@ -1374,10 +1477,11 @@ class CalculatorController(
     }
 
     /** Replaces the available film list (preset + custom library) and republishes. */
-    fun setFilms(list: List<FilmIdentity>) { films = list; publish() }
+    fun setFilms(list: List<FilmIdentity>) { prepareForInput(); films = list; publish() }
 
     /** Sets the active slot's Target Shutter duration; a non-finite/≤0 value clears it. */
     fun setTargetShutter(seconds: Double?) {
+        prepareForInput()
         val target = seconds?.takeIf { it.isFinite() && it > 0 }
         session.updateActiveSnapshot { it.copy(targetSeconds = target) }
         publish()
@@ -1385,6 +1489,7 @@ class CalculatorController(
 
     /** Starts a timer from the active slot's target duration (no-op when unset). */
     fun startFromTarget() {
+        cancelNdOffPreview()
         if (session.activeSlotId == null) return
         val target = targetSeconds ?: return
         val result = calculator.result(shutterIndex, currentNdStops, resolvedProfile())
@@ -1393,6 +1498,7 @@ class CalculatorController(
 
     /** Starts a timer from the ND-adjusted shutter (the digital / pre-reciprocity value). */
     fun startFromAdjusted() {
+        cancelNdOffPreview()
         if (session.activeSlotId == null) return
         val result = calculator.result(shutterIndex, currentNdStops, resolvedProfile())
         val d = result.adjustedShutterSeconds
@@ -1402,6 +1508,7 @@ class CalculatorController(
     /** Starts a timer from the reciprocity-corrected exposure, including an
      * out-of-range ("outside guidance") computed value; no-op when truly none. */
     fun startFromCorrected() {
+        cancelNdOffPreview()
         if (session.activeSlotId == null) return
         val result = calculator.result(shutterIndex, currentNdStops, resolvedProfile())
         val d = (result.correctedSeconds ?: result.reciprocity?.calculatedCorrectedSeconds) ?: return
@@ -1414,6 +1521,7 @@ class CalculatorController(
      * (RESET-012 retired).
      */
     fun resetActiveSlotSettings() {
+        prepareForInput()
         resetActiveSlotSettingsFields()
         publish()
     }
@@ -1496,6 +1604,7 @@ class CalculatorController(
      * film/profile or an out-of-range index in its stored snapshot (matching the
      * pre-refactor load-on-switch behavior) without re-persisting a broken ref. */
     fun selectSlot(id: CameraSlotId) {
+        prepareForInput()
         if (!session.switchActiveSlot(id)) return
         activeCameraChanged()
         publish()
@@ -1518,6 +1627,7 @@ class CalculatorController(
 
     /** One camera-list change applied as a single resulting state (CAMERA-PERSIST-005). */
     private fun editCameraList(edit: () -> Unit) {
+        prepareForInput()
         val previous = session.activeSlotId
         edit()
         if (session.activeSlotId != previous) activeCameraChanged()
@@ -1562,6 +1672,7 @@ class CalculatorController(
     fun deleteCameras(ids: Set<CameraSlotId>) = editCameraList { session.deleteCameras(ids) }
 
     fun start() {
+        cancelNdOffPreview()
         if (session.activeSlotId == null) return
         val result = calculator.result(shutterIndex, currentNdStops, resolvedProfile())
         val duration = result.startDurationSeconds ?: return
@@ -1653,19 +1764,24 @@ class CalculatorController(
         val ladder = ExposureScale.oneThirdStop.shutterSteps
         val base = ladder[shutterIndex.coerceIn(ladder.indices)].seconds
         val stack = activeFilterStack()
+        // The summary lists every auxiliary filter before the wheels; while
+        // ND is off only those are recorded (FILTER-ND-OFF-007).
         val summary = FilterSummaryEntry.summary(stack, inventory)
+            .let { if (isNdOffApplied) it.take(stack.auxiliaryRows.size) else it }
         return TimerIdentity(
             title = "${slot.displayName} · $filmName",
             subtitle = TimerExposureLine(source, ExposureTimeNotation.of(finalSeconds)).plainText,
             slotLabel = CameraNaming.compactLabel(slot.id, slot.displayName),
             cameraId = slot.id.raw,
             cameraName = slot.displayName,
-            ndStops = stack.effectiveStops,
+            ndStops = currentNdStops,
             baseShutterSeconds = base,
             adjustedShutterSeconds = result.adjustedShutterSeconds,
             basisIncludesAdjusted = includesAdjusted,
             filmName = filmName,
-            filterSummary = summary.takeIf { it.isNotEmpty() },
+            // An empty list still says that nothing contributed, which a
+            // record without a list cannot (WORKSPACE-CARD-002).
+            filterSummary = summary,
             filterReferenceText = FilterSummaryReferencePresenter.referenceText(
                 summary,
                 referenceVocabulary(),
@@ -1730,7 +1846,11 @@ class CalculatorController(
                 ?: committedStack.rows[i]
         }
         val effectiveStops = displayRows.sumOf { it.contributionStops } + committedStack.auxiliaryContributions.sum()
-        val result = calculator.result(snapshot.shutterIndex, effectiveStops, profile)
+        val isNdOffShown = isActiveSlot && isNdOffApplied != isNdOffPreviewing
+        // What the results and totals show; [effectiveStops] keeps counting
+        // the retained wheels (FILTER-ND-OFF-001/005).
+        val shownStops = if (isNdOffShown) committedStack.auxiliaryContributions.sum() else effectiveStops
+        val result = calculator.result(snapshot.shutterIndex, shownStops, profile)
 
         val filterWheels = committedStack.wheels.mapIndexed { i, wheel ->
             val wheelId = if (isActiveSlot) ndWheelIds.getOrElse(i) { i } else i
@@ -1779,13 +1899,13 @@ class CalculatorController(
         )
 
         val movingWheelId = if (isActiveSlot) ndWheelIds.firstOrNull { it in activeNdWheelIds } else null
-        val isMaximum = effectiveStops >=
+        val isMaximum = !isNdOffShown && effectiveStops >=
             FilterStack.TOTAL_LIMIT - ExposureCalculator.STABILITY_EPSILON
         val filterStatus = FilterStatusUiState(
             idleSourceSummary = sourceSummary(committedStack, current),
             movingWheelId = movingWheelId,
             rejection = if (isActiveSlot) filterRejectionNotice else null,
-            totalStopsText = formatTotalStops(effectiveStops),
+            totalStopsText = formatTotalStops(shownStops),
             totalIsMaximum = isMaximum,
         )
 
@@ -1823,6 +1943,8 @@ class CalculatorController(
             // Same live basis as the total text, so the badge never
             // shows "30" without its Maximum marker mid-scroll.
             ndTotalIsMaximum = committedStack.wheels.size >= 2 && isMaximum,
+            isNdOffShown = isNdOffShown,
+            canTurnNdOff = isActiveSlot && displayRows.sumOf { it.contributionStops } > 0,
             filmOptions = filmOptions(),
             selectedFilmId = snapshot.selectedFilmId,
             selectedFilmName = film?.canonicalStockName ?: "No film",

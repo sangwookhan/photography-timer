@@ -10,9 +10,14 @@ import com.sangwook.ptimer.app.notify.TimerAlarmPlayer
 import com.sangwook.ptimer.app.persistence.PersistenceWriter
 import com.sangwook.ptimer.app.persistence.ScopePersistenceWriter
 import com.sangwook.ptimer.core.customfilm.CustomFilmLibrary
+import com.sangwook.ptimer.core.exposure.AuxiliaryFilterChoice
+import com.sangwook.ptimer.core.exposure.FilterExposureLoss
 import com.sangwook.ptimer.core.exposure.FilterInventory
+import com.sangwook.ptimer.core.exposure.FilterItem
+import com.sangwook.ptimer.core.exposure.FilterItemBehavior
 import com.sangwook.ptimer.core.exposure.FilterSet
 import com.sangwook.ptimer.core.exposure.FilterSetColor
+import com.sangwook.ptimer.core.exposure.MountedAuxiliaryFilter
 import com.sangwook.ptimer.core.persistence.FilterInventoryStoring
 import com.sangwook.ptimer.core.persistence.PersistentFilterInventorySnapshot
 import com.sangwook.ptimer.core.persistence.CameraListPersistenceController
@@ -40,6 +45,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -506,6 +512,40 @@ class ShootingAppViewModelTest {
             listOf("Bootstrap kit", "NiSi kit"),
             inventoryStore.saved.last().filterSets.map { it.name },
         )
+    }
+
+    /** FILTER-ND-OFF-004/007 through the app's own assembly: Start with ND
+     *  off records the auxiliary filter only and leaves ND off; operating
+     *  the started timer turns ND on. */
+    @Test
+    fun ndOffThroughAppViewModelRecordsAuxiliaryOnly() {
+        val red = FilterItem("Red", FilterItemBehavior.Color(FilterExposureLoss(2.5), FilterSetColor.red))
+        val kit = FilterSet("Kit", FilterSetColor.red, listOf(red))
+        val sut = holder(initialInventory = FilterInventory(listOf(kit)))
+        scheduler.runCurrent()
+        val calculator = sut.calculator
+        calculator.setNdIndex(10)
+        calculator.addFilterWheel()
+        calculator.setNdWheelValue(calculator.state.value.filterWheels[1].id, 6)
+        assertNull(
+            calculator.applyShootingFilters(
+                listOf(kit.id),
+                listOf(MountedAuxiliaryFilter(kit.id, red.id, AuxiliaryFilterChoice.RegisteredLoss)),
+            ),
+        )
+        assertEquals("18.5", calculator.state.value.filterStatus.totalStopsText)
+
+        calculator.toggleNdOff()
+        calculator.startFromAdjusted()
+        val card = sut.timers.uiState.value.active.single()
+        assertEquals(2.5, card.identity.ndStops!!, 1e-9)
+        assertEquals("Kit: Red 2.5 stops", card.identity.filterReferenceText)
+        assertEquals(listOf("Red"), card.identity.filterSummary!!.map { it.itemName })
+        assertTrue(calculator.isNdOffApplied)
+
+        sut.onTimerEvent(ShootingIntent.Pause(card.id))
+        assertFalse(calculator.isNdOffApplied)
+        assertEquals(TimerStatus.paused, sut.timers.uiState.value.active.single().status)
     }
 
     /** The bootstrap reads the inventory off the main thread; when it

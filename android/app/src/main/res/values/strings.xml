@@ -307,6 +307,7 @@
          timer row reads "Reciprocity" via shooting_reciprocity (iOS parity). -->
     <string name="timer_source_calculated">Calculated</string>
     <string name="timer_source_adjusted">Adjusted Exposure</string>
+    <string name="timer_source_without_nd">Exposure without ND</string>
     <string name="timer_source_target">Target Exposure</string>
 
     <!-- Target shutter stop difference (%1$s = signed magnitude, e.g. "-7 1/3") -->

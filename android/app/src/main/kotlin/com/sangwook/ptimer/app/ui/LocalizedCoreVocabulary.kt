@@ -85,6 +85,7 @@ internal fun localizedDetailsSubtitle(subtitle: String): String {
 internal fun timerSourceRes(source: String): Int? = when (source) {
     "Calculated" -> R.string.timer_source_calculated
     "Adjusted Exposure" -> R.string.timer_source_adjusted
+    "Exposure without ND" -> R.string.timer_source_without_nd
     // iOS labels the corrected-exposure timer basis "Reciprocity" (PTIMER-183).
     "Corrected Exposure" -> R.string.shooting_reciprocity
     "Target Exposure" -> R.string.timer_source_target

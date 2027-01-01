@@ -150,6 +150,16 @@ class ShootingAppViewModel(
         referenceVocabulary = referenceVocabulary,
     )
 
+    /**
+     * The user's operations on the timer workspace. Everything except
+     * starting a timer from the calculator's result turns ND on first
+     * (FILTER-ND-OFF-004); the workspace then handles it as usual.
+     */
+    fun onTimerEvent(intent: ShootingIntent) {
+        if (intent !is ShootingIntent.StartTimer) calculator.prepareForInput()
+        timers.onEvent(intent)
+    }
+
     /** Camera-list commands: apply to the calculator and persist the whole list. */
     val cameras = CameraListManager(calculator, cameraListPersistence, persistence, defaultCameraName)
 

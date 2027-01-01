@@ -5,6 +5,8 @@ package com.sangwook.ptimer.app.timer
 
 import com.sangwook.ptimer.app.vm.TimerCardState
 import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
+import com.sangwook.ptimer.core.timer.TimerIdentity
+import kotlin.math.abs
 
 /**
  * What a timer was started from and how long it runs: `Corrected Exposure` and
@@ -36,8 +38,21 @@ fun TimerCardState.totalTime(): ExposureTimeNotation? =
 
 /** Null when the source or the duration is unknown; the stored text then stays as it is. */
 fun TimerCardState.exposureLine(): TimerExposureLine? {
-    val source = timerSubtitleSource(identity.subtitle) ?: return null
+    val stored = timerSubtitleSource(identity.subtitle) ?: return null
+    val source = if (stored == "Adjusted Exposure" && identity.recordsFilmWithoutNd()) "Exposure without ND" else stored
     return totalTime()?.let { TimerExposureLine(source, it) }
+}
+
+/**
+ * Whether a film timer's record shows that no ND contributed: the auxiliary
+ * filters it lists account for its whole total (WORKSPACE-CARD-002). A record
+ * without a filter list, as older timers may have, cannot tell.
+ */
+private fun TimerIdentity.recordsFilmWithoutNd(): Boolean {
+    if (filmName == null || filmName == "No film") return false
+    val total = ndStops ?: return false
+    val auxiliary = filterSummary?.filter { it.itemKind?.isAuxiliary == true } ?: return false
+    return abs(total - auxiliary.sumOf { it.contributedStops }) < 0.01
 }
 
 /** The line as plain text, for notifications. */

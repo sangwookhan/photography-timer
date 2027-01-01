@@ -288,6 +288,7 @@
     <!-- Timer exposure-source display labels -->
     <string name="timer_source_calculated">계산값</string>
     <string name="timer_source_adjusted">ND 적용 노출</string>
+    <string name="timer_source_without_nd">ND 제외 노출</string>
     <string name="timer_source_target">목표 노출</string>
 
     <!-- Target shutter stop difference -->

@@ -3,7 +3,14 @@
 
 package com.sangwook.ptimer.app.ui.shooting
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,12 +36,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,6 +67,7 @@ import com.sangwook.ptimer.ui.component.snapWheelItemHeight
 import com.sangwook.ptimer.ui.theme.FilterTypePalette
 import com.sangwook.ptimer.ui.theme.filterSetColor
 import com.sangwook.ptimer.ui.theme.filterTypePalette
+import com.sangwook.ptimer.ui.theme.ndOffColor
 import kotlinx.coroutines.delay
 
 /** Gap between stacked wheels (tighter than the card's 8dp rhythm so
@@ -147,6 +159,8 @@ internal fun FilterStackGroup(
     modifier: Modifier = Modifier,
     onRequiredNDComplete: (Int) -> Unit = {},
     onInvalidateRequiredND: () -> Unit = {},
+    /** Turns ND on before an operation (FILTER-ND-OFF-004). */
+    onPrepareForInput: () -> Unit = {},
     wheelRow: @Composable (wheels: @Composable () -> Unit) -> Unit = { it() },
 ) {
     val wheels = state.filterWheels
@@ -214,6 +228,9 @@ internal fun FilterStackGroup(
                             palette = palette,
                             dense = isDenseFilterWheelRow(spaces),
                             totalText = totalText,
+                            isNdOff = state.isNdOffShown,
+                            isCovered = state.isNdOffApplied,
+                            onCoverTouched = onPrepareForInput,
                             onActiveChange = { onWheelActive(wheel.id, it) },
                             onSelectedIndexChange = { onWheelValue(wheel.id, it) },
                             onOverscrollRemove = { onOverscrollRemove(wheel.id) },
@@ -234,7 +251,7 @@ internal fun FilterStackGroup(
                                     onAdd = onAddFilterWheel,
                                     onOpenAuxiliaryFilters = onOpenShootingFilters,
                                     browsing = browsing,
-                                    onBrowsingChanged = { onInvalidateRequiredND(); browsing = it },
+                                    onBrowsingChanged = { onPrepareForInput(); onInvalidateRequiredND(); browsing = it },
                                 )
                             }
                         }
@@ -293,6 +310,11 @@ private fun FilterWheelColumn(
     palette: FilterTypePalette,
     dense: Boolean,
     totalText: String,
+    /** The shown ND state is off: the wheel keeps its value but reads as not
+     *  applied (FILTER-ND-OFF-005). */
+    isNdOff: Boolean,
+    isCovered: Boolean,
+    onCoverTouched: () -> Unit,
     onActiveChange: (Boolean) -> Unit,
     onSelectedIndexChange: (Int) -> Unit,
     onOverscrollRemove: () -> Unit,
@@ -346,34 +368,78 @@ private fun FilterWheelColumn(
     )
     val cueColor = wheel.sourceColor?.let { filterSetColor(it) }
     val renderProbe = LocalWheelRenderProbe.current
+    val wheelAlpha by animateFloatAsState(
+        targetValue = if (isNdOff) NdOffWheelAlpha else 1f,
+        animationSpec = tween(durationMillis = 150),
+        label = "nd-off-wheel",
+    )
 
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         FilterWheelLabelRow(
             label = displayed?.let { filterTypeLabelText(it) }.orEmpty(),
             cueColor = cueColor,
+            isNdOff = isNdOff,
             onLabelTextLayout = { renderProbe?.onLabel(wheelDescription, cueColor != null, it) },
         )
-        SnapWheel(
-            labels = wheel.rows.map { it.compactValueText },
-            selectedIndex = wheel.selectedIndex,
-            onSelectedIndexChange = onSelectedIndexChange,
-            modifier = Modifier.fillMaxWidth(),
-            visibleCount = WheelVisibleCount,
-            itemHeight = mainWheelItemHeight,
-            highlightSelection = LocalPhoneShooting.current,
-            accessibilityLabel = wheelDescription,
-            dense = dense,
-            onActiveChange = onActiveChange,
-            // Visual gate only — the controller re-validates the removal
-            // (cleanable committed row, last-wheel rule, quiet others).
-            overscrollRemovalEnabled = displayed?.isCleanable == true && wheelCount > 1,
-            onOverscrollRemoval = onOverscrollRemove,
-            rowRailColor = { index -> wheel.rows.getOrNull(index)?.typeCategory?.railColor(palette) },
-            rowEnabled = { index -> wheel.rows.getOrNull(index)?.isAvailable ?: true },
-            onAccessibilityAdjust = onAccessibilityAdjust,
-            accessibilityValue = committed?.let { filterRowAccessibilityValue(it, totalText) },
-        )
+        Box {
+            SnapWheel(
+                labels = wheel.rows.map { it.compactValueText },
+                selectedIndex = wheel.selectedIndex,
+                onSelectedIndexChange = onSelectedIndexChange,
+                modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = wheelAlpha }.testTag("nd-wheel-${position - 1}"),
+                visibleCount = WheelVisibleCount,
+                itemHeight = mainWheelItemHeight,
+                highlightSelection = LocalPhoneShooting.current,
+                accessibilityLabel = wheelDescription,
+                dense = dense,
+                onActiveChange = onActiveChange,
+                // Visual gate only — the controller re-validates the removal
+                // (cleanable committed row, last-wheel rule, quiet others).
+                overscrollRemovalEnabled = displayed?.isCleanable == true && wheelCount > 1,
+                onOverscrollRemoval = onOverscrollRemove,
+                rowRailColor = { index -> wheel.rows.getOrNull(index)?.typeCategory?.railColor(palette) },
+                rowEnabled = { index -> wheel.rows.getOrNull(index)?.isAvailable ?: true },
+                onAccessibilityAdjust = onAccessibilityAdjust,
+                accessibilityValue = committed?.let { filterRowAccessibilityValue(it, totalText) },
+            )
+            NdWheelCover(isCovered, onCoverTouched, Modifier.matchParentSize())
+        }
     }
+}
+
+/** How far an ND wheel fades while ND is off: its value stays readable. */
+private const val NdOffWheelAlpha = 0.55f
+
+/**
+ * Lies over an ND wheel's viewport while ND is off and takes its first touch:
+ * that turns ND on at once and moves nothing (FILTER-ND-OFF-004). A vertical
+ * drag ends here; a sideways one is left to the camera pager, which takes it
+ * as it does on any wheel. The cover stays until the finger that touched it
+ * lifts, so the rest of that gesture cannot reach the wheel either.
+ */
+@Composable
+private fun NdWheelCover(isCovered: Boolean, onTouched: () -> Unit, modifier: Modifier) {
+    var isTouched by remember { mutableStateOf(false) }
+    val currentOnTouched by rememberUpdatedState(onTouched)
+    if (!isCovered && !isTouched) return
+    Box(
+        modifier
+            .testTag("nd-wheel-cover")
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    isTouched = true
+                    try {
+                        currentOnTouched()
+                        awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                            ?.let { start -> verticalDrag(start.id) { it.consume() } }
+                        while (currentEvent.changes.any { it.pressed }) awaitPointerEvent()
+                    } finally {
+                        isTouched = false
+                    }
+                }
+            },
+    )
 }
 
 /**
@@ -404,6 +470,7 @@ private fun FilterWheelColumn(
 internal fun FilterWheelLabelRow(
     label: String,
     cueColor: Color?,
+    isNdOff: Boolean = false,
     onLabelTextLayout: (TextLayoutResult) -> Unit = {},
 ) {
     Row(
@@ -422,7 +489,8 @@ internal fun FilterWheelLabelRow(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (isNdOff) ndOffColor() else MaterialTheme.colorScheme.onSurfaceVariant,
+            textDecoration = if (isNdOff) TextDecoration.LineThrough else null,
             autoSize = TextAutoSize.StepBased(
                 minFontSize = FilterWheelLabelMinFontSize,
                 maxFontSize = MaterialTheme.typography.labelSmall.fontSize,

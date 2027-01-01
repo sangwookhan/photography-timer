@@ -36,6 +36,13 @@ public struct CameraSlotPageState {
     /// per-slot target while the photographer is paging through
     /// without having to fan out per-slot facade lookups in views.
     public let targetShutterSeconds: TimeInterval?
+    /// True while this page shows ND off (FILTER-ND-OFF-001): the
+    /// shown state, so a preview counts. Only the active page can be
+    /// off; every other page is on.
+    public let isNDOffShown: Bool
+    /// True while this page's ND wheels contribute more than zero, so
+    /// ND can be turned off (FILTER-ND-OFF-002). Active page only.
+    public let canTurnNDOff: Bool
 
     /// Selector-row id used to drive the film picker's `selected`
     /// highlight. Mirrors `ExposureCalculatorViewModel
@@ -46,7 +53,7 @@ public struct CameraSlotPageState {
         guard let selectedFilm else { return nil }
         return selectedProfileOverride?.id ?? selectedFilm.id
     }
-    public init(slotID: CameraSlotID, cameraDisplayName: String, baseShutter: Double, ndStep: NDStep, scaleMode: ExposureScaleMode, selectedFilm: FilmIdentity?, selectedProfileOverride: ReciprocityProfile?, filmSelectionDisplayState: FilmSelectionDisplayState, isFilmWorkflowActive: Bool, isActive: Bool, targetShutterSeconds: TimeInterval?) {
+    public init(slotID: CameraSlotID, cameraDisplayName: String, baseShutter: Double, ndStep: NDStep, scaleMode: ExposureScaleMode, selectedFilm: FilmIdentity?, selectedProfileOverride: ReciprocityProfile?, filmSelectionDisplayState: FilmSelectionDisplayState, isFilmWorkflowActive: Bool, isActive: Bool, targetShutterSeconds: TimeInterval?, isNDOffShown: Bool = false, canTurnNDOff: Bool = false) {
         self.slotID = slotID
         self.cameraDisplayName = cameraDisplayName
         self.baseShutter = baseShutter
@@ -58,5 +65,7 @@ public struct CameraSlotPageState {
         self.isFilmWorkflowActive = isFilmWorkflowActive
         self.isActive = isActive
         self.targetShutterSeconds = targetShutterSeconds
+        self.isNDOffShown = isNDOffShown
+        self.canTurnNDOff = canTurnNDOff
     }
 }

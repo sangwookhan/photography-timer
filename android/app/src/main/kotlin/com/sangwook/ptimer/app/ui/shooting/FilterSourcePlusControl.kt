@@ -210,6 +210,8 @@ internal fun FilterSourcePlusControl(
                         else -> return@setProgress false
                     }
                     val option = choices.getOrNull(next) ?: return@setProgress false
+                    // Browsing is an operation here too (FILTER-ND-OFF-004).
+                    currentOnBrowsingChanged(null)
                     assistiveCandidate = option
                     true
                 }

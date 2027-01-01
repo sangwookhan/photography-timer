@@ -223,6 +223,33 @@ struct ShootingFilterSelectionView: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("shooting-filters-auxiliary-subtotal")
                 }
+                // Base Shutter with the working auxiliary selection
+                // alone, before reciprocity (FILTER-ND-OFF-008). Its
+                // line comes out of the list, like a wrapped header.
+                if let shutter = viewModel.shutterWithoutND(mounts: session.mounts) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Spacer(minLength: 8)
+                        Text("Shutter without ND")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        // Like the Main row: the value bold, its
+                        // seconds light.
+                        Text(verbatim: shutter.primaryText)
+                            .font(.headline)
+                            .monospacedDigit()
+                        if let seconds = shutter.secondsText {
+                            Text(verbatim: seconds)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("Shutter without ND") + Text(verbatim: ", \(shutter.fullText)"))
+                    .accessibilityIdentifier("shooting-filters-shutter-without-nd")
+                }
                 Divider()
                 if let reason = shownRejection {
                     Label(FilterWheelPresenter.rejectionText(for: reason), systemImage: "exclamationmark.triangle")

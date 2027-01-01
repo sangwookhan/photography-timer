@@ -15,6 +15,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     @Published public var baseShutter = defaultFilmModeBaseShutter {
         didSet {
             guard oldValue != baseShutter else { return }
+            prepareForInput()
             if calculatorModel.liveBaseShutter == baseShutter {
                 calculatorModel.clearLiveBaseShutterPreview()
             }
@@ -60,6 +61,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
                 }
                 return
             }
+            prepareForInput()
             if calculatorModel.liveNDStep == ndStep {
                 calculatorModel.clearLiveNDStopPreview()
             }
@@ -87,6 +89,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     @Published public var scaleMode: ExposureScaleMode = .oneThirdStop {
         didSet {
             guard oldValue != scaleMode else { return }
+            prepareForInput()
             applyScaleModeChange()
         }
     }
@@ -97,6 +100,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     @Published public var ndNotationMode: NDNotationMode = .stops {
         didSet {
             guard oldValue != ndNotationMode else { return }
+            prepareForInput()
             // v2: notation switching neither cancels nor defers the
             // self-cleaning timer — the timer judges at fire time
             // (state must be quiet), so no interaction bookkeeping
@@ -107,10 +111,23 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     @Published public var showRequiredND = true {
         didSet {
             guard oldValue != showRequiredND else { return }
+            prepareForInput()
             if !showRequiredND { invalidateRequiredNDGuidance() }
             persistDisplaySettings()
         }
     }
+    /// The camera whose ND is off, or `nil` (FILTER-ND-OFF-001). Only
+    /// the active camera can be off, so one ID is enough; kept in
+    /// memory only (FILTER-ND-OFF-006). Written by the +NDOff extension.
+    @Published public internal(set) var ndOffCameraSlotID: CameraSlotID?
+    /// True while the label's press shows the opposite of the applied
+    /// state (FILTER-ND-OFF-003).
+    @Published public internal(set) var isNDOffPreviewing = false
+    /// True after another input cancelled the preview: releasing the
+    /// label then changes nothing (FILTER-ND-OFF-010).
+    var isNDOffPressInterrupted = false
+    /// True from the Base Shutter wheel's first touch until it settles.
+    private(set) var isBaseShutterMoving = false
     private let requiredNDGuidance = RequiredNDGuidanceModel()
     public var requiredNDGuidanceDisplayState: RequiredNDGuidanceDisplayState? {
         requiredNDGuidance.result.map(RequiredNDGuidanceDisplayState.init)
@@ -128,6 +145,8 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func beginBaseShutterInteraction() {
+        prepareForInput()
+        isBaseShutterMoving = true
         guard showRequiredND, let target = targetShutterModel.targetSeconds,
               activeCameraSlotID != nil else { return }
         let profile = filmSelectionModel.selectedProfileOverride ?? selectedPresetFilm?.profiles.first
@@ -135,6 +154,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func finishBaseShutterInteraction() {
+        isBaseShutterMoving = false
         clearLiveBaseShutterPreview()
         requiredNDGuidance.settle(base: baseShutter)
     }
@@ -212,7 +232,10 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     public var shootingSessionWorkspace: TimerWorkspaceModel { timerWorkspaceModel }
     public var shortenedSessionIntervals: Bool {
         get { timerWorkspaceModel.shortenedSessionIntervals }
-        set { timerWorkspaceModel.shortenedSessionIntervals = newValue }
+        set {
+            prepareForInput()
+            timerWorkspaceModel.shortenedSessionIntervals = newValue
+        }
     }
 
     public var timerCancellationNoticeModel: TimerCancellationNoticeModel {
@@ -738,8 +761,12 @@ public final class ExposureCalculatorViewModel: ObservableObject {
             adjustedShutterAction: FilmModeTimerActionState(
                 targetSeconds: result.resultShutterSeconds,
                 canStartTimer: result.resultShutterSeconds > 0,
-                accessibilityLabel: "Start timer from adjusted shutter",
-                accessibilityHint: "Starts a timer using the ND-adjusted shutter value"
+                accessibilityLabel: isNDOffShown
+                    ? String(localized: "Start timer from shutter without ND")
+                    : "Start timer from adjusted shutter",
+                accessibilityHint: isNDOffShown
+                    ? String(localized: "Starts a timer using the shutter value without ND")
+                    : "Starts a timer using the ND-adjusted shutter value"
             ),
             correctedExposure: reciprocityModel.correctedExposureDisplayState(
                 for: bindingState
@@ -787,6 +814,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func selectEntry(_ entry: FilmSelectorEntry) {
+        prepareForInput()
         invalidateRequiredNDGuidance()
         filmSelectionModel.selectEntry(entry)
         // The multi-slot session store is the restore source of truth;
@@ -812,6 +840,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// relaunch (e.g. Tri-X "Table"/"App formula" or Portra
     /// "Official" reverting to a stale session value) (PTIMER-168).
     public func selectProfileVariant(profileID: String) {
+        prepareForInput()
         invalidateRequiredNDGuidance()
         guard let film = selectedPresetFilm else { return }
         if let alternate = AlternateReciprocityModels
@@ -924,6 +953,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func selectPresetFilm(_ film: FilmIdentity) {
+        prepareForInput()
         invalidateRequiredNDGuidance()
         filmSelectionModel.selectPresetFilm(film)
         // Capture the selection in the session store (see `selectEntry`).
@@ -931,6 +961,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func clearSelectedPresetFilm() {
+        prepareForInput()
         invalidateRequiredNDGuidance()
         filmSelectionModel.clearSelectedPresetFilm()
         // Capture the cleared selection in the session store too, so a
@@ -939,6 +970,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func resetFilmModeWorkingContext() {
+        prepareForInput()
         invalidateRequiredNDGuidance()
         resetNDWheelInteractionState()
         filmSelectionModel.dropActiveSelectionWithoutPersisting()
@@ -996,6 +1028,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// transition does not call any film/calc reset path, so inactive
     /// cameras stay intact.
     public func selectCameraSlot(_ targetSlotID: CameraSlotID) {
+        prepareForInput()
         invalidateRequiredNDGuidance()
         guard targetSlotID != cameraSlotSessionModel.activeSlotID else {
             return
@@ -1122,6 +1155,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// camera's state is loaded, and everything persists in one write.
     private func applyCameraListEdit(_ edit: (CameraSlotSessionModel) -> Void) {
         guard isCameraListEditable else { return }
+        prepareForInput()
         defer { cameraListRevision += 1 }
         let previousActive = cameraSlotSessionModel.activeSlotID
         if let previousActive {
@@ -1163,7 +1197,9 @@ public final class ExposureCalculatorViewModel: ObservableObject {
                 scaleMode: calculatorModel.scaleMode,
                 selectedFilm: filmSelectionModel.selectedPresetFilm,
                 selectedProfileOverride: filmSelectionModel.selectedProfileOverride,
-                targetShutterSeconds: targetShutterModel.targetSeconds
+                targetShutterSeconds: targetShutterModel.targetSeconds,
+                isNDOffShown: isNDOffShown,
+                canTurnNDOff: canTurnNDOff
             )
         } else {
             let snapshot = cameraSlotSessionModel.snapshot(forInactiveSlot: slotID) ?? .initial
@@ -1372,9 +1408,12 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         // always taken so the reserved third-stop path stays
         // identity-preserving alongside the whole-stop and commercial-
         // preset values the shipping picker emits.
+        //
+        // While ND is shown off (FILTER-ND-OFF-001) the engine
+        // receives the mounted auxiliary contributions alone.
         calculatorModel.calculate(
             baseShutterSeconds: calculatorModel.effectiveBaseShutter,
-            ndStep: calculatorModel.effectiveNDStep
+            ndStep: isNDOffShown ? auxiliaryOnlyNDStep : calculatorModel.effectiveNDStep
         )
     }
 
@@ -1395,6 +1434,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func startTimer() {
+        interruptNDOffPreview()
         guard case .success(let result) = calculationResult else {
             return
         }
@@ -1422,6 +1462,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func startFilmAdjustedShutterTimer() {
+        interruptNDOffPreview()
         guard let filmModeResult = filmModeExposureResultState,
               let targetDuration = filmModeResult.adjustedShutterAction.targetSeconds,
               filmModeResult.adjustedShutterAction.canStartTimer,
@@ -1438,6 +1479,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func startFilmCorrectedExposureTimer() {
+        interruptNDOffPreview()
         guard let filmModeResult = filmModeExposureResultState,
               let targetDuration = filmModeResult.correctedExposureAction.targetSeconds,
               filmModeResult.correctedExposureAction.canStartTimer,
@@ -1491,7 +1533,8 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     public var targetShutterDisplayState: TargetShutterDisplayState {
         TargetShutterPresenter.makeDisplayState(
             targetSeconds: targetShutterModel.targetSeconds,
-            comparisonSource: targetShutterComparisonSource
+            comparisonSource: targetShutterComparisonSource,
+            isNDOffShown: isNDOffShown
         )
     }
 
@@ -1513,6 +1556,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// active slot's snapshot so the new target survives a relaunch on
     /// the same slot.
     public func setTargetShutter(_ seconds: TimeInterval?) {
+        prepareForInput()
         invalidateRequiredNDGuidance()
         targetShutterModel.setTarget(seconds)
         persistCalculatorContext()
@@ -1522,6 +1566,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// stops rendering the comparison and the start-target-timer
     /// affordance. Persists so the cleared state survives a relaunch.
     public func clearTargetShutter() {
+        prepareForInput()
         invalidateRequiredNDGuidance()
         targetShutterModel.clear()
         persistCalculatorContext()
@@ -1532,6 +1577,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// active camera-slot identity so the dock can label it
     /// distinctly from Adjusted Shutter / Corrected Exposure timers.
     public func startTargetShutterTimer() {
+        interruptNDOffPreview()
         guard let target = targetShutterModel.targetSeconds,
               target.isFinite,
               target > 0 else {
@@ -1616,6 +1662,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func startTimer(from resultShutter: TimeInterval) {
+        interruptNDOffPreview()
         // External / manual entry: the caller passed in a precomputed
         // shutter, not a calculation result derived from the active
         // slot. The timer must not inherit the active slot's
@@ -1640,24 +1687,29 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// policy. Returns the new timer ID for workspace focus.
     @discardableResult
     public func cloneTimer(from source: RunningTimerItem) -> UUID? {
-        timerWorkspaceModel.startTimer(cloning: source)
+        prepareForInput()
+        return timerWorkspaceModel.startTimer(cloning: source)
     }
 
     /// Cancels a running or paused timer, keeping it as a terminal
     /// canceled record (distinct from `removeTimer`, which deletes it).
     public func cancelTimer(id: UUID) {
+        prepareForInput()
         timerWorkspaceModel.cancelTimer(id: id)
     }
 
     public func pauseTimer(id: UUID) {
+        prepareForInput()
         timerWorkspaceModel.pauseTimer(id: id)
     }
 
     public func resumeTimer(id: UUID) {
+        prepareForInput()
         timerWorkspaceModel.resumeTimer(id: id)
     }
 
     public func removeTimer(id: UUID) {
+        prepareForInput()
         timerWorkspaceModel.removeTimer(id: id)
     }
 
@@ -1698,9 +1750,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
                 selectedProfileOverride: filmSelectionModel.selectedProfileOverride,
                 activeCameraSlot: cameraSlotSessionModel.activeSlot,
                 targetShutterSeconds: targetShutterModel.targetSeconds,
-                filterSummary: capturedStack.map {
-                    FilterSummaryEntry.summary(for: $0, inventory: calculatorModel.filterInventory)
-                }
+                filterSummary: capturedStack.map(recordedFilterSummary(for:))
             )
         )
 
@@ -1724,6 +1774,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func clearCompletedTimers() {
+        prepareForInput()
         timerWorkspaceModel.clearCompletedTimers()
     }
 
@@ -1802,11 +1853,13 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func updateLiveBaseShutter(_ value: Double) {
+        prepareForInput()
         calculatorModel.updateLiveBaseShutter(value)
         requiredNDGuidance.update(base: value)
     }
 
     public func updateLiveNDStop(_ value: Int) {
+        if prepareForInput() { return }
         calculatorModel.updateLiveNDStop(value)
     }
 
@@ -1816,6 +1869,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// tests covering the reserved fractional path) does not lose
     /// precision going through the integer wrapper.
     public func updateLiveNDStep(_ value: NDStep) {
+        if prepareForInput() { return }
         calculatorModel.updateLiveNDStep(value)
     }
 
@@ -1895,6 +1949,12 @@ public final class ExposureCalculatorViewModel: ObservableObject {
         ndWheelInteractionState == .idle && touchedNDWheelIDs.isEmpty
     }
 
+    /// No ND wheel is under a finger, moving, or holding a value that
+    /// is not committed yet.
+    var areNDWheelsSettled: Bool {
+        unresolvedNDWheelIDs.isEmpty && touchedNDWheelIDs.isEmpty && pendingNDWheelCommits.isEmpty
+    }
+
     /// LAYOUT presence of the Plus wheel, deliberately separate from
     /// whether adding is possible: the Plus wheel stays at the end
     /// while the applicable ND-wheel limit permits another wheel —
@@ -1944,6 +2004,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// was. A fresh Standard wheel is 0 stops and cleanable, so the
     /// cleanup timer re-arms (A3); an actual add persists (M2).
     public func addFilterWheel(from source: FilterSource) {
+        prepareForInput()
         invalidateRequiredNDGuidance()
         exitNDWheelReshapingForCommand()
         defer { attemptFilterStackOrderReconciliation() }
@@ -1982,6 +2043,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     ) -> FilterStackRejection? {
         invalidateRequiredNDGuidance()
         exitNDWheelReshapingForCommand()
+        prepareForInput()
         defer { attemptFilterStackOrderReconciliation() }
         let stackBefore = calculatorModel.filterStack
         let candidatesBefore = calculatorModel.candidateFilterSetIDs
@@ -2047,6 +2109,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// Filter Set Empty, or a mounted item row) through the same
     /// set-commit path the pickers use.
     func setWheelSelection(_ selection: FilterWheelSelection, at index: Int) {
+        if prepareForInput() { return }
         invalidateRequiredNDGuidance()
         // Programmatic surface (tests): a command arriving inside the
         // RESHAPING window force-completes it first — real picker
@@ -2173,6 +2236,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// sites): routed through the observe-row entry so the same
     /// state rules apply.
     public func updateLiveNDFilterStep(_ value: NDStep, forWheel index: Int) {
+        if prepareForInput() { return }
         guard calculatorModel.ndFilterWheelIDs.indices.contains(index) else {
             return
         }
@@ -2189,6 +2253,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// picker). Motion detection is data-based: any row change marks
     /// the wheel unresolved — there is no "missed begin" class.
     public func filterWheelDidObserveRow(_ selection: FilterWheelSelection, wheelID: Int, generation: Int) {
+        if prepareForInput() { return }
         guard generation == ndWheelGeneration,
               ndWheelInteractionState != .reshaping,
               calculatorModel.ndFilterWheelIDs.contains(wheelID) else {
@@ -2209,6 +2274,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// construction (v2 §4). VoiceOver adjustments arrive through
     /// the same path; no separate carve-out exists.
     public func filterWheelDidSelect(_ selection: FilterWheelSelection, wheelID: Int, generation: Int) {
+        if prepareForInput() { return }
         guard generation == ndWheelGeneration,
               ndWheelInteractionState != .reshaping else {
             return
@@ -2218,6 +2284,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     }
 
     public func ndWheelTouchBegan(wheelID: Int, generation: Int) {
+        if prepareForInput() { return }
         guard generation == ndWheelGeneration,
               ndWheelInteractionState != .reshaping else {
             return
@@ -2238,6 +2305,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// down; a wheel that jiggled into SCROLLING is refused and left
     /// to the normal cleanup rules (v2 §3.4).
     public func ndWheelOverscrollReleased(wheelID: Int, generation: Int) {
+        if prepareForInput() { return }
         guard generation == ndWheelGeneration,
               ndWheelInteractionState == .idle,
               touchedNDWheelIDs.subtracting([wheelID]).isEmpty,
@@ -2258,6 +2326,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// Legacy index-based removal surface (tests). The picker path
     /// is `ndWheelOverscrollReleased(wheelID:generation:)`.
     public func removeZeroWheelFromOverscroll(at index: Int) {
+        if prepareForInput() { return }
         exitNDWheelReshapingForCommand()
         defer { attemptFilterStackOrderReconciliation() }
         guard calculatorModel.ndFilterWheelIDs.indices.contains(index) else {
@@ -2596,6 +2665,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// the outgoing slot's transient UI state (v2 §2.2).
     func resetNDWheelInteractionState() {
         ndWheelGeneration += 1
+        isBaseShutterMoving = false
         ndWheelInteractionState = .idle
         unresolvedNDWheelIDs.removeAll()
         touchedNDWheelIDs.removeAll()
@@ -2818,7 +2888,7 @@ public final class ExposureCalculatorViewModel: ObservableObject {
     /// carries content and the ≥ 2 wheels visibility precondition.
     public var ndStackTotalDisplayState: NDStackTotalDisplayState {
         NDStackTotalDisplayState(
-            effectiveStep: calculatorModel.effectiveNDStep,
+            effectiveStep: isNDOffShown ? auxiliaryOnlyNDStep : calculatorModel.effectiveNDStep,
             wheelCount: occupiedFilterSpaceCount
         )
     }

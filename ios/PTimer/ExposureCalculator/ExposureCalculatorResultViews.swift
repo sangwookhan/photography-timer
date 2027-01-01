@@ -15,6 +15,9 @@ struct ResultSectionView: View {
     let calculationResult: Result<ExposureCalculationResult, ExposureCalculatorError>
     let filmModeExposureResultState: FilmModeExposureResultState?
     let canShowFilmDetails: Bool
+    var adjustedShutterLabel = AdjustedShutterLabelState()
+    var onNDOffPressChanged: (Bool) -> Void = { _ in }
+    var onToggleNDOff: () -> Void = {}
     let canStartTimer: Bool
     let onStartTimer: () -> Void
     let onStartFilmAdjustedShutterTimer: () -> Void
@@ -29,6 +32,8 @@ struct ResultSectionView: View {
                    let filmModeExposureResultState {
                     FilmModeResultHierarchyView(
                         resultState: filmModeExposureResultState,
+                        adjustedShutterLabel: adjustedShutterLabel,
+                        labelAction: adjustedShutterLabelAction,
                         canShowDetails: canShowFilmDetails,
                         onStartAdjustedShutterTimer: onStartFilmAdjustedShutterTimer,
                         onStartCorrectedExposureTimer: onStartFilmCorrectedExposureTimer,
@@ -38,6 +43,8 @@ struct ResultSectionView: View {
                 } else if case .success(let result) = calculationResult {
                     DigitalModeResultView(
                         resultShutterSeconds: result.resultShutterSeconds,
+                        adjustedShutterLabel: adjustedShutterLabel,
+                        labelAction: adjustedShutterLabelAction,
                         canStartTimer: canStartTimer,
                         onStartTimer: onStartTimer,
                         style: style
@@ -68,6 +75,21 @@ struct ResultSectionView: View {
         .sectionCardStyle(style: style)
     }
 
+    /// The Adjusted Shutter label as the ND off switch
+    /// (FILTER-ND-OFF-003); nil while the ND wheels sum to zero.
+    private var adjustedShutterLabelAction: ResultRowLabelAction? {
+        guard adjustedShutterLabel.isPressable else { return nil }
+        return ResultRowLabelAction(
+            isEmphasized: adjustedShutterLabel.isNDOffShown,
+            accessibilityLabel: adjustedShutterLabel.name,
+            accessibilityValue: adjustedShutterLabel.accessibilityValue,
+            accessibilityHint: String(localized: "Switches between the shutter with and without ND"),
+            accessibilityIdentifier: "adjusted-shutter-nd-off-label",
+            onPressChanged: onNDOffPressChanged,
+            onActivate: onToggleNDOff
+        )
+    }
+
     private var primaryResultText: String {
         switch calculationResult {
         case .success(let result):
@@ -89,6 +111,8 @@ struct ResultSectionView: View {
 
 private struct DigitalModeResultView: View {
     let resultShutterSeconds: TimeInterval
+    let adjustedShutterLabel: AdjustedShutterLabelState
+    let labelAction: ResultRowLabelAction?
     let canStartTimer: Bool
     let onStartTimer: () -> Void
     let style: ExposureWorkspaceMainLayoutStyle
@@ -98,7 +122,8 @@ private struct DigitalModeResultView: View {
         // as Film mode — leading label, dominant right-aligned duration,
         // subdued seconds, trailing timer.
         ResultValueRow(
-            title: String(localized: "Adjusted\nShutter"),
+            title: adjustedShutterLabel.rowTitle,
+            labelAction: labelAction,
             value: .duration(ExposureTimeNotation(seconds: resultShutterSeconds), color: .primary),
             valueAccessibilityIdentifier: "digital-result-primary",
             canStartTimer: canStartTimer,
@@ -113,6 +138,8 @@ private struct DigitalModeResultView: View {
 
 private struct FilmModeResultHierarchyView: View {
     let resultState: FilmModeExposureResultState
+    let adjustedShutterLabel: AdjustedShutterLabelState
+    let labelAction: ResultRowLabelAction?
     let canShowDetails: Bool
     let onStartAdjustedShutterTimer: () -> Void
     let onStartCorrectedExposureTimer: () -> Void
@@ -122,7 +149,8 @@ private struct FilmModeResultHierarchyView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: style.bodySpacing) {
             ResultValueRow(
-                title: String(localized: "Adjusted\nShutter"),
+                title: adjustedShutterLabel.rowTitle,
+                labelAction: labelAction,
                 value: .duration(
                     ExposureTimeNotation(seconds: resultState.adjustedShutterSeconds),
                     color: .primary.opacity(0.88)

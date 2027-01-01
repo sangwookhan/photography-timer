@@ -1,0 +1,76 @@
+{
+  "_meta": {
+    "copyright": "Copyright © 2026 Sangwook Han",
+    "license": "Apache-2.0",
+    "version": "1.0.0",
+    "description": "Golden cases for ND off (PTIMER-291, FILTER-ND-OFF-001/002/005). wheelStops are the ND wheels' contributions in wheel order (a non-whole value is a Filter Set ND item, since the Standard ladder holds whole stops only); auxiliaryStops are the mounted auxiliary filters' contributions (0 is a Record only GND). canTurnOff is true when the wheel contributions sum to more than zero. With ND off the result is base x 2^(sum of auxiliaryStops): expectedOffSeconds, shown in the full exposure time notation as expectedOffNotation, and the Total reads expectedOffTotalStopsText with no Maximum marker. The wheels keep wheelStops. Cases that cannot turn off carry null expectations. Both platforms consume this file."
+  },
+  "cases": [
+    {
+      "description": "Ticket example: 1/30 with ND 10+6 and a 2.5-stop auxiliary filter",
+      "baseShutterSeconds": 0.03333333333333333,
+      "wheelStops": [10, 6],
+      "auxiliaryStops": [2.5],
+      "canTurnOff": true,
+      "expectedOffSeconds": 0.18856180831641267,
+      "expectedOffNotation": "1/5 (0.189s)",
+      "expectedOffTotalStopsText": "2.5",
+      "tolerance": 0.000001
+    },
+    {
+      "description": "No auxiliary filter: off equals Base Shutter",
+      "baseShutterSeconds": 0.03333333333333333,
+      "wheelStops": [16],
+      "auxiliaryStops": [],
+      "canTurnOff": true,
+      "expectedOffSeconds": 0.03333333333333333,
+      "expectedOffNotation": "1/30 (0.033s)",
+      "expectedOffTotalStopsText": "0",
+      "tolerance": 0.000001
+    },
+    {
+      "description": "A zero-contribution auxiliary (Record only GND) and a result under 0.01s",
+      "baseShutterSeconds": 0.000125,
+      "wheelStops": [10],
+      "auxiliaryStops": [1, 0],
+      "canTurnOff": true,
+      "expectedOffSeconds": 0.00025,
+      "expectedOffNotation": "1/4000",
+      "expectedOffTotalStopsText": "1",
+      "tolerance": 0.000000001
+    },
+    {
+      "description": "A result of a minute or more",
+      "baseShutterSeconds": 30,
+      "wheelStops": [3],
+      "auxiliaryStops": [2],
+      "canTurnOff": true,
+      "expectedOffSeconds": 120,
+      "expectedOffNotation": "02:00 (120s)",
+      "expectedOffTotalStopsText": "2",
+      "tolerance": 0.0001
+    },
+    {
+      "description": "ND wheels sum to zero: cannot turn off",
+      "baseShutterSeconds": 0.03333333333333333,
+      "wheelStops": [0],
+      "auxiliaryStops": [2.5],
+      "canTurnOff": false,
+      "expectedOffSeconds": null,
+      "expectedOffNotation": null,
+      "expectedOffTotalStopsText": null,
+      "tolerance": 0.000001
+    },
+    {
+      "description": "At the 30-stop limit (20 + 7.5 + 2.5): off shows Total 2.5 and no Maximum",
+      "baseShutterSeconds": 0.03333333333333333,
+      "wheelStops": [20, 7.5],
+      "auxiliaryStops": [2.5],
+      "canTurnOff": true,
+      "expectedOffSeconds": 0.18856180831641267,
+      "expectedOffNotation": "1/5 (0.189s)",
+      "expectedOffTotalStopsText": "2.5",
+      "tolerance": 0.000001
+    }
+  ]
+}

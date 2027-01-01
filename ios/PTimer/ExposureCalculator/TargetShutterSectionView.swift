@@ -26,6 +26,8 @@ struct TargetShutterSectionView: View {
     let onSetTarget: (TimeInterval) -> Void
     let onClearTarget: () -> Void
     let onStartTargetTimer: () -> Void
+    /// Opening the entry sheet is a screen operation (FILTER-ND-OFF-004).
+    var onOpenEntry: () -> Void = {}
     let style: ExposureWorkspaceMainLayoutStyle
 
     @State private var inputSheetVisible = false
@@ -37,7 +39,10 @@ struct TargetShutterSectionView: View {
             TargetShutterCard(
                 displayState: displayState,
                 canStartTimer: canStartTimer,
-                onEdit: { inputSheetVisible = true },
+                onEdit: {
+                    onOpenEntry()
+                    inputSheetVisible = true
+                },
                 onStartTimer: onStartTargetTimer,
                 layout: TargetShutterCardLayout(
                     timerAction: TimerActionMetrics(

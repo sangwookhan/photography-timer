@@ -78,6 +78,17 @@ struct ExposureCalculatorScreen: View {
     /// chosen when it opens and stays fixed until it closes.
     @State private var shootingNote: ShootingSessionNoteModel?
 
+    /// Everything this screen presents over or beside the camera pages.
+    private var presentedSurfaces: [Bool] {
+        [
+            isFilmSelectorPresented, presentedFilmDetails != nil, slotIDPendingRename != nil,
+            isCameraManagementPresented, isUtilityPageShowing, isCustomFilmEditorPresented,
+            customFilmBeingEdited != nil, customFormulaSeed != nil, isAboutPresented,
+            isFilterManagementPresented, isShootingFilterSelectionPresented, shootingNote != nil,
+            bottomSheetStateStore.isExpanded,
+        ]
+    }
+
     private let bottomSheetAdapter: BottomSheetWorkspacePresentationAdapter
 
     /// Persists the (possibly just-edited) table, then queues the
@@ -594,8 +605,14 @@ struct ExposureCalculatorScreen: View {
             }
         }
         .onDisappear { viewModel.invalidateRequiredNDGuidance() }
+        // Opening or closing any sheet, cover or overlay of this screen
+        // is a screen operation: it turns ND on (FILTER-ND-OFF-004).
+        .onChange(of: presentedSurfaces) { _, _ in viewModel.prepareForInput() }
         .onChange(of: scenePhase) { _, newPhase in
-            if newPhase != .active { viewModel.invalidateRequiredNDGuidance() }
+            if newPhase != .active {
+                viewModel.invalidateRequiredNDGuidance()
+                viewModel.prepareForInput()
+            }
             guard newPhase == .active else {
                 return
             }
@@ -807,6 +824,8 @@ struct ExposureWorkspaceMainContent: View {
     @Binding var isUtilityPageShowing: Bool
     let onShowCameraManagement: (CameraManagementOrigin) -> Void
 
+    private static let pagerSpace = "camera-pager"
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if !viewModel.isCameraListEditable {
@@ -843,6 +862,13 @@ struct ExposureWorkspaceMainContent: View {
                     // Inside the pager, so the page does not cut off the
                     // name row's targets above the row.
                     .padding(.top, style.topPadding)
+                    // A sideways swipe turns ND on as soon as the page
+                    // moves, even when it settles back (FILTER-ND-OFF-004).
+                    .onGeometryChange(for: Bool.self) { page in
+                        abs(page.frame(in: .named(Self.pagerSpace)).minX) > 1
+                    } action: { hasMoved in
+                        if hasMoved, slotID == viewModel.activeCameraSlotID { viewModel.prepareForInput() }
+                    }
                     .tag(CameraPagerPage.camera(slotID))
                 }
                 CameraManagementUtilityPage(
@@ -869,6 +895,7 @@ struct ExposureWorkspaceMainContent: View {
             // `cameraListRevision`).
             .id(viewModel.cameraListRevision)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .coordinateSpace(.named(Self.pagerSpace))
             }
         }
         // VoiceOver users get explicit slot-step actions on the
@@ -988,7 +1015,8 @@ private struct CameraSlotCalculatorPage: View {
                 onSetShowRequiredND: { viewModel.showRequiredND = $0 },
                 style: style,
                 shortenedSessionIntervals: viewModel.shortenedSessionIntervals,
-                onSetShortenedSessionIntervals: { viewModel.shortenedSessionIntervals = $0 }
+                onSetShortenedSessionIntervals: { viewModel.shortenedSessionIntervals = $0 },
+                onOpenSettings: { viewModel.prepareForInput() }
             )
             .layoutPriority(1)
         } filmSetup: {
@@ -1004,12 +1032,14 @@ private struct CameraSlotCalculatorPage: View {
                 // model and shown only on the active page (the main screen).
                 activeModelSummary: pageState.isActive ? viewModel.activeFilmModelSummary : nil,
                 modelSelection: pageState.isActive ? viewModel.filmDetailsModelSelection : nil,
+                takesRepeatedModelTap: pageState.isActive && viewModel.isNDOffApplied,
                 onSelectModel: { profileID in
                     guard pageState.isActive else { return }
                     viewModel.selectProfileVariant(profileID: profileID)
                 },
                 showsResetAction: pageState.isActive && viewModel.canResetFilmModeWorkingContext,
                 onResetFilmModeContext: pageState.isActive ? viewModel.resetFilmModeWorkingContext : {},
+                onOpenReset: { viewModel.prepareForInput() },
                 style: style
             )
             .setupGroupPart(joined: arrangement.dividesSetupGroup ? nil : .bottom, style: style)
@@ -1037,6 +1067,7 @@ private struct CameraSlotCalculatorPage: View {
                     : { _ in },
                 onClearTarget: pageState.isActive ? viewModel.clearTargetShutter : {},
                 onStartTargetTimer: pageState.isActive ? viewModel.startTargetShutterTimer : {},
+                onOpenEntry: { viewModel.prepareForInput() },
                 style: inputsStyle
             )
 
@@ -1071,7 +1102,12 @@ private struct CameraSlotCalculatorPage: View {
                 filterSourceName: { viewModel.filterSourceName($0) },
                 formatShutterStepLabel: viewModel.formatShutterStepLabel,
                 ndNotationMode: viewModel.ndNotationMode,
-                onSelectNotationMode: { viewModel.ndNotationMode = $0 },
+                onSelectNotationMode: {
+                    // Choosing the current notation again is still a
+                    // screen operation (FILTER-ND-OFF-004).
+                    viewModel.prepareForInput()
+                    viewModel.ndNotationMode = $0
+                },
                 onBaseShutterInteractionBegin: {
                     guard pageState.isActive else { return }
                     viewModel.beginBaseShutterInteraction()
@@ -1156,6 +1192,11 @@ private struct CameraSlotCalculatorPage: View {
                     viewModel.completeRequiredNDTransition(phase, token: token)
                 },
                 onFilterStatusInteraction: viewModel.invalidateRequiredNDGuidance,
+                ndOff: NDWheelOffDisplay(
+                    isShown: pageState.isNDOffShown,
+                    isApplied: pageState.isActive && viewModel.isNDOffApplied,
+                    onTurnOn: { viewModel.prepareForInput() }
+                ),
                 style: inputsStyle
             )
             }
@@ -1171,6 +1212,15 @@ private struct CameraSlotCalculatorPage: View {
                 calculationResult: viewModel.calculationResult(forPage: pageState),
                 filmModeExposureResultState: viewModel.filmModeExposureResultState(forPage: pageState),
                 canShowFilmDetails: pageState.isActive && viewModel.canShowFilmDetails,
+                adjustedShutterLabel: pageState.adjustedShutterLabel,
+                onNDOffPressChanged: { isPressed in
+                    if isPressed {
+                        viewModel.beginNDOffPreview()
+                    } else {
+                        viewModel.cancelNDOffPreview()
+                    }
+                },
+                onToggleNDOff: viewModel.toggleNDOff,
                 canStartTimer: pageState.isActive && viewModel.canStartTimer,
                 onStartTimer: pageState.isActive ? viewModel.startTimer : {},
                 onStartFilmAdjustedShutterTimer: pageState.isActive
@@ -1180,6 +1230,9 @@ private struct CameraSlotCalculatorPage: View {
                     ? viewModel.startFilmCorrectedExposureTimer
                     : {},
                 onShowFilmDetails: {
+                    // Details is always opened with ND on
+                    // (FILTER-ND-OFF-004/005).
+                    viewModel.prepareForInput()
                     guard pageState.isActive,
                           let details = viewModel.filmModeDetailsDisplayState else {
                         return
@@ -1270,6 +1323,7 @@ private struct CameraNameRow: View {
 
     var shortenedSessionIntervals = false
     var onSetShortenedSessionIntervals: (Bool) -> Void = { _ in }
+    var onOpenSettings: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 8) {
@@ -1315,6 +1369,8 @@ private struct CameraNameRow: View {
                         .menuActionDismissBehavior(.disabled)
                         .accessibilityHint("Show total attenuation needed while adjusting Base.")
                         .accessibilityIdentifier("settings-required-nd")
+                        // `Menu` reports its opening only through its content.
+                        .onAppear(perform: onOpenSettings)
                     } header: {
                         Text("Show total attenuation needed while adjusting Base.")
                     }
@@ -1435,9 +1491,11 @@ private struct FilmSetupView: View {
     /// drives the inline segmented model selector.
     let modelSelection: FilmModeDetailsModelSelectionState?
     /// Switches the active model inline (main-screen segmented control).
+    let takesRepeatedModelTap: Bool
     let onSelectModel: (String) -> Void
     let showsResetAction: Bool
     let onResetFilmModeContext: () -> Void
+    var onOpenReset: () -> Void = {}
     let style: ExposureWorkspaceMainLayoutStyle
 
     /// Gates the destructive reset behind an explicit confirmation so a
@@ -1492,7 +1550,8 @@ private struct FilmSetupView: View {
                 // while the main calculation values stay visible.
                 ReciprocityModelSegmentedSelector(
                     selection: modelSelection,
-                    onSelect: onSelectModel
+                    onSelect: onSelectModel,
+                    takesRepeatedTap: takesRepeatedModelTap
                 )
             } else if let activeModelSummary {
                 // Single-model film: one compact line, no selector.
@@ -1512,6 +1571,7 @@ private struct FilmSetupView: View {
 
     private var resetButton: some View {
         Button("Reset") {
+            onOpenReset()
             showsResetConfirmation = true
         }
         .font(.footnote.weight(.semibold))
@@ -1636,6 +1696,9 @@ private struct FilmSelectionRow: View {
 private struct ReciprocityModelSegmentedSelector: View {
     let selection: FilmModeDetailsModelSelectionState
     let onSelect: (String) -> Void
+    /// True while ND is off: a tap on the current segment, which the
+    /// control itself never reports, has to turn ND on.
+    let takesRepeatedTap: Bool
 
     var body: some View {
         Picker(
@@ -1650,6 +1713,18 @@ private struct ReciprocityModelSegmentedSelector: View {
             }
         }
         .pickerStyle(.segmented)
+        .overlay {
+            if takesRepeatedTap {
+                HStack(spacing: 0) {
+                    ForEach(selection.options) { option in
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture { onSelect(option.id) }
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+        }
         .accessibilityIdentifier("reciprocity-model-segmented-selector")
     }
 }

@@ -862,6 +862,211 @@ final class ShootingTextSizeTests: XCTestCase {
 /// Shows the shooting screen, or its pager in a chosen arrangement, on a
 /// window and finds its controls in the accessibility tree. Frames are in
 /// the coordinates of the shown content.
+/// ND off on the shooting screen (FILTER-ND-OFF-003/004/005/008): the
+/// label, its target, the wheels' cover and dimming, and the Shooting
+/// Filters panel, each drawn in memory.
+@MainActor
+final class NDOffScreenTests: XCTestCase {
+    private let smallestPhone = CGSize(width: 375, height: 667 - 20)
+    private let iPhone17 = CGSize(width: 402, height: 874 - 62 - 34)
+
+    override func setUp() async throws {
+        try AccessibilityAutomation.turnOn()
+    }
+
+    override func tearDown() async throws {
+        AccessibilityAutomation.restore()
+    }
+
+    // MARK: V2
+
+    func testNDOffLabelFitsAndKeepsCardHeight() throws {
+        for language in ["ko", "en"] {
+            // The narrowest label column at each style's largest text.
+            let strings = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init))
+            let title = strings.localizedString(forKey: "Shutter\nwithout ND", value: nil, table: nil)
+            let sizes: [(ExposureWorkspaceMainLayoutStyle, DynamicTypeSize)] = [(.limitedHeight, .large), (.compact, .xLarge), (.limitedHeight, .xxLarge), (.compact, .xxLarge), (.dense, .xxLarge)]
+            for (style, textSize) in sizes {
+                let row = ResultValueRow(
+                    title: title,
+                    labelAction: ResultRowLabelAction(
+                        isEmphasized: true, accessibilityLabel: "", accessibilityValue: "", accessibilityHint: "",
+                        accessibilityIdentifier: "", onPressChanged: { _ in }, onActivate: {}
+                    ),
+                    value: .duration(ExposureTimeNotation(seconds: 33_583, isApproximate: true), color: .primary),
+                    valueAccessibilityIdentifier: "", canStartTimer: true, onStartTimer: {},
+                    timerAccessibilityIdentifier: "", timerAccessibilityLabel: "", timerAccessibilityHint: "",
+                    layout: ResultRowLayout(
+                        labelColumnWidth: style.resultLabelColumnWidth, primaryFont: style.unifiedResultPrimaryFont,
+                        secondsColumnWidth: style.resultSecondsColumnWidth, rowMinHeight: style.filmResultRowMinHeight,
+                        timerAction: TimerActionMetrics(diameter: style.timerActionSize, iconPointSize: style.timerActionIconSize)
+                    )
+                )
+                let content = row.frame(width: 321).padding(20).background(Color.white).environment(\.dynamicTypeSize, textSize)
+                let missing = try TextReader.missing(from: title.split(whereSeparator: \.isWhitespace).map(String.init)) { scale in
+                    let renderer = ImageRenderer(content: content)
+                    renderer.scale = scale
+                    return try XCTUnwrap(renderer.cgImage)
+                }
+                XCTAssertEqual(missing, [], "\(language) \(style) \(textSize)")
+            }
+
+            // The film card on the smallest phone: nothing moves.
+            let screen = try RenderedShootingPage.screen(size: smallestPhone, language: language)
+            try screen.applyWorstCase()
+            screen.viewModel.setNDFilterStep(NDStep(stops: 10), at: 0)
+            screen.settle(0.6)
+            let rows = ["Reciprocity", "Start timer from corrected exposure", "Start target shutter timer"]
+            // The label speaks the app's language, not the view's locale.
+            func label(_ name: String) throws -> CGRect {
+                screen.frame(try XCTUnwrap(screen.nodes().first { $0.isAccessibilityElement && $0.accessibilityLabel == name }, name))
+            }
+            let before = try rows.map { try screen.frame($0) } + [try label("Adjusted Shutter")]
+            screen.viewModel.toggleNDOff()
+            screen.settle(0.6)
+            let after = try rows.map { try screen.frame($0) } + [try label("Shutter without ND")]
+            XCTAssertEqual(after, before, "\(language): rows and the label keep their frames.")
+            XCTAssertNoThrow(try label("Start timer from shutter without ND"), language)
+        }
+    }
+
+    // MARK: V3
+
+    func testNDOffLabelHitAreaIsComfortable() throws {
+        let screen = try RenderedShootingPage.screen(size: smallestPhone)
+        try screen.applyWorstCase()
+        screen.viewModel.setNDFilterStep(NDStep(stops: 10), at: 0)
+        screen.settle(0.6)
+        XCTAssertEqual(ExposureWorkspaceMainLayoutStyle.limitedHeight.filmResultRowMinHeight, 36)
+
+        let label = try screen.frame("Adjusted Shutter")
+        XCTAssertGreaterThanOrEqual(label.height, 44 - 0.5)
+        XCTAssertGreaterThanOrEqual(label.width, ExposureWorkspaceMainLayoutStyle.limitedHeight.resultLabelColumnWidth - 0.5)
+        for other in ["Start timer from adjusted shutter", "Reciprocity", "Start timer from corrected exposure", "Start target shutter timer"] {
+            let frame = try screen.frame(other)
+            XCTAssertFalse(label.intersects(frame), "\(other) \(frame) is clear of the label \(label).")
+        }
+
+        // The same switch through assistive technology.
+        let node = try screen.node("Adjusted Shutter")
+        XCTAssertEqual(node.accessibilityValue, "ND on")
+        XCTAssertTrue(node.accessibilityActivate())
+        screen.settle()
+        XCTAssertTrue(screen.viewModel.isNDOffApplied)
+        XCTAssertEqual(try screen.node("Shutter without ND").accessibilityValue, "ND off")
+    }
+
+    // MARK: V4
+
+    func testNDWheelCoverAppearsOnlyWhileOff() throws {
+        let screen = try RenderedShootingPage.screen(size: iPhone17)
+        let viewModel = screen.viewModel
+        viewModel.setNDFilterStep(NDStep(stops: 10), at: 0)
+        viewModel.addFilterWheel(from: .standard)
+        viewModel.setNDFilterStep(NDStep(stops: 6), at: 1)
+        let sets = viewModel.filterInventory.filterSets
+        let mount = try XCTUnwrap(sets.lazy.flatMap { set in
+            set.items.compactMap { item in
+                MountedAuxiliaryFilter.initialChoice(for: item).map { MountedAuxiliaryFilter(filterSetID: set.id, itemID: item.id, choice: $0) }
+            }
+        }.first)
+        XCTAssertNil(viewModel.applyShootingFilters(selectedFilterSetIDs: sets.map(\.id), mounts: [mount]))
+        screen.settle(0.8)
+        XCTAssertEqual(viewModel.filterRows.map(\.contributionStops), [10, 6])
+        let base = try screen.frame("Base Shutter", identifier: "base-shutter-picker")
+
+        func covers() -> [CGRect] {
+            screen.views(NDOffWheelCover.CoverView.self).map { screen.content.view.convert($0.bounds, from: $0) }
+        }
+        /// The opacity each ND wheel is drawn with.
+        func wheelOpacities() -> [CGFloat] {
+            screen.views(UIPickerView.self)
+                .filter { screen.content.view.convert($0.bounds, from: $0).minX > base.maxX }
+                .map { picker in
+                    sequence(first: picker as UIView, next: \.superview).reduce(1) { $0 * CGFloat($1.layer.opacity) }
+                }
+        }
+
+        // On.
+        XCTAssertEqual(covers(), [])
+        XCTAssertEqual(wheelOpacities(), [1, 1])
+
+        // Previewing while on: dimmed, not covered.
+        viewModel.beginNDOffPreview()
+        screen.settle(0.6)
+        XCTAssertEqual(covers(), [])
+        XCTAssertEqual(wheelOpacities().map { ($0 * 100).rounded() / 100 }, [0.55, 0.55])
+        viewModel.cancelNDOffPreview()
+        screen.settle(0.6)
+        XCTAssertEqual(wheelOpacities(), [1, 1])
+
+        // Off: dimmed and covered, over the wheels' viewports alone.
+        viewModel.toggleNDOff()
+        screen.settle(0.6)
+        XCTAssertEqual(wheelOpacities().map { ($0 * 100).rounded() / 100 }, [0.55, 0.55])
+        let shown = covers()
+        XCTAssertEqual(shown.count, 2)
+        let header = try ["Select Filters", "Stops", "OD"].map { try screen.frame($0) }
+        let viewports = screen.views(UIPickerView.self)
+            .map { screen.content.view.convert($0.bounds, from: $0) }
+            .filter { $0.minX > base.maxX }
+        XCTAssertEqual(viewports.count, 2)
+        for cover in shown {
+            XCTAssertEqual(cover.minY, base.minY, accuracy: 0.5, "The cover starts below the wheel's title row.")
+            XCTAssertEqual(cover.maxY, base.maxY, accuracy: 0.5)
+            XCTAssertTrue(
+                viewports.contains { abs($0.minX - cover.minX) < 0.5 && abs($0.maxX - cover.maxX) < 0.5 },
+                "The cover \(cover) is as wide as one wheel's viewport \(viewports)."
+            )
+            for frame in header {
+                XCTAssertFalse(cover.intersects(frame))
+            }
+        }
+
+        // A touch on the cover only turns ND on.
+        try XCTUnwrap(screen.views(NDOffWheelCover.CoverView.self).first).touchesBegan([], with: nil)
+        screen.settle(0.6)
+        XCTAssertFalse(viewModel.isNDOffApplied)
+        XCTAssertEqual(viewModel.filterRows.map(\.contributionStops), [10, 6])
+        XCTAssertEqual(covers(), [])
+        XCTAssertEqual(wheelOpacities(), [1, 1])
+    }
+
+    // MARK: V5
+
+    func testSelectedFiltersPanelKeepsHeight() throws {
+        func panel(mounted: Bool) throws -> (height: CGFloat, shutter: String?) {
+            let screen = try RenderedShootingPage.screen(size: iPhone17)
+            try screen.applyWorstCase()
+            screen.viewModel.baseShutter = 1.0 / 30.0
+            screen.viewModel.setNDFilterStep(NDStep(stops: 10), at: 0)
+            if mounted {
+                let red = FilterItem(name: "Red", behavior: .color(FilterExposureLoss(stops: 2.5), .red))
+                let kit = try XCTUnwrap(screen.viewModel.createFilterSet(name: "Kit", color: .red, holding: red))
+                XCTAssertNil(screen.viewModel.applyShootingFilters(
+                    selectedFilterSetIDs: [kit.id],
+                    mounts: [MountedAuxiliaryFilter(filterSetID: kit.id, itemID: red.id, choice: .registeredLoss)]
+                ))
+            }
+            let sheet = UIHostingController(rootView: ShootingFilterSelectionView(viewModel: screen.viewModel) {})
+            sheet.view.frame = CGRect(origin: .zero, size: iPhone17)
+            screen.content.view.addSubview(sheet.view)
+            screen.settle(0.8)
+            let nodes = screen.nodes(in: sheet.view)
+            func frame(_ identifier: String) throws -> CGRect {
+                screen.frame(try XCTUnwrap(nodes.first { $0.identifier == identifier }, identifier))
+            }
+            let shutter = nodes.first { $0.identifier == "shooting-filters-shutter-without-nd" }?.accessibilityLabel
+            return (try frame("shooting-filters-selected-filters").maxY - frame("shooting-filters-selected-count").minY, shutter)
+        }
+        let empty = try panel(mounted: false)
+        let one = try panel(mounted: true)
+        XCTAssertEqual(empty.shutter, "Shutter without ND, 1/30 (0.033s)")
+        XCTAssertEqual(one.shutter, "Shutter without ND, 1/5 (0.189s)", "Before reciprocity, with a film selected.")
+        XCTAssertEqual(one.height, empty.height, accuracy: 0.5)
+    }
+}
+
 @MainActor
 private final class RenderedShootingPage {
     private final class Model: ObservableObject {
@@ -901,7 +1106,7 @@ private final class RenderedShootingPage {
 
     let viewModel: ExposureCalculatorViewModel
     private let model: Model
-    private let content: UIViewController
+    let content: UIViewController
     private let window: UIWindow
     private let strings: Bundle
 
@@ -1042,6 +1247,13 @@ private final class RenderedShootingPage {
     }
 
     func nodes() -> [NSObject] { nodes(in: content.view) }
+
+    func views<V: UIView>(_ type: V.Type) -> [V] {
+        func collect(_ view: UIView) -> [V] {
+            ((view as? V).map { [$0] } ?? []) + view.subviews.flatMap(collect)
+        }
+        return collect(content.view)
+    }
 
     func nodes(in root: UIView) -> [NSObject] {
         var found: [NSObject] = []

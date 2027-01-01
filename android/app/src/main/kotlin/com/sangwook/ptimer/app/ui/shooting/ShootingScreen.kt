@@ -97,6 +97,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -150,6 +152,12 @@ fun ShootingScreen(
     onRequiredNDComplete: (Int) -> Unit = {},
     onInvalidateRequiredND: () -> Unit = {},
     onShowRequiredND: (Boolean) -> Unit = {},
+    /** The press on the Adjusted Shutter label (FILTER-ND-OFF-003). */
+    ndOffLabel: NdOffLabelActions = NdOffLabelActions.None,
+    /** Turns ND on before an operation the controller does not see: opening
+     *  a surface or a menu, browsing Plus, dragging the page
+     *  (FILTER-ND-OFF-004). */
+    onPrepareForInput: () -> Unit = {},
     // Mixed Filter Stack (PTIMER-199 / PTIMER-221): per-wheel activity and
     // selection, the Plus addition for a chosen source, the assistive row
     // scan, and the overscroll removal — all keyed by wheel identity.
@@ -235,10 +243,18 @@ fun ShootingScreen(
         || showTarget || showEditor || showResetConfirm || managementOrigin != null || isUtilityPageShowing
     var wasShootingSurfaceCovered by remember { mutableStateOf(false) }
     var shootingSurfaceReturnToken by remember { mutableStateOf(0) }
+    // A sideways drag of the page is an operation even when it settles back
+    // (FILTER-ND-OFF-004).
+    val currentOnPrepareForInput by rememberUpdatedState(onPrepareForInput)
+    LaunchedEffect(pagerState) {
+        pagerState.interactionSource.interactions.collect {
+            if (it is DragInteraction.Start) currentOnPrepareForInput()
+        }
+    }
     DisposableEffect(Unit) { onDispose { onInvalidateRequiredND() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onInvalidateRequiredND() }
     LaunchedEffect(isShootingSurfaceCovered) {
-        if (isShootingSurfaceCovered) onInvalidateRequiredND()
+        if (isShootingSurfaceCovered) { onPrepareForInput(); onInvalidateRequiredND() }
         if (FilmClassificationBadgeVisibility.isMainReturn(wasShootingSurfaceCovered, isShootingSurfaceCovered)) {
             shootingSurfaceReturnToken++
         }
@@ -321,7 +337,7 @@ fun ShootingScreen(
                         canManageCameras = cameraActions.isEditable,
                         showRequiredND = state.showRequiredND,
                         onShowRequiredND = onShowRequiredND,
-                        onOpening = onInvalidateRequiredND,
+                        onOpening = { onPrepareForInput(); onInvalidateRequiredND() },
                         onManageCameras = { openManagement(CameraManagementOrigin.Settings) },
                         onOpenFilterManagement = onOpenFilterManagement,
                         onOpenAbout = onOpenAbout,
@@ -394,6 +410,17 @@ fun ShootingScreen(
                     targetValue = if (badgeVisibility.isVisible) 1f else 0f,
                     animationSpec = tween(durationMillis = 300),
                     label = "film-classification-badges",
+                )
+                // While Base Shutter moves the label does not respond, so the
+                // value it settles on is kept (FILTER-ND-OFF-002).
+                var isBaseShutterMoving by remember(page) { mutableStateOf(false) }
+                val ndOffLabelForPage = NdOffLabelActions(
+                    press = {
+                        if (!isBaseShutterMoving) ndOffLabel.press()
+                    },
+                    release = ndOffLabel.release,
+                    cancel = ndOffLabel.cancel,
+                    toggle = { if (!isBaseShutterMoving) ndOffLabel.toggle() },
                 )
                 val onShutterForPage: (Int) -> Unit = if (writesActiveSlot) onShutterIndex else { _ -> }
                 // The page places its header, inputs and results in the
@@ -492,7 +519,7 @@ fun ShootingScreen(
                                 canManageCameras = cameraActions.isEditable,
                         showRequiredND = state.showRequiredND,
                         onShowRequiredND = onShowRequiredND,
-                        onOpening = onInvalidateRequiredND,
+                        onOpening = { onPrepareForInput(); onInvalidateRequiredND() },
                                 onManageCameras = { openManagement(CameraManagementOrigin.Settings) },
                                 onOpenFilterManagement = onOpenFilterManagement,
                                 onOpenAbout = onOpenAbout,
@@ -612,6 +639,9 @@ fun ShootingScreen(
                         FilterStackGroup(
                             onRequiredNDComplete = onRequiredNDComplete,
                             onInvalidateRequiredND = onInvalidateRequiredND,
+                            onPrepareForInput = {
+                                if (writesActiveSlot) onPrepareForInput()
+                            },
                             state = pageState,
                             onWheelActive = if (writesActiveSlot) onNdWheelActive else { _, _ -> },
                             onWheelValue = if (writesActiveSlot) onNdWheelValue else { _, _ -> },
@@ -667,7 +697,7 @@ fun ShootingScreen(
                                                 pageState.shutterLabels,
                                                 pageState.shutterIndex,
                                                 onShutterForPage,
-                                                onActiveChange = {},
+                                                onActiveChange = { isBaseShutterMoving = it },
                                                 onTouchBegan = { if (writesActiveSlot) onBaseInteractionBegin() },
                                                 onSettledSelection = { if (writesActiveSlot) onBaseSettled(it) },
                                                 onAccessibilityAdjust = { forward ->
@@ -719,6 +749,7 @@ fun ShootingScreen(
                         onStartAdjusted = onStartAdjusted,
                         onStartCorrected = onStartCorrected,
                         onOpenDetails = onOpenDetails,
+                        ndOffLabel = ndOffLabelForPage,
                     )
                     },
                 )
@@ -1459,21 +1490,47 @@ internal fun StartButton(onClick: () -> Unit, enabled: Boolean, contentDescripti
     }
 }
 
+/** What pressing the Adjusted Shutter label does (FILTER-ND-OFF-003). */
+class NdOffLabelActions(
+    val press: () -> Unit,
+    val release: () -> Unit,
+    val cancel: () -> Unit,
+    val toggle: () -> Unit,
+) {
+    companion object {
+        val None = NdOffLabelActions({}, {}, {}, {})
+    }
+}
+
 @Composable
-private fun ResultCard(
+internal fun ResultCard(
     state: CalculatorUiState,
     onStartAdjusted: () -> Unit,
     onStartCorrected: () -> Unit,
     onOpenDetails: () -> Unit,
+    ndOffLabel: NdOffLabelActions = NdOffLabelActions.None,
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.fillMaxWidth().padding(CardRowPadding)) {
+            val label = adjustedShutterLabelState(state)
             PhoneExposureResultRow(
-                label = stringResource(R.string.shooting_adjusted_shutter),
+                label = stringResource(label.label),
                 notation = state.adjustedNotation,
                 onStart = onStartAdjusted,
                 startEnabled = state.adjustedStartEnabled,
-                startContentDescription = stringResource(R.string.start_timer_adjusted_cd),
+                startContentDescription = stringResource(label.startDescription),
+                labelToggle = ResultLabelToggle(
+                    isPressable = label.isPressable,
+                    isEmphasized = state.isNdOffShown,
+                    otherLabel = stringResource(label.otherLabel),
+                    otherNotation = state.otherNdAdjustedNotation,
+                    stateDescription = stringResource(label.stateDescription),
+                    actionLabel = stringResource(R.string.nd_switch_action),
+                    onPress = ndOffLabel.press,
+                    onRelease = ndOffLabel.release,
+                    onCancel = ndOffLabel.cancel,
+                    onToggle = ndOffLabel.toggle,
+                ),
             )
 
             if (state.hasFilm) {

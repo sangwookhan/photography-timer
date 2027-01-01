@@ -53,7 +53,8 @@ public enum TargetShutterPresenter {
     /// quantified stop difference.
     public static func makeDisplayState(
         targetSeconds: TimeInterval?,
-        comparisonSource: ComparisonSource
+        comparisonSource: ComparisonSource,
+        isNDOffShown: Bool = false
     ) -> TargetShutterDisplayState {
         guard let target = targetSeconds, target.isFinite, target > 0 else {
             return .unavailable(.inactive)
@@ -71,7 +72,7 @@ public enum TargetShutterPresenter {
         case .adjustedShutter(let seconds):
             return makeAvailable(
                 target: target,
-                comparisonLabel: String(localized: "Adjusted Shutter"),
+                comparisonLabel: AdjustedShutterLabelState(isNDOffShown: isNDOffShown).name,
                 comparisonSeconds: seconds
             )
         case .correctedExposure(let seconds):

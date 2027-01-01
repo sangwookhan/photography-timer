@@ -78,7 +78,8 @@ completion alert.
   cancels all its pending stages; resuming reschedules all stages against
   the new completion time; reaching a terminal state cancels any remaining
   pending stages. Duplicate scheduling for the same timer identity and
-  stage shall not occur.
+  stage shall not occur. A change that could not be saved leaves the
+  scheduled stages as they were (TIMER-SAVE-002 in `timers/lifecycle.md`).
 
 ### Reactivation
 
@@ -92,6 +93,8 @@ completion alert.
 - **ALERT-PAUSE-001** — Automatic cancellation of a paused timer is briefly
   communicated in the app as Canceled. The same cancellation is not announced
   again on revisiting or relaunching. Several cancellations may be grouped.
+  The one exception: if the app could not save that the notice was shown, a
+  relaunch may show it again.
 - **ALERT-PAUSE-002** — This notice does not count as a timer completion
   alarm. Existing completion alerts for other running timers are unaffected.
 

@@ -48,10 +48,11 @@ all exposures were made at one place or on one physical outing.
   be neither read nor written.
 - **SESSION-AVAIL-005** — Being off shall not change ordinary timer use:
   starting, the notice and stopped countdown when a new Timer record cannot
-  be saved (SESSION-PERSIST-007), pausing and resuming, the pause deadline
-  and automatic cancellation under `timers/lifecycle.md`, repeating,
-  deleting, alerts, and the chronological History of WORKSPACE-011 and
-  WORKSPACE-012.
+  be saved (SESSION-PERSIST-007), the handling of a change that cannot be
+  saved (TIMER-SAVE in `timers/lifecycle.md`), pausing and resuming, the
+  pause deadline and automatic cancellation under `timers/lifecycle.md`,
+  repeating, deleting, alerts, and the chronological History of
+  WORKSPACE-011 and WORKSPACE-012.
 - **SESSION-AVAIL-006** — Being off shall not delete, rewrite, or convert
   stored session identities, confirmed memberships, unfinished assignments,
   recorded activities, or notes, and shall not change the stored format.
@@ -344,7 +345,9 @@ the shooting screen under SESSION-NOTE-015. The debug-only alternative is define
   subject to their own deadlines, and session activity shall remain
   unchanged. If the save outcome is uncertain, the system shall check
   whether that same Timer record was retained before retrying, so one
-  logical start cannot create duplicate records. An assignment-only failure
+  logical start cannot create duplicate records. A change to another timer
+  made before that retry settles the start under TIMER-SAVE-006 in
+  `timers/lifecycle.md`. An assignment-only failure
   follows SESSION-PERSIST-003 through SESSION-PERSIST-005: the saved Timer
   continues to count as activity at its original start time, and membership
   is confirmed to the user only once durable.

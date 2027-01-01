@@ -8,7 +8,7 @@
 | TIMER | State machine and time semantics |
 | TIMER-IDENTITY | What a timer captures at start time |
 | TIMER-PERSIST | Persistence and restoration |
-| TIMER-SAVE | What happens when a change to a timer cannot be saved |
+| TIMER-SAVE | Starts and changes take effect only once saved |
 | TIMER-PAUSE | Automatic cancellation of abandoned paused timers |
 
 ## Purpose
@@ -118,55 +118,23 @@ belongs to, captured once at start time and frozen thereafter.
   ongoing-timer notification (`timers/alerts.md`) remains available
   afterward, not merely up to the moment of termination.
 
-## Changes that cannot be saved
+## Saving starts and changes
 
-- **TIMER-SAVE-001** — A change the photographer asks for — pausing,
-  resuming, canceling, or removing a timer, or clearing completed timers —
-  shall take effect only once it is saved and can survive relaunch.
-- **TIMER-SAVE-002** — When such a change cannot be saved, every timer shall
-  stay as it was before the request. A running timer keeps its original end
-  time, a paused timer keeps its remaining time and its original resume
-  deadline, and a record that was to be removed stays with its display,
-  order, and session. Clearing completed timers removes all of them or none.
-  Scheduled alerts, the lock-screen surface, and session data shall not
-  reflect the failed change. The app shall not repeat the change later by
-  itself; the photographer may ask again.
-- **TIMER-SAVE-003** — Each failed change shall be explained in an alert that
-  says the timer was not changed and why. When the system reports that
-  storage is full, the alert shall say there is not enough storage space. For
-  any other cause it shall say only that the change could not be saved,
-  without guessing. The notice for a new timer that could not be saved
-  (SESSION-PERSIST-007 in `timers/shooting-sessions.md`) shall give its
-  reason in the same way.
-- **TIMER-SAVE-004** — A change that time alone decides — completion at the
-  end time and automatic cancellation at the resume deadline — shall not be
-  undone or explained when it cannot be saved. Relaunch derives it again with
-  its original time under TIMER-PERSIST-003 and TIMER-PAUSE-004. The same
-  applies when time had already decided the outcome of a request, such as
-  resuming at or after the deadline (TIMER-PAUSE-003). Failure to save that a
-  cancellation notice was shown is likewise not explained; ALERT-PAUSE-001 in
-  `timers/alerts.md` states its effect.
-- **TIMER-SAVE-005** — When it cannot be confirmed whether a change was
-  saved, the change shall be treated as not saved under TIMER-SAVE-002 and
-  TIMER-SAVE-003. If the app ends before it saves its timers again, relaunch
-  shows whichever state was actually kept.
-- **TIMER-SAVE-006** — A new timer whose save is still unconfirmed
-  (SESSION-PERSIST-007) shall not stop later changes from being saved. Before
-  making a change, the system shall check whether that timer was kept. The
-  result of this check is separate from the change: it stays even when the
-  change then cannot be saved, and "before the request" in TIMER-SAVE-002
-  means the state after this check.
-  - If it was kept, its start succeeded. It shall appear once, with its
-    original start and end times, and TIMER-PAUSE-001 applies to timers
-    paused at that start. The requested change is then made, as far as it
-    still applies. Clearing completed timers removes only those shown as
-    completed when the photographer asked.
-  - If it was not kept, its start failed. The change is made, and the next
-    start is a new one.
-  - If this still cannot be checked, the change fails under TIMER-SAVE-002
-    and TIMER-SAVE-003, and the start stays unconfirmed. A request whose
-    outcome time has already decided follows TIMER-SAVE-004 instead: a resume
-    after the deadline shows the timer as canceled, without a failure alert.
+- **TIMER-SAVE-001** — Starting, pausing, resuming, canceling, or removing a
+  timer, or clearing completed timers, shall take effect only once it is
+  saved.
+- **TIMER-SAVE-002** — When it is not saved, or cannot be confirmed as saved,
+  nothing shall change: every timer, its scheduled alerts, the lock-screen
+  surface, and session data stay as they were. An alert shall say so and give
+  the reason: not enough storage space when the system reports it, and
+  otherwise only that it could not be saved. The app shall not try again by
+  itself.
+- **TIMER-SAVE-003** — Completion and automatic cancellation are decided by
+  time, not by saving, so TIMER-SAVE-001 and TIMER-SAVE-002 do not apply to
+  them.
+- **TIMER-SAVE-004** — If the app ends after a save it could not confirm and
+  before it saves its timers again, relaunch shows whichever state was
+  actually kept.
 
 ## Automatic cancellation of paused timers
 

@@ -135,6 +135,22 @@ class NdOffTest {
         assertEquals("Adjusted Exposure", sourceOf(1.0, old))
     }
 
+    /** WORKSPACE-CARD-002, TIMER-IDENTITY-002: without film the source is
+     *  Calculated, with or without ND, for a saved timer too. */
+    @Test
+    fun timerStartedWithoutFilmReadsCalculated() {
+        val scene = Scene(thirtieth, listOf(10.0, 6.0), listOf(2.5))
+        scene.controller.startFromAdjusted()
+        scene.controller.toggleNdOff()
+        scene.controller.startFromAdjusted()
+        assertEquals(listOf("Calculated", "Calculated"), scene.started.map { sourceOf(it.first, it.second) })
+
+        val saved = TimerIdentity(title = "C1 · No film", subtitle = "Adjusted Exposure 1s", ndStops = 3.0, filmName = "No film")
+        assertEquals("Calculated", sourceOf(1.0, saved))
+        // A record that does not say whether it had film keeps its own words.
+        assertEquals("Adjusted Exposure", sourceOf(1.0, saved.copy(filmName = null)))
+    }
+
     // --- S3: film ---
 
     @Test

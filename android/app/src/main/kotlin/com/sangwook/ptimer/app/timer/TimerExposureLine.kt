@@ -28,6 +28,9 @@ data class TimerExposureLine(
 private val TIMER_SOURCE_TOKENS =
     listOf("Calculated", "Adjusted Exposure", "Corrected Exposure", "Target Exposure")
 
+/** What a record holds as its film name when it was started without film. */
+private const val NO_FILM = "No film"
+
 /** The canonical source token a timer subtitle starts with, or null. */
 internal fun timerSubtitleSource(subtitle: String): String? =
     TIMER_SOURCE_TOKENS.firstOrNull { subtitle.startsWith("$it ") }
@@ -39,7 +42,13 @@ fun TimerCardState.totalTime(): ExposureTimeNotation? =
 /** Null when the source or the duration is unknown; the stored text then stays as it is. */
 fun TimerCardState.exposureLine(): TimerExposureLine? {
     val stored = timerSubtitleSource(identity.subtitle) ?: return null
-    val source = if (stored == "Adjusted Exposure" && identity.recordsFilmWithoutNd()) "Exposure without ND" else stored
+    val source = when {
+        stored != "Adjusted Exposure" -> stored
+        // The stored text says Adjusted Exposure for a timer without film too.
+        identity.filmName == NO_FILM -> "Calculated"
+        identity.recordsFilmWithoutNd() -> "Exposure without ND"
+        else -> stored
+    }
     return totalTime()?.let { TimerExposureLine(source, it) }
 }
 
@@ -49,7 +58,7 @@ fun TimerCardState.exposureLine(): TimerExposureLine? {
  * without a filter list, as older timers may have, cannot tell.
  */
 private fun TimerIdentity.recordsFilmWithoutNd(): Boolean {
-    if (filmName == null || filmName == "No film") return false
+    if (filmName == null) return false
     val total = ndStops ?: return false
     val auxiliary = filterSummary?.filter { it.itemKind?.isAuxiliary == true } ?: return false
     return abs(total - auxiliary.sumOf { it.contributedStops }) < 0.01

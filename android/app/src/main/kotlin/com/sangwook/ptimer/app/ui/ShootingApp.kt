@@ -89,6 +89,7 @@ import com.sangwook.ptimer.app.ui.shooting.FilterSetManagementActions
 import com.sangwook.ptimer.app.ui.shooting.filterReferenceVocabulary
 import com.sangwook.ptimer.app.ui.shooting.CameraManagementActions
 import com.sangwook.ptimer.app.ui.shooting.FilterSetManagementScreen
+import com.sangwook.ptimer.app.ui.shooting.NdOffLabelActions
 import com.sangwook.ptimer.app.ui.shooting.ShootingScreen
 import com.sangwook.ptimer.app.ui.shooting.FilmClassificationBadgeVisibility
 import com.sangwook.ptimer.app.ui.shooting.besideFold
@@ -319,6 +320,10 @@ fun ShootingApp(
         }
     }
 
+    // Any time the screen stops being active, however briefly, ND turns on
+    // (SHELL-064). Turning the device does not pause this activity.
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { controller.prepareForInput() }
+
     // The open destinations are saved so a recreation reopens them
     // (SHELL-021/053). Details keeps only whether it is open; its content
     // is derived again from the restored shooting state.
@@ -362,7 +367,7 @@ fun ShootingApp(
     val isMainSurfaceCovered = details != null || showAbout || showFilterManagement
         || showShootingFilters || editedFilterSetId != null || showExactAlarmInfo || expanded
     LaunchedEffect(isMainSurfaceCovered) {
-        if (isMainSurfaceCovered) controller.invalidateRequiredND()
+        if (isMainSurfaceCovered) { controller.prepareForInput(); controller.invalidateRequiredND() }
         if (FilmClassificationBadgeVisibility.isMainReturn(wasMainSurfaceCovered, isMainSurfaceCovered)) {
             mainReturnBadgeToken++
         }
@@ -420,6 +425,7 @@ fun ShootingApp(
     // A compact card (bottom strip or side rail) opens the full Timers list
     // focused on that timer, or unfocused for the overflow entry.
     val openTimers: (java.util.UUID?) -> Unit = { id ->
+        controller.prepareForInput()
         focusTimerId = id
         scope.launch { scaffoldState.bottomSheetState.expand() }
     }
@@ -530,7 +536,7 @@ fun ShootingApp(
                 CappedFontScale(MaxTimersFontScale) {
                     FullTimerList(
                         state = timerState,
-                        onEvent = viewModel::onEvent,
+                        onEvent = holder::onTimerEvent,
                         onCollapse = { scope.launch { scaffoldState.bottomSheetState.partialExpand() } },
                         focusId = focusTimerId,
                         ndNotationMode = ndNotationMode,
@@ -579,12 +585,25 @@ fun ShootingApp(
                         controller.setShowRequiredND(enabled)
                         scope.launch { displaySettingsStore.setShowRequiredND(enabled) }
                     },
+                    ndOffLabel = remember(controller) {
+                        NdOffLabelActions(
+                            press = controller::beginNdOffPreview,
+                            release = controller::applyNdOffPreview,
+                            cancel = controller::cancelNdOffPreview,
+                            toggle = controller::toggleNdOff,
+                        )
+                    },
+                    onPrepareForInput = { controller.prepareForInput() },
                     onNdWheelActive = controller::setNdWheelActive,
                     onNdWheelValue = controller::setNdWheelValue,
                     onAddFilterWheel = controller::addFilterWheel,
                     onAdjustFilterWheel = controller::adjustFilterWheel,
                     onRemoveNdWheelOverscroll = controller::removeNdWheelFromOverscroll,
-                    onOpenShootingFilters = { controller.invalidateRequiredND(); showShootingFilters = true },
+                    onOpenShootingFilters = {
+                        controller.prepareForInput()
+                        controller.invalidateRequiredND()
+                        showShootingFilters = true
+                    },
                     onSelectNotation = { mode ->
                         controller.setNotationMode(mode)
                         scope.launch { displaySettingsStore.setNdNotationMode(mode) }
@@ -600,7 +619,8 @@ fun ShootingApp(
                     onStartTarget = controller::startFromTarget,
                     onStartAdjusted = controller::startFromAdjusted,
                     onStartCorrected = controller::startFromCorrected,
-                    onOpenDetails = { details = controller.detailsState() },
+                    // Details shows the result with ND on (FILTER-ND-OFF-004).
+                    onOpenDetails = { controller.prepareForInput(); details = controller.detailsState() },
                     mainReturnBadgeToken = mainReturnBadgeToken,
                     onResetSettings = controller::resetActiveSlotSettings,
                     onCreateCustomFilm = { input, editId ->
@@ -792,6 +812,7 @@ fun ShootingApp(
                     ShootingFiltersActions(
                         rejection = controller::shootingFiltersRejection,
                         subtotal = controller::auxiliaryFiltersSubtotal,
+                        shutterWithoutNd = controller::shutterWithoutNd,
                         apply = controller::applyShootingFilters,
                         displayedSelectedFilterSets = controller::displayedSelectedFilterSets,
                         availableFilterSets = controller::availableFilterSets,

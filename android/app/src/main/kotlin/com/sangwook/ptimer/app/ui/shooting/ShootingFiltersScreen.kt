@@ -106,6 +106,8 @@ import com.sangwook.ptimer.app.vm.ShootingFiltersMountChange
 import com.sangwook.ptimer.app.vm.ShootingFiltersSession
 import com.sangwook.ptimer.app.vm.showsNdCue
 import com.sangwook.ptimer.core.exposure.AuxiliaryFilterChoice
+import com.sangwook.ptimer.ui.component.ExposureTimeText
+import com.sangwook.ptimer.core.exposure.ExposureTimeNotation
 import com.sangwook.ptimer.core.exposure.FilterInventory
 import com.sangwook.ptimer.core.exposure.FilterItem
 import com.sangwook.ptimer.core.exposure.FilterItemBehavior
@@ -128,6 +130,8 @@ internal class ShootingFiltersActions(
      *  would succeed. */
     val rejection: (List<FilterSetId>, List<MountedAuxiliaryFilter>) -> FilterStackRejection?,
     val subtotal: (List<MountedAuxiliaryFilter>) -> Double,
+    /** Base Shutter with a working auxiliary selection alone (FILTER-ND-OFF-008). */
+    val shutterWithoutNd: (List<MountedAuxiliaryFilter>) -> ExposureTimeNotation,
     /** Commits the working set selection, in order, and mounts together. */
     val apply: (List<FilterSetId>, List<MountedAuxiliaryFilter>) -> FilterStackRejection?,
     /** The working Selected Sets grouped for display (FILTER-SET-004). */
@@ -259,6 +263,7 @@ internal fun ShootingFiltersScreen(
                         SelectedFiltersPanel(
                             rows = actions.selectedFilterRows(session.mounts),
                             exposureReduction = actions.subtotal(session.mounts),
+                            shutterWithoutNd = actions.shutterWithoutNd(session.mounts),
                             rejection = refusal ?: rejection,
                         )
                         Spacer(Modifier.height(16.dp))
@@ -420,7 +425,12 @@ internal fun ShootingFiltersScreen(
  * reduction.
  */
 @Composable
-private fun SelectedFiltersPanel(rows: List<SelectedFilterRowDisplayState>, exposureReduction: Double, rejection: FilterStackRejection?) {
+internal fun SelectedFiltersPanel(
+    rows: List<SelectedFilterRowDisplayState>,
+    exposureReduction: Double,
+    shutterWithoutNd: ExposureTimeNotation,
+    rejection: FilterStackRejection?,
+) {
     val count = if (rows.isEmpty()) {
         stringResource(R.string.filter_auxiliary_none)
     } else {
@@ -453,6 +463,27 @@ private fun SelectedFiltersPanel(rows: List<SelectedFilterRowDisplayState>, expo
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 modifier = Modifier.testTag("shooting-filters-exposure-reduction"),
+            )
+        }
+        // Takes its line from the list, like a wrapped count.
+        Row(
+            modifier = Modifier
+                .align(Alignment.End)
+                .semantics(mergeDescendants = true) {}
+                .testTag("shooting-filters-shutter-without-nd"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                stringResource(R.string.shooting_shutter_without_nd),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            ExposureTimeText(
+                shutterWithoutNd,
+                primaryStyle = MaterialTheme.typography.titleSmall,
+                secondsStyle = MaterialTheme.typography.labelSmall,
             )
         }
         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))

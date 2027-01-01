@@ -125,6 +125,9 @@ data class CalculatorUiState(
     /** The active camera's ND wheels contribute more than zero, so ND can be
      *  turned off (FILTER-ND-OFF-002). */
     val canTurnNdOff: Boolean = false,
+    /** The adjusted shutter with the opposite ND state, so its row keeps one
+     *  placement for both; `null` while ND cannot be switched. */
+    val otherNdAdjustedNotation: ExposureTimeNotation? = null,
     val filmOptions: List<FilmOption>,
     val selectedFilmId: String?,
     val selectedFilmName: String,
@@ -1109,6 +1112,13 @@ class CalculatorController(
         return mounts.sumOf { FilterStack.resolvedAuxiliaryFilter(it, current)?.contributionStops ?: 0.0 }
     }
 
+    /** The shutter without ND for a working auxiliary selection: Base Shutter
+     *  and those filters alone, before reciprocity (FILTER-ND-OFF-008). */
+    fun shutterWithoutNd(mounts: List<MountedAuxiliaryFilter>): ExposureTimeNotation =
+        ExposureTimeNotation.of(
+            calculator.result(shutterIndex, auxiliaryFiltersSubtotal(mounts), null).adjustedShutterSeconds,
+        )
+
     // --- Camera candidate Filter Sets (FILTER-CAMERA) ---
 
     /** Sets the active camera's stack still references — through an ND
@@ -1789,7 +1799,7 @@ class CalculatorController(
         )
     }
 
-    private fun comparisonSource(result: ShootingResult): TargetShutterPresenter.ComparisonSource {
+    private fun comparisonSource(result: ShootingResult, isNdOffShown: Boolean): TargetShutterPresenter.ComparisonSource {
         // Compare the target against the corrected exposure when a usable number
         // exists (including an out-of-range "outside guidance" value). Digital
         // workflow falls back to the adjusted shutter so the ↑/↓ stop guidance
@@ -1802,7 +1812,7 @@ class CalculatorController(
             return TargetShutterPresenter.ComparisonSource.CorrectedExposure(corrected)
         }
         return if (result.isDigital) {
-            TargetShutterPresenter.ComparisonSource.AdjustedShutter(result.adjustedShutterSeconds)
+            TargetShutterPresenter.ComparisonSource.AdjustedShutter(result.adjustedShutterSeconds, isWithoutNd = isNdOffShown)
         } else {
             TargetShutterPresenter.ComparisonSource.Unavailable
         }
@@ -1851,6 +1861,7 @@ class CalculatorController(
         // the retained wheels (FILTER-ND-OFF-001/005).
         val shownStops = if (isNdOffShown) committedStack.auxiliaryContributions.sum() else effectiveStops
         val result = calculator.result(snapshot.shutterIndex, shownStops, profile)
+        val canTurnNdOff = isActiveSlot && displayRows.sumOf { it.contributionStops } > 0
 
         val filterWheels = committedStack.wheels.mapIndexed { i, wheel ->
             val wheelId = if (isActiveSlot) ndWheelIds.getOrElse(i) { i } else i
@@ -1944,7 +1955,13 @@ class CalculatorController(
             // shows "30" without its Maximum marker mid-scroll.
             ndTotalIsMaximum = committedStack.wheels.size >= 2 && isMaximum,
             isNdOffShown = isNdOffShown,
-            canTurnNdOff = isActiveSlot && displayRows.sumOf { it.contributionStops } > 0,
+            canTurnNdOff = canTurnNdOff,
+            otherNdAdjustedNotation = if (canTurnNdOff) {
+                val otherStops = if (isNdOffShown) effectiveStops else committedStack.auxiliaryContributions.sum()
+                ExposureTimeNotation.of(calculator.result(snapshot.shutterIndex, otherStops, null).adjustedShutterSeconds)
+            } else {
+                null
+            },
             filmOptions = filmOptions(),
             selectedFilmId = snapshot.selectedFilmId,
             selectedFilmName = film?.canonicalStockName ?: "No film",
@@ -1964,7 +1981,10 @@ class CalculatorController(
             confidenceLabel = result.confidenceLabel,
             startEnabled = result.startEnabled,
             hint = result.hint,
-            targetDisplay = TargetShutterPresenter.makeDisplayState(snapshot.targetSeconds, comparisonSource(result)),
+            targetDisplay = TargetShutterPresenter.makeDisplayState(
+                snapshot.targetSeconds,
+                comparisonSource(result, isNdOffShown),
+            ),
             requiredND = if (isActiveSlot) requiredND.state else RequiredNDGuidanceState(),
             showRequiredND = showRequiredND,
         )

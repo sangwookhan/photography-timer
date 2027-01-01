@@ -26,6 +26,10 @@
     <string name="shooting_reciprocity">Reciprocity</string>
     <string name="shooting_reciprocity_details_cd">Reciprocity details</string>
     <string name="shooting_adjusted_shutter">Adjusted Shutter</string>
+    <string name="shooting_shutter_without_nd">Shutter without ND</string>
+    <string name="nd_state_on">ND on</string>
+    <string name="nd_state_off">ND off</string>
+    <string name="nd_switch_action">Switch between the shutter with and without ND</string>
     <string name="shooting_corrected_exposure">Corrected Exposure</string>
     <string name="shooting_no_corrected_value">No corrected value</string>
     <string name="notation_stops">Stops</string>
@@ -33,6 +37,7 @@
     <string name="notation_nd" translatable="false">ND</string>
     <!-- Start-button content descriptions (iOS VoiceOver parity, PTIMER-182) -->
     <string name="start_timer_adjusted_cd">Start timer from adjusted shutter</string>
+    <string name="start_timer_without_nd_cd">Start timer from shutter without ND</string>
     <string name="start_timer_corrected_cd">Start timer from corrected exposure</string>
     <string name="start_timer_target_cd">Start target shutter timer</string>
     <!-- SnapWheel accessibility custom actions (PTIMER-182) -->

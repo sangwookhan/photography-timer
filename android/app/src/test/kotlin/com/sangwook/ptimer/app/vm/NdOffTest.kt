@@ -3,9 +3,11 @@
 
 package com.sangwook.ptimer.app.vm
 
+import com.sangwook.ptimer.R
 import com.sangwook.ptimer.app.notify.TimerAlarmPlayer
 import com.sangwook.ptimer.app.persistence.PersistenceWriter
 import com.sangwook.ptimer.app.timer.exposureLine
+import com.sangwook.ptimer.app.ui.shooting.adjustedShutterLabelState
 import com.sangwook.ptimer.core.catalog.LaunchPresetFilmCatalogV2
 import com.sangwook.ptimer.core.exposure.ExposureScale
 import com.sangwook.ptimer.core.exposure.FilterExposureLoss
@@ -20,6 +22,7 @@ import com.sangwook.ptimer.core.exposure.FilterValueUnit
 import com.sangwook.ptimer.core.exposure.MountedAuxiliaryFilter
 import com.sangwook.ptimer.core.persistence.NoOpWorkspacePersistenceStore
 import com.sangwook.ptimer.core.slots.CameraSlotId
+import com.sangwook.ptimer.core.target.TargetShutterDisplayState
 import com.sangwook.ptimer.core.timer.TimerIdentity
 import com.sangwook.ptimer.core.timer.TimerStatus
 import java.io.File
@@ -341,7 +344,65 @@ class NdOffTest {
         assertTrue(guided.state.value.isNdOffShown)
     }
 
+    // --- Screen state ---
+
+    /** V1: the label's wording, the Target comparison's name and whether the
+     *  label takes a press follow the shown state (FILTER-ND-OFF-002/005). */
+    @Test
+    fun adjustedShutterWordingFollowsShownNdState() {
+        val c = Scene(thirtieth, listOf(10.0, 6.0), listOf(2.5)).controller
+        c.setTargetShutter(60.0)
+        fun check(off: Boolean, isPressable: Boolean) {
+            val label = adjustedShutterLabelState(c.state.value)
+            val names = listOf("Adjusted Shutter" to "ND 적용 셔터", "Shutter without ND" to "ND 제외 셔터")
+            val (shown, other) = if (off) names.reversed() else names
+            assertEquals(shown, text("values", label.label) to text("values-ko", label.label))
+            assertEquals(other, text("values", label.otherLabel) to text("values-ko", label.otherLabel))
+            assertEquals(if (off) "ND off" else "ND on", text("values", label.stateDescription))
+            assertEquals(
+                if (off) "Start timer from shutter without ND" else "Start timer from adjusted shutter",
+                text("values", label.startDescription),
+            )
+            assertEquals(isPressable, label.isPressable)
+            val target = c.state.value.targetDisplay as TargetShutterDisplayState.Available
+            assertEquals(shown.first, target.state.comparison!!.label)
+        }
+        check(off = false, isPressable = true)
+        assertEquals("1/5 (0.189s)", c.state.value.otherNdAdjustedNotation?.fullText)
+        c.beginNdOffPreview()
+        check(off = true, isPressable = true)
+        c.applyNdOffPreview()
+        check(off = true, isPressable = true)
+        // The switch assistive technology makes.
+        c.toggleNdOff()
+        check(off = false, isPressable = true)
+
+        for (wheel in c.state.value.filterWheels) c.setNdWheelValue(wheel.id, 0)
+        check(off = false, isPressable = false)
+        assertNull(c.state.value.otherNdAdjustedNotation)
+    }
+
+    /** V5: the Shooting Filters value uses the working selection alone and no
+     *  reciprocity, whatever the ND state (FILTER-ND-OFF-008). */
+    @Test
+    fun shutterWithoutNdFollowsWorkingSelection() {
+        val c = Scene(thirtieth, listOf(10.0, 6.0), listOf(2.5)).controller
+        c.selectFilm(triX.id)
+        assertEquals("1/30 (0.033s)", c.shutterWithoutNd(emptyList()).fullText)
+        val mounts = c.state.value.mountedAuxiliaryFilters
+        assertEquals("1/5 (0.189s)", c.shutterWithoutNd(mounts).fullText)
+        c.toggleNdOff()
+        assertEquals(c.state.value.adjustedNotation, c.shutterWithoutNd(mounts))
+    }
+
     // --- Helpers ---
+
+    /** The text of a string resource, read from the source file. */
+    private fun text(folder: String, id: Int): String {
+        val name = R.string::class.java.fields.first { it.getInt(null) == id }.name
+        return Regex("""<string name="$name">(.*)</string>""")
+            .find(File("src/main/res/$folder/strings.xml").readText())!!.groupValues[1]
+    }
 
     private inner class Scene(
         base: Double,

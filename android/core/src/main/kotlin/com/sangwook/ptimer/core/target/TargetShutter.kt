@@ -53,8 +53,9 @@ object TargetShutterPresenter {
     const val MATCH_EPSILON: Double = 1.0 / 24.0
 
     sealed interface ComparisonSource {
-        /** Digital workflow — compare against Adjusted Shutter. */
-        data class AdjustedShutter(val seconds: Double) : ComparisonSource
+        /** Digital workflow — compare against Adjusted Shutter, named
+         *  Shutter without ND while ND is off (FILTER-ND-OFF-005). */
+        data class AdjustedShutter(val seconds: Double, val isWithoutNd: Boolean = false) : ComparisonSource
 
         /** Film workflow with a quantified corrected exposure. */
         data class CorrectedExposure(val seconds: Double) : ComparisonSource
@@ -75,7 +76,11 @@ object TargetShutterPresenter {
             is ComparisonSource.Unavailable ->
                 TargetShutterDisplayState.Available(TargetShutterAvailableState(target, null, null))
             is ComparisonSource.AdjustedShutter ->
-                makeAvailable(target, "Adjusted Shutter", comparisonSource.seconds)
+                makeAvailable(
+                    target,
+                    if (comparisonSource.isWithoutNd) "Shutter without ND" else "Adjusted Shutter",
+                    comparisonSource.seconds,
+                )
             is ComparisonSource.CorrectedExposure ->
                 makeAvailable(target, "Corrected Exposure", comparisonSource.seconds)
         }

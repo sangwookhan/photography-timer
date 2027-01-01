@@ -24,6 +24,11 @@ val StatusSuccess = Color(0xFF66BB6A)
 val StatusWarning = Color(0xFFFFB74D)
 val StatusDanger = Color(0xFFEF5350)
 
+/** The orange that says ND is off (FILTER-ND-OFF-005), dark enough to read
+ *  as text on the cards. (iOS: `NDOffColor`.) */
+@Composable
+fun ndOffColor(): Color = if (isSystemInDarkTheme()) Color(0xFFFF9F0A) else Color(0xFFA84A00)
+
 /**
  * The fixed filter-type palette behind each wheel row's rail
  * (FILTER-STACK-007): ND blue, CPL amber/orange, GND a green-leaning

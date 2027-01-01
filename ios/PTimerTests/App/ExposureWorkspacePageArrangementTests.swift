@@ -995,7 +995,7 @@ final class NDOffScreenTests: XCTestCase {
         viewModel.beginNDOffPreview()
         screen.settle(0.6)
         XCTAssertEqual(covers(), [])
-        XCTAssertEqual(wheelOpacities().map { ($0 * 10).rounded() / 10 }, [0.4, 0.4])
+        XCTAssertEqual(wheelOpacities().map { ($0 * 100).rounded() / 100 }, [0.55, 0.55])
         viewModel.cancelNDOffPreview()
         screen.settle(0.6)
         XCTAssertEqual(wheelOpacities(), [1, 1])
@@ -1003,7 +1003,7 @@ final class NDOffScreenTests: XCTestCase {
         // Off: dimmed and covered, over the wheels' viewports alone.
         viewModel.toggleNDOff()
         screen.settle(0.6)
-        XCTAssertEqual(wheelOpacities().map { ($0 * 10).rounded() / 10 }, [0.4, 0.4])
+        XCTAssertEqual(wheelOpacities().map { ($0 * 100).rounded() / 100 }, [0.55, 0.55])
         let shown = covers()
         XCTAssertEqual(shown.count, 2)
         let header = try ["Select Filters", "Stops", "OD"].map { try screen.frame($0) }

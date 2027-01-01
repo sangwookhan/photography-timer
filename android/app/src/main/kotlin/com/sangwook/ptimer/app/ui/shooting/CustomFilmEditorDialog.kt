@@ -55,11 +55,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.HorizontalDivider
 import com.sangwook.ptimer.core.customfilm.CustomFilmCheckpointRow
 import com.sangwook.ptimer.core.customfilm.CustomFilmReferencePointRow
@@ -412,34 +408,7 @@ internal fun CustomFilmEditorDialog(
                 }
                 if (showHelp) FormulaHelpPanel()
                 Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    EquationText("=")
-                    FormulaChip("${tc0}s", editing == EditField.Tc0) { toggle(EditField.Tc0) }
-                    EquationText("×")
-                    Paren("(")
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.width(IntrinsicSize.Max),
-                    ) {
-                        EquationText("Tm")
-                        HorizontalDivider(
-                            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp),
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        FormulaChip("${tm0}s", editing == EditField.Tm0) { toggle(EditField.Tm0) }
-                    }
-                    Paren(")")
-                    Box(Modifier.offset(y = (-12).dp)) {
-                        FormulaChip(exponent, editing == EditField.P, compact = true) { toggle(EditField.P) }
-                    }
-                    EquationText("+")
-                    FormulaChip("${offset}s", editing == EditField.B) { toggle(EditField.B) }
-                }
+                FormulaEquation(tc0, tm0, exponent, offset, editing, ::toggle)
                 when (editing) {
                     EditField.Tc0 -> FormulaValuePanel(stringResource(R.string.cf_tc0_label)) {
                         ValueEditPanel(tc0, { tc0 = it }, step = 1.0, presets = TC_PRESETS, onClose = { editing = null })

@@ -224,11 +224,11 @@ fun ReciprocityDetailsScreen(
             }
             if (state.sourceReferenceRows.isNotEmpty()) {
                 HorizontalDivider()
-                ReferenceTable("Source reference", state.sourceReferenceRows, warningTone = false)
+                ReferenceTable(stringResource(R.string.graph_legend_source_reference), state.sourceReferenceRows, warningTone = false)
             }
             if (state.guidanceBoundaryRows.isNotEmpty()) {
                 HorizontalDivider()
-                ReferenceTable("Guidance boundary", state.guidanceBoundaryRows, warningTone = true)
+                ReferenceTable(stringResource(R.string.recip_guidance_boundary), state.guidanceBoundaryRows, warningTone = true)
             }
 
             // Legend glossary explaining the reference annotations — at the very

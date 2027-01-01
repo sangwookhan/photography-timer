@@ -4,6 +4,7 @@
 package com.sangwook.ptimer.app.notify
 
 import com.sangwook.ptimer.app.timer.exposureText
+import com.sangwook.ptimer.app.timer.timerTitle
 import com.sangwook.ptimer.app.vm.TimerCardState
 import com.sangwook.ptimer.core.timer.TimerStatus
 import java.util.UUID
@@ -114,19 +115,35 @@ data class TimerAlertPlan(
 )
 
 /**
+ * The words a notification shows, in the app's language. Handed in so that the
+ * planner needs no Android resources; the timer's stored English never changes.
+ */
+data class TimerAlertWords(
+    val noFilm: String,
+    /** The name of a canonical exposure source. */
+    val sourceName: (String) -> String,
+    /** The ongoing line for the soonest end time and the number of running timers. */
+    val ongoing: (clock: String, count: Int) -> String,
+) {
+    fun title(card: TimerCardState): String = timerTitle(card.identity.title, noFilm)
+
+    fun exposure(card: TimerCardState): String = card.exposureText(sourceName)
+}
+
+/**
  * Pure mapping from active timers → [TimerAlertPlan]. Only running timers get
  * a completion alarm (a paused timer has no fixed end). The ongoing content
  * summarises how many timers are running and when the soonest one ends.
  */
 object TimerAlertPlanner {
-    fun plan(active: List<TimerCardState>, formatClock: (Long) -> String): TimerAlertPlan {
+    fun plan(active: List<TimerCardState>, words: TimerAlertWords, formatClock: (Long) -> String): TimerAlertPlan {
         val running = active.filter { it.status == TimerStatus.running }
         val mainAlarms = running.map {
             CompletionAlarm(
                 timerId = it.id,
                 triggerAtEpochMillis = it.endDate.toEpochMilli(),
-                title = it.identity.title,
-                subtitle = it.exposureText(),
+                title = words.title(it),
+                subtitle = words.exposure(it),
                 stage = AlertStage.MAIN,
                 secondsBeforeCompletion = 0,
             )
@@ -140,8 +157,8 @@ object TimerAlertPlanner {
                 CompletionAlarm(
                     timerId = card.id,
                     triggerAtEpochMillis = endMillis - spec.secondsBeforeCompletion * 1_000L,
-                    title = card.identity.title,
-                    subtitle = card.exposureText(),
+                    title = words.title(card),
+                    subtitle = words.exposure(card),
                     stage = spec.stage,
                     secondsBeforeCompletion = spec.secondsBeforeCompletion,
                 )
@@ -152,24 +169,23 @@ object TimerAlertPlanner {
         // so the still-running set is the suffix from i onward.
         val sorted = mainAlarms.sortedBy { it.triggerAtEpochMillis }
         val stages = sorted.indices.map { i ->
-            OngoingStage(sorted[i].triggerAtEpochMillis, ongoingFor(sorted.subList(i, sorted.size), formatClock)!!)
+            OngoingStage(sorted[i].triggerAtEpochMillis, ongoingFor(sorted.subList(i, sorted.size), words, formatClock)!!)
         }
-        return TimerAlertPlan(mainAlarms + preAlarms, ongoingFor(mainAlarms, formatClock), stages)
+        return TimerAlertPlan(mainAlarms + preAlarms, ongoingFor(mainAlarms, words, formatClock), stages)
     }
 
     /** The ongoing content for a given set of still-running timers, or null when empty. */
-    private fun ongoingFor(running: List<CompletionAlarm>, formatClock: (Long) -> String): OngoingContent? {
+    private fun ongoingFor(
+        running: List<CompletionAlarm>,
+        words: TimerAlertWords,
+        formatClock: (Long) -> String,
+    ): OngoingContent? {
         if (running.isEmpty()) return null
         val soonest = running.minByOrNull { it.triggerAtEpochMillis }!!
         val endMillis = soonest.triggerAtEpochMillis
-        val count = running.size
         // iOS Live Activity wording: "Expected completion {time}", plus a
         // count suffix when more than one timer is running.
-        val text = if (count == 1) {
-            "Expected completion ${formatClock(endMillis)}"
-        } else {
-            "Expected completion ${formatClock(endMillis)} · $count timers"
-        }
+        val text = words.ongoing(formatClock(endMillis), running.size)
         return OngoingContent(title = soonest.title, text = text, endAtEpochMillis = endMillis)
     }
 }

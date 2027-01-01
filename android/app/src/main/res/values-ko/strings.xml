@@ -260,6 +260,7 @@
     <string name="recip_source_page">출처 페이지</string>
     <string name="recip_download_link">다운로드 링크</string>
     <string name="recip_reference">참조</string>
+    <string name="recip_guidance_boundary">가이드 경계</string>
 
     <!-- Reciprocity core vocabulary -->
     <string name="recip_details_title">상반칙 보정 상세</string>
@@ -301,6 +302,9 @@
     <string name="target_stop_format">%1$s 스톱</string>
     <string name="target_mode_quick">간편</string>
     <string name="target_mode_fine">정밀</string>
+    <string name="target_wheel_hours">시간</string>
+    <string name="target_wheel_minutes">분</string>
+    <string name="target_wheel_seconds">초</string>
 
 
     <!-- Custom film editor -->
@@ -359,6 +363,9 @@
     <string name="notif_complete_title">타이머 완료</string>
     <string name="notif_timer_fallback">타이머</string>
     <string name="notif_prealert_remaining">%1$d초 남음</string>
+    <string name="notif_ongoing_one">완료 예정 %1$s</string>
+    <string name="notif_ongoing_many">완료 예정 %1$s · 타이머 %2$s개</string>
+    <string name="notif_source_corrected">상반칙 보정</string>
 
     <!-- Exact-alarm warning banner -->
     <string name="alarm_warning_title">정확한 타이머 알림이 꺼져 있습니다.</string>

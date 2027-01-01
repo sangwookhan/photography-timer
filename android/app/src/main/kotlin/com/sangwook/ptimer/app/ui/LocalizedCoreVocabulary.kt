@@ -3,10 +3,13 @@
 
 package com.sangwook.ptimer.app.ui
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.sangwook.ptimer.R
+import com.sangwook.ptimer.app.notify.TimerAlertWords
+import com.sangwook.ptimer.app.timer.timerTitle
 import com.sangwook.ptimer.core.reciprocity.CustomProfileSourceType
 
 // Display-boundary localization for canonical English vocabulary produced by
@@ -103,11 +106,24 @@ internal fun localizedFilmName(filmName: String): String =
 /** Timer title ("camera · film") with a trailing "No film" cue localized. */
 @Composable
 internal fun localizedTimerTitle(title: String): String =
-    if (title.endsWith(" · $NO_FILM_SENTINEL")) {
-        title.removeSuffix(NO_FILM_SENTINEL) + stringResource(R.string.no_film)
-    } else {
-        title
-    }
+    timerTitle(title, stringResource(R.string.no_film))
+
+/** Words for the timer notifications. Read when one is made, so it follows the language in use then. */
+internal fun timerAlertWords(resources: Resources) = TimerAlertWords(
+    noFilm = resources.getString(R.string.no_film),
+    sourceName = { source ->
+        // The list's English for this source is "Reciprocity"; a notification keeps "Corrected Exposure".
+        val name = if (source == "Corrected Exposure") R.string.notif_source_corrected else timerSourceRes(source)
+        name?.let(resources::getString) ?: source
+    },
+    ongoing = { clock, count ->
+        if (count == 1) {
+            resources.getString(R.string.notif_ongoing_one, clock)
+        } else {
+            resources.getString(R.string.notif_ongoing_many, clock, count.toString())
+        }
+    },
+)
 
 /** Display label for a custom-profile source classification. */
 @Composable

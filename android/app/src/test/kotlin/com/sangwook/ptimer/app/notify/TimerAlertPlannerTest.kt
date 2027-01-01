@@ -13,7 +13,22 @@ import org.junit.Test
 import java.time.Instant
 import java.util.UUID
 
+/** The English strings as the app shows them. */
+internal val EnglishAlertWords = TimerAlertWords(
+    noFilm = "No film",
+    sourceName = { it },
+    ongoing = { clock, count ->
+        if (count == 1) "Expected completion $clock" else "Expected completion $clock · $count timers"
+    },
+)
+
 class TimerAlertPlannerTest {
+
+    private fun plan(
+        active: List<TimerCardState>,
+        words: TimerAlertWords = EnglishAlertWords,
+        formatClock: (Long) -> String,
+    ) = TimerAlertPlanner.plan(active, words, formatClock)
 
     private fun card(
         status: TimerStatus,
@@ -34,7 +49,7 @@ class TimerAlertPlannerTest {
 
     @Test
     fun shortTimerSchedulesCompletionOnly() {
-        val plan = TimerAlertPlanner.plan(
+        val plan = plan(
             listOf(card(TimerStatus.running, endMillis = 25_000, durationSeconds = 25.0)),
         ) { "clock" }
         assertEquals(listOf(AlertStage.MAIN), plan.alarms.map { it.stage })
@@ -42,7 +57,7 @@ class TimerAlertPlannerTest {
 
     @Test
     fun mediumTimerSchedulesPre1FiveSecondsBeforeCompletion() {
-        val plan = TimerAlertPlanner.plan(
+        val plan = plan(
             listOf(card(TimerStatus.running, endMillis = 45_000, durationSeconds = 45.0)),
         ) { "clock" }
 
@@ -55,7 +70,7 @@ class TimerAlertPlannerTest {
 
     @Test
     fun longTimerSchedulesPre1AtTenAndPre2AtFiveBeforeCompletion() {
-        val plan = TimerAlertPlanner.plan(
+        val plan = plan(
             listOf(card(TimerStatus.running, endMillis = 75_000, durationSeconds = 75.0)),
         ) { "clock" }
 
@@ -70,7 +85,7 @@ class TimerAlertPlannerTest {
 
     @Test
     fun preAlertsDoNotAffectOngoingOrStageSequence() {
-        val plan = TimerAlertPlanner.plan(
+        val plan = plan(
             listOf(
                 card(TimerStatus.running, endMillis = 90_000, title = "Camera 1", durationSeconds = 90.0),
                 card(TimerStatus.running, endMillis = 50_000, title = "Camera 2", durationSeconds = 50.0),
@@ -87,7 +102,7 @@ class TimerAlertPlannerTest {
 
     @Test
     fun noRunningTimersProducesNoAlarmsAndNoOngoing() {
-        val plan = TimerAlertPlanner.plan(
+        val plan = plan(
             listOf(card(TimerStatus.paused, 5000), card(TimerStatus.completed, 1000)),
         ) { "clock" }
         assertTrue(plan.alarms.isEmpty())
@@ -96,7 +111,7 @@ class TimerAlertPlannerTest {
 
     @Test
     fun runningTimersYieldAlarmsAndOngoingSummaryFromSoonest() {
-        val plan = TimerAlertPlanner.plan(
+        val plan = plan(
             listOf(
                 card(TimerStatus.running, 9000, "Camera 1"),
                 card(TimerStatus.running, 3000, "Camera 2"),
@@ -117,7 +132,7 @@ class TimerAlertPlannerTest {
 
     @Test
     fun stagesAdvanceThroughEachRepresentativeAsTimersComplete() {
-        val plan = TimerAlertPlanner.plan(
+        val plan = plan(
             listOf(
                 card(TimerStatus.running, 9000, "Camera 1"),
                 card(TimerStatus.running, 3000, "Camera 2"),
@@ -142,7 +157,7 @@ class TimerAlertPlannerTest {
 
     @Test
     fun completionAlarmsCarryCameraIdentityAndSourceLine() {
-        val plan = TimerAlertPlanner.plan(
+        val plan = plan(
             listOf(
                 card(TimerStatus.running, 9000, title = "Camera 1 · No film", subtitle = "Adjusted Exposure 9s", durationSeconds = 200.0),
                 card(TimerStatus.running, 3000, title = "Camera 2 · Velvia 50", subtitle = "Stored by hand"),
@@ -157,5 +172,56 @@ class TimerAlertPlannerTest {
         assertEquals(2, byTitle.size)
         assertEquals("Adjusted Exposure 03:20 (200s)", byTitle["Camera 1 · No film"]!!.subtitle)
         assertEquals("Stored by hand", byTitle["Camera 2 · Velvia 50"]!!.subtitle)
+    }
+
+    /** L10N-010: every text a notification carries comes from the given words; stored English only passes through. */
+    @Test
+    fun notificationTextsUseTheGivenWords() {
+        val korean = TimerAlertWords(
+            noFilm = "필름 없음",
+            sourceName = { "<$it>" },
+            ongoing = { clock, count -> if (count == 1) "완료 예정 $clock" else "완료 예정 $clock · 타이머 ${count}개" },
+        )
+        fun running(endMillis: Long, title: String, subtitle: String) =
+            card(TimerStatus.running, endMillis, title, subtitle, durationSeconds = 200.0)
+        val withoutNd = running(500_000, "C5 · Alpha", "Adjusted Exposure 200s").let {
+            it.copy(identity = it.identity.copy(filmName = "Alpha", ndStops = 0.0, filterSummary = emptyList()))
+        }
+        val noFilm = running(300_000, "C3 · No film", "Adjusted Exposure 200s").let {
+            it.copy(identity = it.identity.copy(filmName = "No film"))
+        }
+        val plan = plan(
+            listOf(
+                running(600_000, "No film · Alpha", "Written by hand 12s"),
+                withoutNd,
+                running(400_000, "C4 · Alpha", "Target Exposure 200s"),
+                noFilm,
+                running(700_000, "C7 · No film", "Adjusted Exposure 200s"),
+                running(200_000, "C2 · Alpha", "Corrected Exposure 200s"),
+            ),
+            korean,
+        ) { millis -> "@$millis" }
+
+        val expected = listOf(
+            Triple(200_000L, "C2 · Alpha", "<Corrected Exposure> 03:20 (200s)"),
+            Triple(300_000L, "C3 · 필름 없음", "<Calculated> 03:20 (200s)"),
+            Triple(400_000L, "C4 · Alpha", "<Target Exposure> 03:20 (200s)"),
+            Triple(500_000L, "C5 · Alpha", "<Exposure without ND> 03:20 (200s)"),
+            Triple(600_000L, "No film · Alpha", "Written by hand 12s"),
+            Triple(700_000L, "C7 · 필름 없음", "<Adjusted Exposure> 03:20 (200s)"),
+        )
+        // Pre-alerts carry the same title as the completion they announce.
+        for (stage in AlertStage.entries) {
+            val alarms = plan.alarms.filter { it.stage == stage }.sortedBy { it.triggerAtEpochMillis }
+            assertEquals("$stage", expected.map { it.second to it.third }, alarms.map { it.title to it.subtitle })
+        }
+        assertEquals(
+            expected.mapIndexed { i, (end, title, _) ->
+                OngoingStage(end, OngoingContent(title, korean.ongoing("@$end", expected.size - i), end))
+            },
+            plan.stages,
+        )
+        assertEquals("완료 예정 @200000 · 타이머 6개", plan.ongoing?.text)
+        assertEquals("완료 예정 @700000", plan.stages.last().content.text)
     }
 }

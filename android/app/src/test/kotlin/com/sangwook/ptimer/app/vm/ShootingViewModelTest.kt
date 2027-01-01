@@ -4,6 +4,7 @@
 package com.sangwook.ptimer.app.vm
 
 import com.sangwook.ptimer.app.notify.TimerAlarmPlayer
+import com.sangwook.ptimer.app.notify.EnglishAlertWords
 import com.sangwook.ptimer.app.notify.TimerAlertPlanner
 import com.sangwook.ptimer.core.persistence.PersistentWorkspaceSnapshot
 import com.sangwook.ptimer.core.persistence.WorkspacePersistenceStoring
@@ -349,7 +350,7 @@ class ShootingViewModelTest {
             fun ShootingViewModel.card() = uiState.value.active.single()
             fun assertLeft(card: TimerCardState) {
                 assertEquals("time left of $duration", duration, card.remainingSeconds, maxOf(200_000.0, duration * 1e-9))
-                TimerAlertPlanner.plan(listOf(card)) { Instant.ofEpochMilli(it).atZone(ZoneOffset.MAX).toString() }
+                TimerAlertPlanner.plan(listOf(card), EnglishAlertWords) { Instant.ofEpochMilli(it).atZone(ZoneOffset.MAX).toString() }
             }
 
             val first = sut()

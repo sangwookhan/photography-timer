@@ -48,8 +48,12 @@ data class TimerWorkspace(val timers: List<WorkspaceTimer> = emptyList()) {
         return copy(timers = timers + WorkspaceTimer(state, identity, order))
     }
 
-    fun pause(id: UUID, now: Instant) = transform(id) { it.pausing(now) }
-    fun resume(id: UUID, now: Instant) = transform(id) { it.resume(now) }
+    // Each applies only to the state its button is shown for, so a second press
+    // that was waiting behind the first changes nothing.
+    fun pause(id: UUID, now: Instant) =
+        transform(id) { if (it.status == TimerStatus.running) it.pausing(now) else it }
+    fun resume(id: UUID, now: Instant) =
+        transform(id) { if (it.status == TimerStatus.paused) it.resume(now) else it }
     fun cancel(id: UUID, now: Instant) = transform(id) { it.canceled(now) }
 
     fun remove(id: UUID): TimerWorkspace = copy(timers = timers.filterNot { it.id == id })

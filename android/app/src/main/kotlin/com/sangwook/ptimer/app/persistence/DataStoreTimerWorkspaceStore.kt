@@ -36,8 +36,8 @@ class DataStoreTimerWorkspaceStore(
     private val dataStore: DataStore<Preferences>,
 ) : WorkspacePersistenceStoring {
 
-    // Each IO call is wrapped so a DataStore read/write failure degrades safely
-    // (read -> null, write/clear -> no-op) instead of crashing the caller.
+    // A failed read degrades to null and a failed clear to a no-op. A failed
+    // save throws: the caller must not show a change that was not kept.
     // PTIMER-215: on a per-record decode failure the raw payload is copied to
     // a sibling quarantine key before any save can overwrite it, and a signal
     // is logged. A normal save never touches the quarantine.
@@ -68,10 +68,8 @@ class DataStoreTimerWorkspaceStore(
     }.getOrNull()
 
     override fun saveSnapshot(snapshot: PersistentWorkspaceSnapshot) {
-        runCatching {
-            runBlocking {
-                dataStore.edit { it[SNAPSHOT_KEY] = WorkspaceSnapshotCodec.encode(snapshot) }
-            }
+        runBlocking {
+            dataStore.edit { it[SNAPSHOT_KEY] = WorkspaceSnapshotCodec.encode(snapshot) }
         }
     }
 

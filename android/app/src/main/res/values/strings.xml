@@ -15,6 +15,7 @@
     <string name="action_delete">Delete</string>
     <string name="action_clear">Clear</string>
     <string name="action_confirm">Confirm</string>
+    <string name="action_ok">OK</string>
     <string name="action_close">Close</string>
     <string name="common_optional">Optional</string>
     <string name="common_required">Required</string>
@@ -257,6 +258,11 @@
     <!-- Clear completed confirmation -->
     <string name="clear_completed_title">Clear completed timers?</string>
     <string name="clear_completed_message">Completed timer records will be removed. Canceled timers will be kept.</string>
+    <!-- A start or change that could not be saved; same words as iOS -->
+    <string name="timer_start_failed_title">Timer could not start</string>
+    <string name="timer_change_failed_title">Timer not changed</string>
+    <string name="timer_save_failed_no_space">There is not enough storage space. Free up space and try again.</string>
+    <string name="timer_save_failed">It could not be saved. Try again.</string>
 
     <!-- Reciprocity details -->
     <string name="recip_status">Status</string>

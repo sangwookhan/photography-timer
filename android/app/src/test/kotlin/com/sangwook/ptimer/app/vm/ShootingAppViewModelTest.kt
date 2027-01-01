@@ -53,6 +53,7 @@ import org.junit.Before
 import org.junit.Test
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * Lifecycle-boundary tests for [ShootingAppViewModel] (PTIMER-223): the
@@ -159,6 +160,7 @@ class ShootingAppViewModelTest {
         val seed = FakeWorkspaceStore()
         val seeder = ShootingViewModel(
             store = seed,
+            scope = CoroutineScope(Dispatchers.Unconfined),
             clock = { t0 },
             alarmPlayer = FakeAlarmPlayer(),
             persistenceWriter = PersistenceWriter { it() },
@@ -181,6 +183,18 @@ class ShootingAppViewModelTest {
         // One read per ViewModel lifetime: a recreation reuses the retained
         // instance, so no further composition-driven read can happen.
         assertEquals(1, store.loadCount)
+    }
+
+    /** A start pressed while the saved timers are still being read joins them. */
+    @Test
+    fun startPressedBeforeRestoreKeepsStoredTimers() {
+        val store = FakeWorkspaceStore().apply { toLoad = seededWorkspaceSnapshot() }
+        val sut = holder(timerStore = store)
+        sut.onTimerEvent(ShootingIntent.StartTimer(20.0, identity))
+        scheduler.runCurrent()
+
+        assertEquals(listOf(20.0, 100.0), sut.timers.uiState.value.active.map { it.durationSeconds })
+        assertEquals(listOf(100.0, 20.0), store.saved!!.timers.map { it.snapshot.duration })
     }
 
     @Test
@@ -282,8 +296,14 @@ class ShootingAppViewModelTest {
         // exists (mid-recreation), and the owner-scoped transition tracking
         // must still deliver the alert — once.
         var now = t0
+        var saveSeconds = 0L
         val notified = mutableListOf<UUID>()
         val sut = holder(
+            timerStore = object : WorkspacePersistenceStoring by FakeWorkspaceStore() {
+                override fun saveSnapshot(snapshot: PersistentWorkspaceSnapshot) {
+                    now = now.plusSeconds(saveSeconds)
+                }
+            },
             completionNotifier = { card -> notified += card.id },
             clock = { now },
         )
@@ -304,6 +324,12 @@ class ShootingAppViewModelTest {
         scheduler.runCurrent()
         assertEquals(TimerStatus.completed, sut.timers.uiState.value.history.single().status)
         assertEquals(listOf(completedId), notified)
+
+        // A timer that ends while its start is still being saved notifies too.
+        saveSeconds = 2
+        sut.timers.onEvent(ShootingIntent.StartTimer(1.0, identity))
+        scheduler.advanceTimeBy(1_000)
+        assertEquals(2, notified.size)
     }
 
     @Test
@@ -359,6 +385,7 @@ class ShootingAppViewModelTest {
         val seed = FakeWorkspaceStore()
         val seeder = ShootingViewModel(
             store = seed,
+            scope = CoroutineScope(Dispatchers.Unconfined),
             clock = { now },
             alarmPlayer = FakeAlarmPlayer(),
             persistenceWriter = PersistenceWriter { it() },
@@ -537,6 +564,7 @@ class ShootingAppViewModelTest {
 
         calculator.toggleNdOff()
         calculator.startFromAdjusted()
+        scheduler.runCurrent()
         val card = sut.timers.uiState.value.active.single()
         assertEquals(2.5, card.identity.ndStops!!, 1e-9)
         assertEquals("Kit: Red 2.5 stops", card.identity.filterReferenceText)
@@ -544,6 +572,7 @@ class ShootingAppViewModelTest {
         assertTrue(calculator.isNdOffApplied)
 
         sut.onTimerEvent(ShootingIntent.Pause(card.id))
+        scheduler.runCurrent()
         assertFalse(calculator.isNdOffApplied)
         assertEquals(TimerStatus.paused, sut.timers.uiState.value.active.single().status)
     }

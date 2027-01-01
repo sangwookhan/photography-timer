@@ -4,6 +4,7 @@
 package com.sangwook.ptimer.app.timer
 
 import com.sangwook.ptimer.app.notify.TimerAlarmPlayer
+import com.sangwook.ptimer.app.persistence.PersistenceWriter
 import com.sangwook.ptimer.app.vm.ShootingIntent
 import com.sangwook.ptimer.app.vm.ShootingViewModel
 import com.sangwook.ptimer.core.persistence.PersistentWorkspaceSnapshot
@@ -16,6 +17,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 /**
  * PTIMER-194 / PTIMER-216: pins the Timer spec §6 display-ordering contract now
@@ -57,9 +60,11 @@ class TimerWorkspaceOrderingTest {
         var counter = 0
         return ShootingViewModel(
             store = NoOpStore(),
+            scope = CoroutineScope(Dispatchers.Unconfined),
             clock = nowSupplier,
             idProvider = { UUID.fromString("00000000-0000-0000-0000-%012d".format(++counter)) },
             alarmPlayer = NoOpAlarmPlayer(),
+            persistenceWriter = PersistenceWriter { it() },
         )
     }
 

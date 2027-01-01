@@ -15,6 +15,7 @@ import com.sangwook.ptimer.core.timer.TimerIdentity
 import com.sangwook.ptimer.core.timer.TimerState
 import com.sangwook.ptimer.core.timer.WorkspaceTimer
 import com.sangwook.ptimer.core.timer.plusSecondsDouble
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +32,10 @@ import org.junit.rules.TemporaryFolder
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.cancelAndJoin
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 
 /**
  * PTIMER-216: round-trip and corrupt-payload contract tests for the concrete
@@ -72,6 +77,39 @@ class DataStoreTimerWorkspaceStoreTest {
         store.saveSnapshot(sample)
 
         assertEquals(sample, store.loadSnapshot())
+    }
+
+    /** TIMER-SAVE-002: a failed write is reported and the file keeps what it had. */
+    @Test
+    fun failedWriteIsReportedAndKeepsStoredTimers() {
+        val folder = tempFolder.newFolder("timers")
+        val file = File(folder, "workspace.preferences_pb")
+        fun <T> withStore(body: (DataStoreTimerWorkspaceStore) -> T): T {
+            val job = SupervisorJob()
+            val dataStore = PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.Default + job)) { file }
+            return try {
+                body(DataStoreTimerWorkspaceStore(dataStore))
+            } finally {
+                runBlocking { job.cancelAndJoin() }
+            }
+        }
+        val empty = PersistentWorkspaceSnapshot()
+        withStore { store ->
+            store.saveSnapshot(sample)
+            val before = file.readBytes()
+            assertTrue(folder.setWritable(false))
+            try {
+                assertThrows(IOException::class.java) { store.saveSnapshot(empty) }
+            } finally {
+                folder.setWritable(true)
+            }
+            assertArrayEquals(before, file.readBytes())
+        }
+        withStore { store ->
+            assertEquals(sample, store.loadSnapshot())
+            store.saveSnapshot(empty)
+        }
+        assertEquals(empty, withStore { it.loadSnapshot() })
     }
 
     @Test

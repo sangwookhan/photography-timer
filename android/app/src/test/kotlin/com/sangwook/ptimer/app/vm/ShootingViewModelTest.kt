@@ -12,6 +12,7 @@ import com.sangwook.ptimer.core.persistence.WorkspaceSnapshotCodec
 import com.sangwook.ptimer.app.persistence.PersistenceWriter
 import com.sangwook.ptimer.core.timer.TimerIdentity
 import com.sangwook.ptimer.core.timer.TimerStatus
+import java.io.IOException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +25,11 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.math.pow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import org.junit.Assert.assertNotEquals
 
 class ShootingViewModelTest {
 
@@ -61,11 +67,14 @@ class ShootingViewModelTest {
     private fun vm(
         store: WorkspacePersistenceStoring,
         alarmPlayer: TimerAlarmPlayer = FakeAlarmPlayer(),
+        scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined),
+        persistenceWriter: PersistenceWriter = PersistenceWriter { it() },
         clock: () -> Instant,
     ): ShootingViewModel {
         var counter = 0
         return ShootingViewModel(
             store = store,
+            scope = scope,
             clock = clock,
             idProvider = { UUID.fromString("00000000-0000-0000-0000-%012d".format(++counter)) },
             alarmPlayer = alarmPlayer,
@@ -73,7 +82,7 @@ class ShootingViewModelTest {
             // state transitions and that a save is issued, not async timing. The
             // writer's real deferral, ordering, and lifecycle behavior are
             // covered by PersistenceWriterTest.
-            persistenceWriter = PersistenceWriter { it() },
+            persistenceWriter = persistenceWriter,
         )
     }
 
@@ -274,10 +283,221 @@ class ShootingViewModelTest {
 
         assertEquals(0, sut.uiState.value.active.size)
         assertEquals(0, sut.uiState.value.history.size)
-        // Still usable: starting a timer works despite the failing write.
+        // A start that cannot be saved is refused and explained, not a crash.
         sut.onEvent(ShootingIntent.StartTimer(100.0, identity))
-        assertEquals(1, sut.uiState.value.active.size)
-        assertEquals(TimerStatus.running, sut.uiState.value.active.first().status)
+        assertEquals(0, sut.uiState.value.active.size)
+        assertEquals(TimerSaveFailure(isStart = true, outOfSpace = false), sut.failureNotice.value)
+    }
+
+    // TIMER-SAVE: starts and changes take effect only once saved.
+
+    private class UnreliableStore : WorkspacePersistenceStoring {
+        var failure: Throwable? = null
+        var attempts = 0
+        var saved = ""
+        override fun loadSnapshot() = WorkspaceSnapshotCodec.decode(saved)
+        override fun saveSnapshot(snapshot: PersistentWorkspaceSnapshot) {
+            attempts++
+            failure?.let { throw it }
+            saved = WorkspaceSnapshotCodec.encode(snapshot)
+        }
+        override fun clearSnapshot() {}
+    }
+
+    /** Holds every write until the test finishes it. */
+    private class HeldWriter : PersistenceWriter {
+        val waiting = ArrayDeque<() -> Unit>()
+        override fun submit(write: () -> Unit) { waiting += write }
+        fun finishNext() = waiting.removeFirst()()
+    }
+
+    private fun ShootingViewModel.start(duration: Double): UUID {
+        onEvent(ShootingIntent.StartTimer(duration, identity))
+        return uiState.value.active.first().id
+    }
+
+    private fun ShootingViewModel.card(id: UUID) = uiState.value.run { active + history }.single { it.id == id }
+
+    private fun relaunched(store: WorkspacePersistenceStoring, clock: () -> Instant) =
+        vm(store, clock = clock).also { it.restore(it.readPersistedSnapshot()) }
+
+    /** What the system reports when storage is full. */
+    private val outOfSpace = IOException("write failed: ENOSPC (No space left on device)")
+
+    @Test
+    fun failedChangesLeaveEverythingAsItWas() {
+        val store = UnreliableStore()
+        var now = t0
+        val sut = vm(store) { now }
+        val finished = sut.start(1.0)
+        sut.start(1.0)
+        now = t0.plusSeconds(2)
+        sut.tick(now)
+        val running = sut.start(100.0)
+        val paused = sut.start(200.0)
+        sut.onEvent(ShootingIntent.Pause(paused))
+        now = t0.plusSeconds(10)
+        sut.tick(now)
+
+        val start = ShootingIntent.StartTimer(50.0, identity)
+        val pause = ShootingIntent.Pause(running)
+        val presses = listOf(
+            start,
+            ShootingIntent.Clone(running),
+            pause,
+            ShootingIntent.Resume(paused),
+            ShootingIntent.Cancel(running),
+            ShootingIntent.Remove(finished),
+            ShootingIntent.ClearCompleted,
+        )
+        val savedBefore = store.saved
+        var emissions = 0
+        val observer = CoroutineScope(Dispatchers.Unconfined).launch { sut.uiState.collect { emissions++ } }
+        emissions = 0
+        fun assertRefused(intent: ShootingIntent, error: Throwable, isOutOfSpace: Boolean) {
+            store.failure = error
+            store.attempts = 0
+            sut.onEvent(intent)
+            val isStart = intent is ShootingIntent.StartTimer || intent is ShootingIntent.Clone
+            assertEquals("$intent", TimerSaveFailure(isStart, isOutOfSpace), sut.failureNotice.value)
+            assertEquals("$intent", 0, emissions)
+            assertEquals("$intent", 1, store.attempts)
+            assertEquals(savedBefore, store.saved)
+            sut.dismissFailureNotice()
+        }
+        presses.forEach { assertRefused(it, IOException("open failed: EACCES (Permission denied)"), false) }
+        listOf(start, pause).forEach { assertRefused(it, outOfSpace, true) }
+
+        // Nothing is retried by itself; pressing again works and survives a relaunch.
+        store.failure = null
+        store.attempts = 0
+        sut.tick(now)
+        assertEquals(0, store.attempts)
+        for (intent in presses) {
+            val before = sut.uiState.value
+            sut.onEvent(intent)
+            assertNotEquals("$intent", before, sut.uiState.value)
+            assertNull("$intent", sut.failureNotice.value)
+            assertEquals("$intent", sut.uiState.value, relaunched(store) { now }.uiState.value)
+        }
+        observer.cancel()
+    }
+
+    @Test
+    fun changesPressedWhileSavingApplyInOrder() {
+        val store = UnreliableStore()
+        val writer = HeldWriter()
+        var now = t0
+        val sut = vm(store, persistenceWriter = writer) { now }
+        fun press(second: Long, intent: ShootingIntent) {
+            now = t0.plusSeconds(second)
+            sut.onEvent(intent)
+        }
+        press(0, ShootingIntent.StartTimer(100.0, identity))
+        writer.finishNext()
+        press(0, ShootingIntent.StartTimer(200.0, identity))
+        writer.finishNext()
+        val (b, a) = sut.uiState.value.active.map { it.id }
+        press(10, ShootingIntent.Pause(a))
+        writer.finishNext()
+
+        // a, 90 s left: resumed at 20, resumed again at 21, paused at 25.
+        val before = sut.uiState.value
+        press(20, ShootingIntent.Resume(a))
+        press(21, ShootingIntent.Resume(a))
+        press(25, ShootingIntent.Pause(a))
+        assertEquals(before, sut.uiState.value)
+        assertEquals(1, writer.waiting.size)
+        now = t0.plusSeconds(40)
+        writer.finishNext()
+        assertEquals(TimerStatus.running, sut.card(a).status)
+        assertEquals(t0.plusSeconds(110), sut.card(a).endDate)
+        writer.finishNext()
+        assertEquals(TimerStatus.paused, sut.card(a).status)
+        assertEquals(85.0, sut.card(a).remainingSeconds, 1e-6)
+        assertEquals(0, writer.waiting.size)
+        press(41, ShootingIntent.Resume(a))
+        writer.finishNext()
+
+        // A refused change is not carried into the one waiting behind it.
+        press(50, ShootingIntent.Pause(a))
+        press(51, ShootingIntent.Pause(b))
+        store.failure = IOException("write failed")
+        writer.finishNext()
+        store.failure = null
+        writer.finishNext()
+        for (shown in listOf(sut, relaunched(store) { now })) {
+            assertEquals(TimerStatus.running, shown.card(a).status)
+            assertEquals(TimerStatus.paused, shown.card(b).status)
+            assertEquals(149.0, shown.card(b).remainingSeconds, 1e-6)
+        }
+        assertEquals(TimerSaveFailure(isStart = false, outOfSpace = false), sut.failureNotice.value)
+
+        // A pause waiting behind a cancel leaves the timer canceled.
+        press(60, ShootingIntent.Cancel(a))
+        press(61, ShootingIntent.Pause(a))
+        while (writer.waiting.isNotEmpty()) writer.finishNext()
+        assertEquals(TimerStatus.canceled, sut.card(a).status)
+    }
+
+    @Test
+    fun completionWaitsForTheSaveInProgress() {
+        val writer = HeldWriter()
+        var now = t0
+        val sut = vm(UnreliableStore(), persistenceWriter = writer) { now }
+        repeat(2) {
+            sut.onEvent(ShootingIntent.StartTimer(10.0, identity))
+            writer.finishNext()
+        }
+        val (other, pausing) = sut.uiState.value.active.map { it.id }
+        now = t0.plusSeconds(9)
+        sut.onEvent(ShootingIntent.Pause(pausing))
+        now = t0.plusSeconds(12)
+        sut.tick(now)
+        assertEquals(2, sut.uiState.value.active.size)
+        assertEquals(1, writer.waiting.size)
+
+        writer.finishNext()
+        sut.tick(now)
+        assertEquals(TimerStatus.paused, sut.card(pausing).status)
+        assertEquals(1.0, sut.card(pausing).remainingSeconds, 1e-6)
+        assertEquals(TimerStatus.completed, sut.card(other).status)
+        assertEquals(t0.plusSeconds(10), sut.card(other).endDate)
+    }
+
+    @Test
+    fun saveInProgressOutlivesItsScope() {
+        val store = UnreliableStore()
+        val writer = HeldWriter()
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val sut = vm(store, scope = scope, persistenceWriter = writer) { t0 }
+        sut.onEvent(ShootingIntent.StartTimer(100.0, identity))
+        scope.cancel()
+        writer.finishNext()
+        assertEquals(100.0, relaunched(store) { t0 }.uiState.value.active.single().remainingSeconds, 1e-6)
+    }
+
+    @Test
+    fun completionDoesNotDependOnSaving() {
+        val store = UnreliableStore()
+        var now = t0
+        val sut = vm(store) { now }
+        val first = sut.start(10.0)
+        val second = sut.start(20.0)
+        store.failure = outOfSpace
+
+        now = t0.plusSeconds(11)
+        sut.onEvent(ShootingIntent.Pause(first))
+        assertEquals(TimerStatus.completed, sut.card(first).status)
+        now = t0.plusSeconds(21)
+        sut.tick(now)
+        assertNull(sut.failureNotice.value)
+        now = t0.plusSeconds(500)
+        for (shown in listOf(sut, relaunched(store) { now })) {
+            assertEquals(0, shown.uiState.value.active.size)
+            assertEquals(t0.plusSeconds(10), shown.card(first).endDate)
+            assertEquals(t0.plusSeconds(20), shown.card(second).endDate)
+        }
     }
 
     @Test

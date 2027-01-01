@@ -17,6 +17,8 @@ import com.sangwook.ptimer.core.timer.TimerIdentity
 import com.sangwook.ptimer.core.timer.TimerStatus
 import java.time.Instant
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -107,6 +109,7 @@ class TimerExposureLineTest {
         val store = MemoryStore(saved)
         val viewModel = ShootingViewModel(
             store = store,
+            scope = CoroutineScope(Dispatchers.Unconfined),
             clock = { t0.plusSeconds(60) },
             alarmPlayer = SilentAlarm,
             persistenceWriter = PersistenceWriter { it() },

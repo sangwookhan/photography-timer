@@ -63,6 +63,7 @@ import com.sangwook.ptimer.app.vm.FilterWheelUiState
 import com.sangwook.ptimer.core.exposure.FilterSource
 import com.sangwook.ptimer.ui.component.LocalWheelRenderProbe
 import com.sangwook.ptimer.ui.component.SnapWheel
+import com.sangwook.ptimer.ui.component.scaledValue
 import com.sangwook.ptimer.ui.component.snapWheelItemHeight
 import com.sangwook.ptimer.ui.theme.FilterTypePalette
 import com.sangwook.ptimer.ui.theme.filterSetColor
@@ -161,6 +162,8 @@ internal fun FilterStackGroup(
     onInvalidateRequiredND: () -> Unit = {},
     /** Turns ND on before an operation (FILTER-ND-OFF-004). */
     onPrepareForInput: () -> Unit = {},
+    /** The row's shared numeric scale, Base Shutter included. */
+    valueScale: Float = 1f,
     wheelRow: @Composable (wheels: @Composable () -> Unit) -> Unit = { it() },
 ) {
     val wheels = state.filterWheels
@@ -227,6 +230,7 @@ internal fun FilterStackGroup(
                             wheelCount = wheels.size,
                             palette = palette,
                             dense = isDenseFilterWheelRow(spaces),
+                            valueScale = valueScale,
                             totalText = totalText,
                             isNdOff = state.isNdOffShown,
                             isCovered = state.isNdOffApplied,
@@ -292,7 +296,7 @@ internal fun FilterStackGroup(
                 MaterialTheme.typography.bodyMedium
             } else {
                 MaterialTheme.typography.titleMedium
-            },
+            }.scaledValue(valueScale),
         )
     }
 }
@@ -309,6 +313,7 @@ private fun FilterWheelColumn(
     wheelCount: Int,
     palette: FilterTypePalette,
     dense: Boolean,
+    valueScale: Float,
     totalText: String,
     /** The shown ND state is off: the wheel keeps its value but reads as not
      *  applied (FILTER-ND-OFF-005). */
@@ -392,6 +397,7 @@ private fun FilterWheelColumn(
                 highlightSelection = LocalPhoneShooting.current,
                 accessibilityLabel = wheelDescription,
                 dense = dense,
+                valueScale = valueScale,
                 onActiveChange = onActiveChange,
                 // Visual gate only — the controller re-validates the removal
                 // (cleanable committed row, last-wheel rule, quiet others).

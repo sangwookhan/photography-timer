@@ -88,6 +88,13 @@ class FilterStackViewportLegibilityTest(private val case: Case) {
 
         /** Standard 1 plus the widest jointly feasible physical ND items. */
         registeredND,
+
+        /**
+         * One long registered value beside three short ones: the other
+         * seedings split the 30-stop budget evenly, so no value of four
+         * wheels is ever as long as the longest one it can hold.
+         */
+        oneLongValue,
     }
 
     /** One (viewport, locale, wheel count, notation, seeding). */
@@ -191,15 +198,23 @@ class FilterStackViewportLegibilityTest(private val case: Case) {
                     NDNotationMode.entries.flatMap { notation ->
                         // One wheel has no second type to spread
                         // onto, so the two seedings coincide there.
-                        val seedings =
-                            if (wheels == 1) listOf(Seeding.widest) else Seeding.entries
+                        val seedings = if (wheels == 1) {
+                            listOf(Seeding.widest)
+                        } else {
+                            listOf(Seeding.widest, Seeding.registeredND)
+                        }
                         seedings.map { seeding ->
                             arrayOf<Any>(Case(viewport, locale, wheels, notation, seeding))
                         }
                     }
                 }
             }
+        } + Viewports.map { viewport ->
+            arrayOf<Any>(Case(viewport, Locale.US, 4, NDNotationMode.STOPS, Seeding.oneLongValue))
         }
+
+        /** `10 2/3`, as [Seeding.oneLongValue] registers it. */
+        private const val OneLongValueStops = 10.67
     }
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -276,14 +291,18 @@ class FilterStackViewportLegibilityTest(private val case: Case) {
         // registered value that ALL remaining physical wheels can mount
         // simultaneously under the unchanged 30-stop cap.
         val standard = CalculatorController(emptyList()).apply { setNotationMode(case.notation) }
-        val standardStops = if (case.seeding == Seeding.registeredND) 1.0 else
+        val standardStops = if (case.seeding != Seeding.widest) 1.0 else
             widest(standard.state.value.filterWheels.single().rows)!!.contributionStops
         val budget = (30.0 - standardStops) / maxOf(1, case.wheelCount - 1)
-        val widestValue = legalStops.filter { it <= budget }.maxWith(
+        val widestValue = if (case.seeding == Seeding.oneLongValue) OneLongValueStops else legalStops.filter { it <= budget }.maxWith(
             compareBy({ rank(NDNotationFormatter.display(it, case.notation).value) }, { it }))
         expectedRegisteredValue = NDNotationFormatter.display(widestValue, case.notation).value
         val registered = FilterRegisteredValue(widestValue, FilterValueUnit.stops)
-        val items = List(4) { FilterItem("Lee ND ${it + 1}", FilterItemBehavior.Fixed(registered)) }
+        val short = FilterRegisteredValue(1.0, FilterValueUnit.stops)
+        val items = List(4) {
+            val value = if (case.seeding == Seeding.oneLongValue && it > 0) short else registered
+            FilterItem("Lee ND ${it + 1}", FilterItemBehavior.Fixed(value))
+        }
         val lee = FilterSet(SetName, FilterSetColor.blue, items)
         val built = CalculatorController(
             films = emptyList(),
@@ -359,6 +378,13 @@ class FilterStackViewportLegibilityTest(private val case: Case) {
     private lateinit var composedDensity: Density
     private lateinit var viewportBounds: Rect
 
+    /** Base Shutter's width and numeric size before any wheel moved. */
+    private var unseededBase: Pair<Float, TextUnit?>? = null
+
+    private fun baseShutterWidthAndSize(): Pair<Float, TextUnit?> =
+        mergedNodes().single { baseShutterTitle in it.descriptions() }.boundsInRoot.width to
+            rendered.getValue(baseShutterTitle).centeredSize
+
     private fun render() {
         controller = buildStack()
         val base = instrumentation.targetContext
@@ -388,6 +414,10 @@ class FilterStackViewportLegibilityTest(private val case: Case) {
             }
         }
         composeTestRule.waitForIdle()
+        if (case.seeding == Seeding.oneLongValue) {
+            waitForStableGeometry()
+            unseededBase = baseShutterWidthAndSize()
+        }
         seed()
         waitForStableGeometry()
 
@@ -642,6 +672,32 @@ class FilterStackViewportLegibilityTest(private val case: Case) {
         assertOneNumericSizeAcrossTheRow()
         assertNotationOptionsStayLegibleAndReachable()
         assertSharedBaseShutterAxis()
+        if (case.seeding == Seeding.oneLongValue) assertTheRowIsOneSizeWhateverIsSelected()
+    }
+
+    /**
+     * SHELL-026: the widths and the size come from every row the wheels
+     * hold, so selecting the long value moves neither. The status row's
+     * Total follows the wheels' size (FILTER-STACK-008).
+     */
+    private fun assertTheRowIsOneSizeWhateverIsSelected() {
+        assertEquals(
+            "$case: selecting the long value changed Base Shutter's width or size. ${geometry()}",
+            unseededBase,
+            baseShutterWidthAndSize(),
+        )
+        val total = controller.state.value.filterStatus.totalStopsText
+        val sizes = mergedNodes()
+            .filter { it.config.contains(SemanticsProperties.Text) }
+            .flatMap { it.config[SemanticsProperties.Text] }
+            .flatMap { text ->
+                text.spanStyles.filter { text.text.substring(it.start, it.end) == total }.map { it.item.fontSize }
+            }
+        assertEquals(
+            "$case: the Total `$total` is not drawn at the wheels' size. ${geometry()}",
+            listOf(rendered.getValue(baseShutterTitle).centeredSize),
+            sizes,
+        )
     }
 
     /**
@@ -757,7 +813,7 @@ class FilterStackViewportLegibilityTest(private val case: Case) {
             )
         }
 
-        if (case.wheelCount > 1 && case.seeding == Seeding.widest) {
+        if (case.wheelCount > 1 && case.seeding != Seeding.registeredND) {
             val widestLegal = expectedRegisteredValue
             assertTrue(
                 "$case: the widest legal rendering `$widestLegal` is on no wheel, so this case " +
@@ -766,7 +822,7 @@ class FilterStackViewportLegibilityTest(private val case: Case) {
             )
         }
 
-        if (case.seeding == Seeding.registeredND) {
+        if (case.seeding != Seeding.widest) {
             assertTrue("$case: every physical ND wheel must mount a Fixed item, not an auxiliary or Empty row. ${geometry()}",
                 wheels.filter { it.source is FilterSource.FilterSet }.all { it.rows[it.committedIndex].selection is com.sangwook.ptimer.core.exposure.FilterWheelSelection.Item })
             assertTrue("$case: ND wheels expose only ND/Empty types under the current contract. ${geometry()}",

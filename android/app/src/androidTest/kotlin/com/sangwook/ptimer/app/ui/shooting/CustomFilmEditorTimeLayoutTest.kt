@@ -8,13 +8,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -107,6 +116,94 @@ class CustomFilmEditorTimeLayoutTest {
             } else {
                 val start = piece.plainText.indexOf(seconds)
                 assertEquals(layout.getLineForOffset(start), layout.getLineForOffset(start + seconds.length - 1))
+            }
+        }
+    }
+
+    private class Equation(
+        val phone: Int,
+        val fontScale: Float,
+        val tc0: String,
+        val tm0: String,
+        val exponent: String,
+        val offset: String,
+        val oneLine: Boolean,
+    ) {
+        val tokens = listOf("=", "${tc0}s", "×", "(", "Tm", "${tm0}s", ")", exponent, "+", "${offset}s")
+        val name = "${phone}dp x$fontScale ${tokens.joinToString(" ")}"
+    }
+
+    /** Every value and sign of the equation is on screen without a sideways swipe. */
+    @Test fun formulaShowsEveryValueInsideItsCard() {
+        val equations = listOf(
+            Equation(360, 1f, "1", "1", "1.3", "0", oneLine = true),
+            Equation(360, 1f, "1.2099", "1", "1.1724", "0", oneLine = false),
+            Equation(360, MaxCappedFontScale, "1", "1", "1.3", "0", oneLine = false),
+            Equation(360, MaxCappedFontScale, "1234.5678", "1000", "1.1724", "200", oneLine = false),
+            Equation(411, 1f, "1", "1", "1.3", "0", oneLine = true),
+            Equation(411, 1f, "1.2099", "1", "1.1724", "0", oneLine = true),
+        )
+        var shown by mutableStateOf(equations.first())
+        var tapped: EditField? = null
+        rule.setContent {
+            PTimerTheme {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, shown.fontScale)) {
+                    // The editor keeps 16dp on each side of its cards.
+                    Column(Modifier.width((shown.phone - 32).dp)) {
+                        FormCard {
+                            FormulaEquation(
+                                shown.tc0, shown.tm0, shown.exponent, shown.offset,
+                                editing = null, onToggle = { tapped = it },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val failures = equations.mapNotNull { equation ->
+            shown = equation
+            rule.waitForIdle()
+            runCatching { assertEquation(equation) { tapped.also { tapped = null } } }
+                .exceptionOrNull()?.let { "${equation.name}: ${it.message}" }
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    private fun assertEquation(equation: Equation, takeTapped: () -> EditField?) {
+        val nodes = textNodes()
+        assertEquals(equation.tokens, nodes.map { it.text() })
+        val chips = rule.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+        assertEquals(4, chips.size)
+        val content = with(rule.density) { 12.dp.toPx()..(equation.phone - 32 - 12).dp.toPx() }
+        // The text, and the chips' own outlines.
+        for (node in nodes + chips) {
+            val left = node.positionInRoot.x
+            assertTrue(
+                "${node.config[SemanticsProperties.Text].single().text} spans $left..${left + node.size.width}, card $content",
+                left >= content.start && left + node.size.width <= content.endInclusive,
+            )
+        }
+        nodes.forEach(::assertWhole)
+
+        // A new line starts only at × or +. Tm shares its place with the value under it.
+        nodes.filter { it.text() != "Tm" }.zipWithNext { before, after ->
+            if (after.positionInRoot.x <= before.positionInRoot.x) {
+                assertTrue("line starts at ${after.text()}", after.text() in listOf("×", "+"))
+            }
+        }
+        val signs = nodes.filter { it.text() in listOf("=", "×", "+") }.map { it.positionInRoot.y }
+        assertEquals("on one line", equation.oneLine, signs.max() - signs.min() <= 1f)
+
+        // Each chip answers over at least 48dp, and no chip takes another's touches.
+        val target = with(rule.density) { 48.dp.toPx() }
+        chips.zip(listOf(EditField.Tc0, EditField.Tm0, EditField.P, EditField.B)) { chip, field ->
+            val visible = Rect(chip.positionInRoot, Offset(chip.positionInRoot.x + chip.size.width, chip.positionInRoot.y + chip.size.height))
+            val x = maxOf(visible.width, target) / 2 - 2
+            val y = maxOf(visible.height, target) / 2 - 2
+            for (edge in listOf(Offset(-x, 0f), Offset(x, 0f), Offset(0f, -y), Offset(0f, y))) {
+                rule.onRoot().performTouchInput { click(visible.center + edge) }
+                rule.waitForIdle()
+                assertEquals("touch at $edge of $field", field, takeTapped())
             }
         }
     }
